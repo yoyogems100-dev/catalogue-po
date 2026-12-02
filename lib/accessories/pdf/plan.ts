@@ -10,7 +10,9 @@ export const W = 595.28, H = 841.89, MX = 36;
 export const COLS = 4;
 export const TW = (W - 2 * MX - (COLS - 1) * 12) / COLS;
 export const IMG = TW;
-export const TILE_H = IMG + 46;
+// Room under each photo for the swatch bar, the colour name (up to 2 lines) and the style code --
+// sized to stay readable when the page is shrunk to a phone screen.
+export const TILE_H = IMG + 50;
 // HB is the category header band: compact (was 196) so a category of 5-8 styles leaves room for the
 // next one to start below it instead of a third of the page standing empty.
 export const RH = TILE_H + 6, HB = 140, PAD = 14, BOT = 50, GAP = 16, CONT_TOP = H - 66;
