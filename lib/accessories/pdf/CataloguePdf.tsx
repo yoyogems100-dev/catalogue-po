@@ -118,7 +118,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
           {items.map(([label, d], i) => (
             <View key={d} style={{ flexDirection: 'row' }}>
               {i ? <Text style={{ ...FONT.J5, fontSize: 7.5, color: IGD, marginHorizontal: 5, lineHeight: 1.18 }}>·</Text> : null}
-              <Link src={go(d)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J5, fontSize: 7.5, color: GOLDT, lineHeight: 1.18 }}>{label}</Text></Link>
+              <Link src={go(d)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J5, fontSize: 8.5, color: GOLDT, lineHeight: 1.18 }}>{label}</Text></Link>
             </View>
           ))}
         </View>
@@ -247,7 +247,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
               <Pic src={img[coverOf(c)]} x={MX} y={y + 3.5} w={b} h={b} pad={1.5} />
               <View style={{ position: 'absolute', left: MX + b + 9, top: H - (y + R * 0.6) - ASC * 10.5, width: 380, flexDirection: 'row', alignItems: 'flex-end' }}>
                 <Text style={{ ...FONT.J6, fontSize: 7, color: GOLDT, letterSpacing: 0.8, marginRight: 5, marginBottom: 1.6, lineHeight: 1.18 }}>{code(c.id)}</Text>
-                <Text style={{ ...FONT.PF6, fontSize: 10.5, color: NAVY, lineHeight: 1.18, maxLines: 1, textOverflow: 'ellipsis' }}>{c.name}</Text>
+                <Text style={{ ...FONT.PF6, fontSize: 11.5, color: NAVY, lineHeight: 1.18, maxLines: 1, textOverflow: 'ellipsis' }}>{c.name}</Text>
               </View>
               <T x={W - MX - 30} y={y + R * 0.6} s={coloursWord(ps.length)} f="J5" size={8} color={CHAR} align="r" width={80} />
               <T x={W - MX} y={y + R * 0.6} s={String(pg[`cat:${c.id}`])} f="J5" size={9.5} color={GOLDT} align="r" width={28} />
@@ -325,7 +325,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
   function Tile({ p, x, ytop }: { p: EffectiveStyle; x: number; ytop: number }) {
     const r = plan.rangeOf.get(p.cat)!;
     const order = waLink(opt.whatsapp, `Hi, I'd like to order ${p.sku} ${p.name} (${r.series} ${r.name}).`);
-    const sy = ytop - IMG - 4 - 11, ny = sy - 11;
+    const sy = ytop - IMG - 4 - 11, ny = sy - 12;
     const words = [...p.colours, ...[...fams(p)].map((f) => FNAME[f]), p.style].join(' ');
     return (
       <>
@@ -333,11 +333,11 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
         <Pic src={img[p.thumb || '']} x={x} y={ytop - IMG} w={TW} h={IMG} pad={3} />
         {img[p.swatch || ''] ? <Image src={img[p.swatch!]} style={{ position: 'absolute', left: x, top: H - sy - 11, width: TW, height: 11, objectFit: 'fill', borderRadius: 5.5 }} /> : null}
         <Hot href={order} x0={x} y0={sy} x1={x + TW} y1={ytop} />
-        <View style={{ position: 'absolute', left: x, top: H - ny - ASC * 8.6, width: TW }}>
-          <Text style={{ ...FONT.J5, fontSize: 8.6, color: INK, lineHeight: 1.16, maxLines: 2, textOverflow: 'ellipsis' }}>{p.name}</Text>
+        <View style={{ position: 'absolute', left: x, top: H - ny - ASC * 9.8, width: TW }}>
+          <Text style={{ ...FONT.J5, fontSize: 9.8, color: INK, lineHeight: 1.14, maxLines: 2, textOverflow: 'ellipsis' }}>{p.name}</Text>
           <View style={{ flexDirection: 'row', marginTop: 1 }}>
-            <Text style={{ ...FONT.J6, fontSize: 7, color: GOLDT, letterSpacing: 0.5, lineHeight: 1.18 }}>{p.sku}</Text>
-            {p.code ? <Text style={{ ...FONT.J, fontSize: 7, color: UMBER, marginLeft: 5, lineHeight: 1.18 }}>{`· ${p.code}`}</Text> : null}
+            <Text style={{ ...FONT.J6, fontSize: 7.8, color: GOLDT, letterSpacing: 0.5, lineHeight: 1.18 }}>{p.sku}</Text>
+            {p.code ? <Text style={{ ...FONT.J, fontSize: 7.8, color: UMBER, marginLeft: 5, lineHeight: 1.18 }}>{`· ${p.code}`}</Text> : null}
             {p.out ? <Text style={{ ...FONT.J6, fontSize: 6.5, color: '#A23B2A', marginLeft: 5, lineHeight: 1.18 }}>OUT OF STOCK</Text> : null}
           </View>
         </View>
@@ -365,7 +365,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
         <View style={{ position: 'absolute', left: MX, top: 32, width: tw }}>
           <Text style={{ ...FONT.J6, fontSize: 9, color: GOLDT, letterSpacing: 1.5, lineHeight: 1.18 }}>{code(cid)}</Text>
           <Text style={{ ...FONT.PF6, fontSize: 18, color: NAVY, lineHeight: 1.14, marginTop: 3, maxLines: 1, textOverflow: 'ellipsis' }}>{cat.name}</Text>
-          {cat.text ? <Text style={{ ...FONT.J, fontSize: 8.4, color: CHAR, lineHeight: 1.26, marginTop: 4, maxLines: 2, textOverflow: 'ellipsis' }}>{cat.text}</Text> : null}
+          {cat.text ? <Text style={{ ...FONT.J, fontSize: 8.8, color: CHAR, lineHeight: 1.24, marginTop: 4, maxLines: 2, textOverflow: 'ellipsis' }}>{cat.text}</Text> : null}
           {cat.finish ? <Text style={{ ...FONT.J, fontSize: 7.6, color: UMBER, lineHeight: 1.18, marginTop: 2, maxLines: 1, textOverflow: 'ellipsis' }}>{`Finish: ${cat.finish}`}</Text> : null}
         </View>
         <View style={{ position: 'absolute', left: MX, top: HB - 16 - 10, height: 16, flexDirection: 'row', alignItems: 'center' }}>
