@@ -11,7 +11,7 @@ export const COLS = 4;
 export const TW = (W - 2 * MX - (COLS - 1) * 12) / COLS;
 export const IMG = TW;
 export const TILE_H = IMG + 46;
-export const RH = TILE_H + 6, HB = 196, PAD = 20, BOT = 50, GAP = 22, CONT_TOP = H - 66;
+export const RH = TILE_H + 6, HB = 170, PAD = 20, BOT = 50, GAP = 22, CONT_TOP = H - 66;
 export const IDX_TOP = H - 118, IDX_BOT = 60, ROW_H = 40, SEC_H = 30;
 /** Room above the first index rows for the two-column "Jump to a look" list and the tip line (the index is also the Contents page). */
 export const JUMP_ROW = 15;
@@ -124,7 +124,7 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
         if (room < nrows(cid)) {
           const alt = queue.slice(1).find((q) => nrows(q) <= room);
           if (alt) { queue.splice(queue.indexOf(alt), 1); queue.unshift(alt); cid = alt; }
-          else if (room < 2) { page = { sec: s, ops: [] }; catPages.push(page); T = H; }
+          else if (room < 1) { page = { sec: s, ops: [] }; catPages.push(page); T = H; }
         }
       }
       queue.shift(); final.push(cid);

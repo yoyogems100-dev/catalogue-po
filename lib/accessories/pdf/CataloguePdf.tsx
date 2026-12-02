@@ -348,7 +348,8 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
 
   function Head({ cid, T: top, first }: { cid: string; T: number; first: boolean }) {
     const cat = plan.rangeOf.get(cid)!, ps = byCat.get(cid)!, sec = plan.secOf.get(cid)!;
-    const B = top - HB, tw = W - 2 * MX - 150;
+    const B = top - HB, tw = W - 2 * MX - 138;
+    const textLines = Math.max(1, 3 - (cat.finish ? 1 : 0) - (cat.name.length > 34 ? 1 : 0));
     const chip = coloursWord(ps.length), sm = styleSummary(ps);
     const i = order.indexOf(cid);
     const prev = i > 0 ? order[i - 1] : null, next = i < order.length - 1 ? order[i + 1] : null;
@@ -358,21 +359,21 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
         {...({ bookmark: { title: `${code(cid)}  ${cat.name}`, fit: false } } as object)}>
         {first ? <View id={dest(`sec:${sec.id}`)} style={{ position: 'absolute', left: 0, top: 0, width: 1, height: 1 }} /> : null}
         <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: HB, backgroundColor: '#FFFFFF', borderBottomWidth: 0.6, borderColor: IG, ...(top < H ? { borderTopWidth: 0.6 } : {}) }} />
-        <View style={{ position: 'absolute', left: MX, top: 40 - ASC * 7, flexDirection: 'row' }}>
+        <View style={{ position: 'absolute', left: MX, top: 30 - ASC * 7, flexDirection: 'row' }}>
           <Link src={go(`sec:${sec.id}`)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J6, fontSize: 7, color: GOLDT, letterSpacing: 1.4, lineHeight: 1.18 }}>{sec.name.toUpperCase()}</Text></Link>
           <Text style={{ ...FONT.J, fontSize: 7, color: MUTED, marginLeft: 8, lineHeight: 1.18 }}>{`${sec.cats.findIndex((c) => c.id === cid) + 1} of ${sec.cats.length}`}</Text>
         </View>
-        <View style={{ position: 'absolute', right: MX, top: 40 - ASC * 7.5, flexDirection: 'row' }}>
+        <View style={{ position: 'absolute', right: MX, top: 30 - ASC * 7.5, flexDirection: 'row' }}>
           {prev ? <Link src={go(`cat:${prev}`)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J5, fontSize: 7.5, color: GOLDT, lineHeight: 1.18 }}>{`‹ ${code(prev)}`}</Text></Link> : null}
           {next ? <Link src={go(`cat:${next}`)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J5, fontSize: 7.5, color: GOLDT, marginLeft: 14, lineHeight: 1.18 }}>{`${code(next)} ›`}</Text></Link> : null}
         </View>
-        <View style={{ position: 'absolute', left: MX, top: 70 - ASC * 10, width: tw }}>
+        <View style={{ position: 'absolute', left: MX, top: 54 - ASC * 10, width: tw }}>
           <Text style={{ ...FONT.J6, fontSize: 10, color: GOLDT, letterSpacing: 1.5, lineHeight: 1.18 }}>{code(cid)}</Text>
           <Text style={{ ...FONT.PF6, fontSize: 21, color: NAVY, lineHeight: 1.14, marginTop: 6, maxLines: 2, textOverflow: 'ellipsis' }}>{cat.name}</Text>
-          {cat.text ? <Text style={{ ...FONT.J, fontSize: 8.8, color: CHAR, lineHeight: 1.31, marginTop: 8, maxLines: 4, textOverflow: 'ellipsis' }}>{cat.text}</Text> : null}
+          {cat.text ? <Text style={{ ...FONT.J, fontSize: 8.8, color: CHAR, lineHeight: 1.31, marginTop: 6, maxLines: textLines, textOverflow: 'ellipsis' }}>{cat.text}</Text> : null}
           {cat.finish ? <Text style={{ ...FONT.J, fontSize: 8, color: UMBER, lineHeight: 1.18, marginTop: 4, maxLines: 1, textOverflow: 'ellipsis' }}>{`Finish: ${cat.finish}`}</Text> : null}
         </View>
-        <View style={{ position: 'absolute', left: MX, top: HB - 16 - 11, height: 16, flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ position: 'absolute', left: MX, top: HB - 14 - 11, height: 16, flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ backgroundColor: NAVY, borderRadius: 8, height: 16, paddingHorizontal: 8, justifyContent: 'center' }}>
             <Text style={{ ...FONT.J6, fontSize: 8, color: IVORY, lineHeight: 1 }}>{chip}</Text>
           </View>
@@ -383,8 +384,8 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
             ))}
           </View>
         </View>
-        <View style={{ position: 'absolute', left: W - MX - 132, top: HB - 14 - 132, width: 132, height: 132, backgroundColor: IVORY, borderWidth: 0.6, borderColor: IG, borderRadius: 6, padding: 3 }}>
-          {img[coverOf(cat)] ? <Image src={img[coverOf(cat)]} style={{ width: 126, height: 126, objectFit: 'contain' }} /> : null}
+        <View style={{ position: 'absolute', left: W - MX - 120, top: HB - 12 - 120, width: 120, height: 120, backgroundColor: IVORY, borderWidth: 0.6, borderColor: IG, borderRadius: 6, padding: 3 }}>
+          {img[coverOf(cat)] ? <Image src={img[coverOf(cat)]} style={{ width: 114, height: 114, objectFit: 'contain' }} /> : null}
         </View>
       </View>
     );
