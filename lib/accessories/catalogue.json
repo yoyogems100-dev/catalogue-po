@@ -324,6 +324,7 @@
    "views": [
     "Full view",
     "Rose charm",
+    "Cord close-up",
     "All colours"
    ],
    "cover": "/po/accessories/f/0580e97757415ea1.jpg"
@@ -337,6 +338,7 @@
    "views": [
     "Full view",
     "Beads & charm",
+    "Cord close-up",
     "All colours"
    ],
    "cover": "/po/accessories/f/73ec8aef21153465.jpg"
@@ -375,7 +377,8 @@
    "finish": "Rose-gold-tone magnetic clasp",
    "views": [
     "Full view",
-    "Group photo"
+    "Cord close-up",
+    "All colours"
    ],
    "cover": "/po/accessories/f/aaa3b283f809e3b4.jpg"
   },
@@ -387,7 +390,8 @@
    "finish": "Gold-tone bar, lobster clasp and extender chain",
    "views": [
     "Full view",
-    "Group photo"
+    "Braid close-up",
+    "All colours"
    ],
    "cover": "/po/accessories/f/2553e68d708f385c.jpg"
   },
@@ -399,7 +403,8 @@
    "finish": "Gold-tone tube clasp, slider ball and enamel charms",
    "views": [
     "Full view",
-    "Group photo"
+    "Braid close-up",
+    "All colours"
    ],
    "cover": "/po/accessories/f/661834a6055cbff1.jpg"
   },
@@ -411,7 +416,8 @@
    "finish": "Gold-tone end caps, lobster clasp and extender chain",
    "views": [
     "Full view",
-    "Group photo"
+    "Cord close-up",
+    "All colours"
    ],
    "cover": "/po/accessories/f/c4e28f275d19979f.jpg"
   },
@@ -545,7 +551,8 @@
    "finish": "Gold-tone magnetic clasp",
    "views": [
     "Full view",
-    "Group photo"
+    "Knit close-up",
+    "All colours"
    ],
    "cover": "/po/accessories/f/cc12941aeab0cc53.jpg"
   },
@@ -1182,7 +1189,7 @@
    "views": [
     "Full view",
     "Clasp open",
-    "All styles"
+    "All colours"
    ],
    "cover": "/po/accessories/f/4f84c791239d9143.jpg"
   },
@@ -1211,6 +1218,7 @@
     "Full view",
     "Tube clasp",
     "Clasp & extender",
+    "Braid close-up",
     "All colours"
    ],
    "cover": "/po/accessories/f/dac1e8ea7b8be20e.jpg"
@@ -1297,20 +1305,6 @@
     "All colours"
    ],
    "cover": "/po/accessories/f/ed66935db9d8dcf1.jpg"
-  },
-  {
-   "id": "y71",
-   "series": "Y-71",
-   "name": "Braided Leather Pearl-Peg Bracelets",
-   "text": "Slim braided leather cord bracelet with gold-tone end caps carrying pearl peg bails, and a lobster clasp with extender.",
-   "finish": "Gold-tone end caps, peg bails and extender",
-   "views": [
-    "Full view",
-    "Peg end",
-    "Clasp & extender",
-    "All colours"
-   ],
-   "cover": "/po/accessories/f/9b1785cb24db5988.jpg"
   },
   {
    "id": "y34w",
@@ -1556,15 +1550,16 @@
   {
    "id": "y1p",
    "series": "Y-1",
-   "name": "Heart Lock Wrap Cords — Patterns",
-   "text": "Patterned woven cord that wraps twice around the wrist, finished with polished gold-tone tips and a heart lock charm with a pearl-white inlay.",
+   "name": "Heart Lock Wrap Cords — Patterns & Metallics",
+   "text": "Patterned and metallic woven cord that wraps twice around the wrist, finished with polished gold-tone tips and a heart lock charm with a pearl-white inlay.",
    "finish": "Gold-tone tips and heart lock charm",
    "views": [
     "Full view",
+    "Cord close-up",
     "Heart lock charm",
     "All colours"
    ],
-   "cover": "/po/accessories/f/45c3102143e27058.jpg"
+   "cover": "/po/accessories/f/76de98d526b51183.jpg"
   },
   {
    "id": "yw",
@@ -1578,6 +1573,34 @@
     "All colours"
    ],
    "cover": "/po/accessories/f/3ede91b3415d68ab.jpg"
+  },
+  {
+   "id": "y25b",
+   "series": "Y-25",
+   "name": "Braided Leather Pearl-Peg Bracelets",
+   "text": "Slim braided leather cord bracelet with gold-tone end caps carrying pearl peg bails, ready to take a pearl or charm, and a lobster clasp with extender.",
+   "finish": "Gold-tone end caps, peg bails, clasp and extender",
+   "views": [
+    "Full view",
+    "Peg end",
+    "Clasp & extender",
+    "All colours"
+   ],
+   "cover": "/po/accessories/f/9b1785cb24db5988.jpg"
+  },
+  {
+   "id": "y71",
+   "series": "Y-71",
+   "name": "Braided Leather Loop-End Bracelets",
+   "text": "Round braided leather cord bracelet with gold-tone end caps and open loops, ready to take a charm or pendant, closing with a lobster clasp and extender chain.",
+   "finish": "Gold-tone end caps with loops, lobster clasp and extender",
+   "views": [
+    "Full view",
+    "Loop end",
+    "Clasp & extender",
+    "All colours"
+   ],
+   "cover": "/po/accessories/f/8770d7917fe596ae.jpg"
   }
  ],
  "styles": [
@@ -2874,6 +2897,27 @@
    ],
    "thumb": "/po/accessories/t/e091192eec86be33.webp",
    "swatch": "/po/accessories/f/d295fc8b5bc31371.webp"
+  },
+  {
+   "sku": "Y67-21",
+   "cat": "y67",
+   "code": "BKO",
+   "name": "Black Olive",
+   "style": "Solid",
+   "colours": [
+    "Black mesh",
+    "Olive-gold crystals"
+   ],
+   "dots": [
+    "#32321F",
+    "#cccccc"
+   ],
+   "families": [
+    "Navy & Dark",
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/cc221cc83f6e5e70.webp",
+   "swatch": "/po/accessories/f/74f772e3dbc55117.webp"
   },
   {
    "sku": "Y64-01",
@@ -4719,14 +4763,14 @@
     "Antique bronze-tone clasp"
    ],
    "dots": [
-    "#893D5C",
+    "#F9729E",
     "#8C6A4A"
    ],
    "families": [
     "Pink & Berry"
    ],
-   "thumb": "/po/accessories/t/e5c6419814af88c8.webp",
-   "swatch": "/po/accessories/f/815e3eebfcdd90f0.webp"
+   "thumb": "/po/accessories/t/52d8894bd4ece2d1.webp",
+   "swatch": "/po/accessories/f/522a9ab09310bad4.webp"
   },
   {
    "sku": "Y31-B02",
@@ -5384,7 +5428,7 @@
    "families": [
     "Pink & Berry"
    ],
-   "thumb": "/po/accessories/t/1d58aa937086b70a.webp",
+   "thumb": "/po/accessories/t/75152aca225b9683.webp",
    "swatch": "/po/accessories/f/19e67e14da99c8fd.webp"
   },
   {
@@ -5420,7 +5464,7 @@
    "families": [
     "Brown & Tan"
    ],
-   "thumb": "/po/accessories/t/373137acc180f5b0.webp",
+   "thumb": "/po/accessories/t/ddb62347ca5fc410.webp",
    "swatch": "/po/accessories/f/363f2d3bdd21300c.webp"
   },
   {
@@ -5438,7 +5482,7 @@
    "families": [
     "Pink & Berry"
    ],
-   "thumb": "/po/accessories/t/f08d43b402cb2c87.webp",
+   "thumb": "/po/accessories/t/e7561b05b9705bfc.webp",
    "swatch": "/po/accessories/f/f0838bcfd4bac1bf.webp"
   },
   {
@@ -6243,6 +6287,25 @@
    "swatch": "/po/accessories/f/66287b4ccf1d7e74.webp"
   },
   {
+   "sku": "Y58-R16",
+   "cat": "y58r",
+   "code": "MUS",
+   "name": "Mustard",
+   "style": "Solid",
+   "colours": [
+    "Mustard"
+   ],
+   "dots": [
+    "#9F6F1A"
+   ],
+   "families": [
+    "Yellow & Gold",
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/8e68e8459a886b5b.webp",
+   "swatch": "/po/accessories/f/2825f7f58120ee4d.webp"
+  },
+  {
    "sku": "Y58-T01",
    "cat": "y58t",
    "code": "GTH",
@@ -6344,13 +6407,13 @@
     "Green metallic cord"
    ],
    "dots": [
-    "#005000"
+    "#F2F1EB"
    ],
    "families": [
     "Green & Olive"
    ],
-   "thumb": "/po/accessories/t/722386165410a18f.webp",
-   "swatch": "/po/accessories/f/c2b8382f3cb63bec.webp"
+   "thumb": "/po/accessories/t/bf9fd9dd06f2c8ae.webp",
+   "swatch": "/po/accessories/f/30d7322a23d297ee.webp"
   },
   {
    "sku": "Y58-T07",
@@ -6362,13 +6425,13 @@
     "Pink metallic cord"
    ],
    "dots": [
-    "#D71D7E"
+    "#E6BCBB"
    ],
    "families": [
     "Pink & Berry"
    ],
-   "thumb": "/po/accessories/t/02f0aec9519a0e18.webp",
-   "swatch": "/po/accessories/f/dd01c8c995e807cb.webp"
+   "thumb": "/po/accessories/t/a174e68282df75d1.webp",
+   "swatch": "/po/accessories/f/e872b23ae4069f75.webp"
   },
   {
    "sku": "Y58-T08",
@@ -6510,13 +6573,13 @@
     "Red metallic cord"
    ],
    "dots": [
-    "#730000"
+    "#700509"
    ],
    "families": [
     "Red & Orange"
    ],
-   "thumb": "/po/accessories/t/d155f164b4769b05.webp",
-   "swatch": "/po/accessories/f/86d97a1667a0409c.webp"
+   "thumb": "/po/accessories/t/2f2e8f5abf891aff.webp",
+   "swatch": "/po/accessories/f/fc2f093705ed53f6.webp"
   },
   {
    "sku": "Y58-T16",
@@ -6565,13 +6628,13 @@
     "Lemon metallic cord"
    ],
    "dots": [
-    "#D0D600"
+    "#EEEB50"
    ],
    "families": [
     "Yellow & Gold"
    ],
-   "thumb": "/po/accessories/t/3be58590e536e55b.webp",
-   "swatch": "/po/accessories/f/738770a37178751e.webp"
+   "thumb": "/po/accessories/t/ece9203de3bcbdd9.webp",
+   "swatch": "/po/accessories/f/52150a2b3e716fa1.webp"
   },
   {
    "sku": "Y58-T19",
@@ -6675,13 +6738,13 @@
     "Emerald twisted cord"
    ],
    "dots": [
-    "#007217"
+    "#2F8B38"
    ],
    "families": [
     "Green & Olive"
    ],
-   "thumb": "/po/accessories/t/7cf235e21de5bd2a.webp",
-   "swatch": "/po/accessories/f/6126a72a2f89f658.webp"
+   "thumb": "/po/accessories/t/23b13114e85a1dff.webp",
+   "swatch": "/po/accessories/f/08bd4fa6de220df5.webp"
   },
   {
    "sku": "Y58-T25",
@@ -6840,13 +6903,13 @@
     "Yellow twisted cord"
    ],
    "dots": [
-    "#E9B500"
+    "#E4A903"
    ],
    "families": [
     "Yellow & Gold"
    ],
-   "thumb": "/po/accessories/t/0127e95861ac237b.webp",
-   "swatch": "/po/accessories/f/ea2189ab22b247b0.webp"
+   "thumb": "/po/accessories/t/ad2bd4e203d1c877.webp",
+   "swatch": "/po/accessories/f/fe2d4863450de023.webp"
   },
   {
    "sku": "Y58-T34",
@@ -6913,13 +6976,13 @@
     "Pink twisted cord"
    ],
    "dots": [
-    "#F3528E"
+    "#BE93A1"
    ],
    "families": [
     "Pink & Berry"
    ],
-   "thumb": "/po/accessories/t/1cc6061b3b66e6a5.webp",
-   "swatch": "/po/accessories/f/7cf90602b2838716.webp"
+   "thumb": "/po/accessories/t/d35154fc105599b9.webp",
+   "swatch": "/po/accessories/f/732a96e8615ae42c.webp"
   },
   {
    "sku": "Y58-T38",
@@ -6949,14 +7012,14 @@
     "Peach twisted cord"
    ],
    "dots": [
-    "#ECAD58"
+    "#A58F82"
    ],
    "families": [
     "Pink & Berry",
     "Red & Orange"
    ],
-   "thumb": "/po/accessories/t/7f7e5452b116b7b8.webp",
-   "swatch": "/po/accessories/f/31e7f167abc00166.webp"
+   "thumb": "/po/accessories/t/dfb0a1aa14eac843.webp",
+   "swatch": "/po/accessories/f/cda84615c36e749d.webp"
   },
   {
    "sku": "Y58-T40",
@@ -6975,6 +7038,26 @@
    ],
    "thumb": "/po/accessories/t/f9d4909b3809d6ed.webp",
    "swatch": "/po/accessories/f/bd8ed654e774953d.webp"
+  },
+  {
+   "sku": "Y58-T41",
+   "cat": "y58t",
+   "code": "LLT",
+   "name": "Lilac Twist",
+   "style": "Solid",
+   "colours": [
+    "Lilac",
+    "Gold thread"
+   ],
+   "dots": [
+    "#D9CBEA",
+    "#C9A94E"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/2ea6c8476a36d048.webp",
+   "swatch": "/po/accessories/f/dedada2cf50b88c7.webp"
   },
   {
    "sku": "Y85-01",
@@ -7732,6 +7815,25 @@
    "swatch": "/po/accessories/f/ccbb89d44bae58ba.webp"
   },
   {
+   "sku": "Y74-20",
+   "cat": "y74",
+   "code": "CHP",
+   "name": "Champagne",
+   "style": "Solid",
+   "colours": [
+    "Champagne shimmer"
+   ],
+   "dots": [
+    "#45362E"
+   ],
+   "families": [
+    "beige",
+    "gold"
+   ],
+   "thumb": "/po/accessories/t/1db244c10009ed14.webp",
+   "swatch": "/po/accessories/f/a3edc724a91188ef.webp"
+  },
+  {
    "sku": "Y18-01",
    "cat": "y81",
    "code": "TRQ",
@@ -7852,6 +7954,208 @@
    "swatch": "/po/accessories/f/778abed99fcb1226.webp"
   },
   {
+   "sku": "Y18-07",
+   "cat": "y81",
+   "code": "PUR",
+   "name": "Purple",
+   "style": "Solid",
+   "colours": [
+    "Purple braided leather"
+   ],
+   "dots": [
+    "#51255D"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/2b1ca4ce7ded818b.webp",
+   "swatch": "/po/accessories/f/118e5448a7fcef2b.webp"
+  },
+  {
+   "sku": "Y18-08",
+   "cat": "y81",
+   "code": "SKY",
+   "name": "Sky Blue",
+   "style": "Solid",
+   "colours": [
+    "Sky Blue"
+   ],
+   "dots": [
+    "#1F5E8A"
+   ],
+   "families": [
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/4d90df4251ad0ea7.webp",
+   "swatch": "/po/accessories/f/c4297a12413ec324.webp"
+  },
+  {
+   "sku": "Y18-09",
+   "cat": "y81",
+   "code": "LIM",
+   "name": "Lime",
+   "style": "Solid",
+   "colours": [
+    "Lime"
+   ],
+   "dots": [
+    "#69820F"
+   ],
+   "families": [
+    "Green & Olive",
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/454af748ada589fd.webp",
+   "swatch": "/po/accessories/f/50350143b8d67e18.webp"
+  },
+  {
+   "sku": "Y18-10",
+   "cat": "y81",
+   "code": "TAN",
+   "name": "Tan",
+   "style": "Solid",
+   "colours": [
+    "Tan"
+   ],
+   "dots": [
+    "#8D5D26"
+   ],
+   "families": [
+    "beige",
+    "orange"
+   ],
+   "thumb": "/po/accessories/t/f8332b3e969fc04a.webp",
+   "swatch": "/po/accessories/f/e84d4b2268f12eed.webp"
+  },
+  {
+   "sku": "Y18-11",
+   "cat": "y81",
+   "code": "BRN",
+   "name": "Brown",
+   "style": "Solid",
+   "colours": [
+    "Brown"
+   ],
+   "dots": [
+    "#985432"
+   ],
+   "families": [
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/aa8a8855f1308132.webp",
+   "swatch": "/po/accessories/f/7ae613ca95eefbe6.webp"
+  },
+  {
+   "sku": "Y18-12",
+   "cat": "y81",
+   "code": "HPK",
+   "name": "Hot Pink",
+   "style": "Solid",
+   "colours": [
+    "Hot Pink"
+   ],
+   "dots": [
+    "#A32F4E"
+   ],
+   "families": [
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/77ad6176de601f19.webp",
+   "swatch": "/po/accessories/f/647a6f291bfcd6d7.webp"
+  },
+  {
+   "sku": "Y18-13",
+   "cat": "y81",
+   "code": "PNK",
+   "name": "Pink",
+   "style": "Solid",
+   "colours": [
+    "Pink"
+   ],
+   "dots": [
+    "#EC93B5"
+   ],
+   "families": [
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/77a269d6a9100121.webp",
+   "swatch": "/po/accessories/f/499923e5e8a14def.webp"
+  },
+  {
+   "sku": "Y18-14",
+   "cat": "y81",
+   "code": "RED",
+   "name": "Red",
+   "style": "Solid",
+   "colours": [
+    "Red"
+   ],
+   "dots": [
+    "#D7322B"
+   ],
+   "families": [
+    "Red & Orange"
+   ],
+   "thumb": "/po/accessories/t/10c6719e56fb8941.webp",
+   "swatch": "/po/accessories/f/891db59a6843ba1c.webp"
+  },
+  {
+   "sku": "Y18-15",
+   "cat": "y81",
+   "code": "BLK",
+   "name": "Black",
+   "style": "Solid",
+   "colours": [
+    "Black"
+   ],
+   "dots": [
+    "#121212"
+   ],
+   "families": [
+    "black",
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/5c68a16ce39cab3e.webp",
+   "swatch": "/po/accessories/f/517c6c23eccc7147.webp"
+  },
+  {
+   "sku": "Y18-16",
+   "cat": "y81",
+   "code": "AQM",
+   "name": "Aqua Mint",
+   "style": "Solid",
+   "colours": [
+    "Aqua Mint"
+   ],
+   "dots": [
+    "#8FC8BB"
+   ],
+   "families": [
+    "Green & Olive",
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/17fe24df800eceef.webp",
+   "swatch": "/po/accessories/f/9b0f65f71b48e1fc.webp"
+  },
+  {
+   "sku": "Y18-17",
+   "cat": "y81",
+   "code": "JAD",
+   "name": "Jade",
+   "style": "Solid",
+   "colours": [
+    "Jade"
+   ],
+   "dots": [
+    "#3E8E74"
+   ],
+   "families": [
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/0e4fdfad36804f2e.webp",
+   "swatch": "/po/accessories/f/dd08f74b6e5ac97a.webp"
+  },
+  {
    "sku": "Y40-01",
    "cat": "y40",
    "code": "PSK",
@@ -7873,8 +8177,8 @@
     "Pink & Berry",
     "Blue & Teal"
    ],
-   "thumb": "/po/accessories/t/4af4b06df8e44b45.webp",
-   "swatch": "/po/accessories/f/ea19f8139719a836.webp"
+   "thumb": "/po/accessories/t/5f3308286bc66d05.webp",
+   "swatch": "/po/accessories/f/2b55f263ed3eb8e5.webp"
   },
   {
    "sku": "Y40-02",
@@ -7928,8 +8232,8 @@
     "Yellow & Gold",
     "Pink & Berry"
    ],
-   "thumb": "/po/accessories/t/59670b0a1343544c.webp",
-   "swatch": "/po/accessories/f/77c8e0dc3b656538.webp"
+   "thumb": "/po/accessories/t/063e7342a8c9bbe1.webp",
+   "swatch": "/po/accessories/f/fc7c43e2364fec68.webp"
   },
   {
    "sku": "Y40-04",
@@ -7956,8 +8260,8 @@
     "Lilac & Violet",
     "Yellow & Gold"
    ],
-   "thumb": "/po/accessories/t/dbde0263b5ff3607.webp",
-   "swatch": "/po/accessories/f/01de4ec22b062cb2.webp"
+   "thumb": "/po/accessories/t/282f8eebd36723f4.webp",
+   "swatch": "/po/accessories/f/8d422be38b7eba14.webp"
   },
   {
    "sku": "Y40-05",
@@ -7979,8 +8283,8 @@
     "Yellow & Gold",
     "Green & Olive"
    ],
-   "thumb": "/po/accessories/t/4eb0115762ded826.webp",
-   "swatch": "/po/accessories/f/c8f22d2dbb8d054f.webp"
+   "thumb": "/po/accessories/t/f7861e9acb64a1b5.webp",
+   "swatch": "/po/accessories/f/261fb2180569c5bc.webp"
   },
   {
    "sku": "Y40-06",
@@ -8030,8 +8334,8 @@
     "Yellow & Gold",
     "Neutral & Pearl"
    ],
-   "thumb": "/po/accessories/t/cf7094afdadf8c9c.webp",
-   "swatch": "/po/accessories/f/796cf450a4a29304.webp"
+   "thumb": "/po/accessories/t/abee87849f7ec865.webp",
+   "swatch": "/po/accessories/f/736517ede1fb38f1.webp"
   },
   {
    "sku": "Y40-08",
@@ -8050,8 +8354,8 @@
    "families": [
     "Green & Olive"
    ],
-   "thumb": "/po/accessories/t/3550c79725f95472.webp",
-   "swatch": "/po/accessories/f/04d3cd09f15d82e4.webp"
+   "thumb": "/po/accessories/t/b008d4fcd14df932.webp",
+   "swatch": "/po/accessories/f/c243058427f90862.webp"
   },
   {
    "sku": "Y40-09",
@@ -8071,8 +8375,8 @@
     "Navy & Dark",
     "Blue & Teal"
    ],
-   "thumb": "/po/accessories/t/17ae8dbf9f81ccb6.webp",
-   "swatch": "/po/accessories/f/40855818857a0d99.webp"
+   "thumb": "/po/accessories/t/551b02877dec28f3.webp",
+   "swatch": "/po/accessories/f/414227b5960af0e2.webp"
   },
   {
    "sku": "Y40-10",
@@ -8093,6 +8397,280 @@
    ],
    "thumb": "/po/accessories/t/2c129907b628fb6a.webp",
    "swatch": "/po/accessories/f/f925f184618da09f.webp"
+  },
+  {
+   "sku": "Y40-11",
+   "cat": "y40",
+   "code": "DNG",
+   "name": "Denim Gold",
+   "style": "Solid",
+   "colours": [
+    "Denim blue",
+    "Gold thread"
+   ],
+   "dots": [
+    "#29526D",
+    "#C9A94E"
+   ],
+   "families": [
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/76d7af88f8b5b896.webp",
+   "swatch": "/po/accessories/f/e52df41eef886ec0.webp"
+  },
+  {
+   "sku": "Y40-12",
+   "cat": "y40",
+   "code": "GRG",
+   "name": "Green Gold",
+   "style": "Solid",
+   "colours": [
+    "Green",
+    "Gold thread"
+   ],
+   "dots": [
+    "#0A581A",
+    "#C9A94E"
+   ],
+   "families": [
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/7c4088d4d127cce5.webp",
+   "swatch": "/po/accessories/f/d9fd941fd78c9e42.webp"
+  },
+  {
+   "sku": "Y40-13",
+   "cat": "y40",
+   "code": "OLG",
+   "name": "Olive Gold",
+   "style": "Solid",
+   "colours": [
+    "Olive",
+    "Gold thread"
+   ],
+   "dots": [
+    "#5C5E2B",
+    "#C9A94E"
+   ],
+   "families": [
+    "Green & Olive",
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/9fcd99324af09516.webp",
+   "swatch": "/po/accessories/f/f3e9a92dc3533173.webp"
+  },
+  {
+   "sku": "Y40-14",
+   "cat": "y40",
+   "code": "RSP",
+   "name": "Raspberry Gold",
+   "style": "Solid",
+   "colours": [
+    "Raspberry",
+    "Gold thread"
+   ],
+   "dots": [
+    "#6C020E",
+    "#C9A94E"
+   ],
+   "families": [
+    "Red & Orange",
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/1bda4ae1f2f90101.webp",
+   "swatch": "/po/accessories/f/87fd2e6d115e2c8c.webp"
+  },
+  {
+   "sku": "Y40-15",
+   "cat": "y40",
+   "code": "RDG",
+   "name": "Red Gold",
+   "style": "Solid",
+   "colours": [
+    "Red",
+    "Gold thread"
+   ],
+   "dots": [
+    "#D7322B",
+    "#C9A94E"
+   ],
+   "families": [
+    "Red & Orange"
+   ],
+   "thumb": "/po/accessories/t/9acbca4f2cd247dd.webp",
+   "swatch": "/po/accessories/f/6211901c19326a70.webp"
+  },
+  {
+   "sku": "Y40-16",
+   "cat": "y40",
+   "code": "MGD",
+   "name": "Mint Garden",
+   "style": "Multicolour",
+   "colours": [
+    "Green",
+    "Aqua",
+    "Pink"
+   ],
+   "dots": [
+    "#34561D",
+    "#90C6A2",
+    "#EC93B5"
+   ],
+   "families": [
+    "Green & Olive",
+    "Blue & Teal",
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/d126401c19a1f0c0.webp",
+   "swatch": "/po/accessories/f/b32b003345dbfe2f.webp"
+  },
+  {
+   "sku": "Y40-17",
+   "cat": "y40",
+   "code": "RGD",
+   "name": "Rose Garden",
+   "style": "Multicolour",
+   "colours": [
+    "Pink",
+    "Green",
+    "Lilac"
+   ],
+   "dots": [
+    "#5C631A",
+    "#E1BC98",
+    "#D9CBEA"
+   ],
+   "families": [
+    "Pink & Berry",
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/9f84d35c8cae0fc0.webp",
+   "swatch": "/po/accessories/f/0faa8536bbd8377f.webp"
+  },
+  {
+   "sku": "Y40-18",
+   "cat": "y40",
+   "code": "MSG",
+   "name": "Mustard Green",
+   "style": "Two-tone",
+   "colours": [
+    "Mustard",
+    "Dark green"
+   ],
+   "dots": [
+    "#2F2D12",
+    "#BB9D28"
+   ],
+   "families": [
+    "Yellow & Gold",
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/7298f177ea3e709a.webp",
+   "swatch": "/po/accessories/f/4d9379a818e0e557.webp"
+  },
+  {
+   "sku": "Y40-19",
+   "cat": "y40",
+   "code": "SGG",
+   "name": "Sage Gold",
+   "style": "Solid",
+   "colours": [
+    "Sage",
+    "Gold thread"
+   ],
+   "dots": [
+    "#A7AC86",
+    "#C9A94E"
+   ],
+   "families": [
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/6d1c5781cfe12763.webp",
+   "swatch": "/po/accessories/f/a4dd856695fcbf90.webp"
+  },
+  {
+   "sku": "Y40-20",
+   "cat": "y40",
+   "code": "LMG",
+   "name": "Lime Gold",
+   "style": "Solid",
+   "colours": [
+    "Lime",
+    "Gold thread"
+   ],
+   "dots": [
+    "#94C208",
+    "#C9A94E"
+   ],
+   "families": [
+    "Green & Olive",
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/1c43f0112df0ccb4.webp",
+   "swatch": "/po/accessories/f/ca1de5dd813c664d.webp"
+  },
+  {
+   "sku": "Y40-21",
+   "cat": "y40",
+   "code": "MGT",
+   "name": "Magenta Gold",
+   "style": "Solid",
+   "colours": [
+    "Magenta",
+    "Gold thread"
+   ],
+   "dots": [
+    "#A5236E",
+    "#C9A94E"
+   ],
+   "families": [
+    "Pink & Berry",
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/f1d29f02435c25ba.webp",
+   "swatch": "/po/accessories/f/bf2cbbadfa097fc3.webp"
+  },
+  {
+   "sku": "Y40-22",
+   "cat": "y40",
+   "code": "YWH",
+   "name": "Yellow White",
+   "style": "Two-tone",
+   "colours": [
+    "Yellow",
+    "White"
+   ],
+   "dots": [
+    "#F0BA10",
+    "#F8E1AA"
+   ],
+   "families": [
+    "Yellow & Gold",
+    "white"
+   ],
+   "thumb": "/po/accessories/t/971e38f3865f42ce.webp",
+   "swatch": "/po/accessories/f/0ec0a8fb1ae72668.webp"
+  },
+  {
+   "sku": "Y40-23",
+   "cat": "y40",
+   "code": "CHG",
+   "name": "Champagne Gold",
+   "style": "Solid",
+   "colours": [
+    "Champagne",
+    "Gold thread"
+   ],
+   "dots": [
+    "#CCBA7E",
+    "#C9A94E"
+   ],
+   "families": [
+    "beige",
+    "gold"
+   ],
+   "thumb": "/po/accessories/t/08b895f907c24924.webp",
+   "swatch": "/po/accessories/f/99a722d5a6d9294e.webp"
   },
   {
    "sku": "Y35-01",
@@ -8237,6 +8815,228 @@
    ],
    "thumb": "/po/accessories/t/6bb62a79d409cdcc.webp",
    "swatch": "/po/accessories/f/12453005868b2df5.webp"
+  },
+  {
+   "sku": "Y35-08",
+   "cat": "y35",
+   "code": "BRN",
+   "name": "Bronze",
+   "style": "Solid",
+   "colours": [
+    "Bronze shimmer"
+   ],
+   "dots": [
+    "#251712"
+   ],
+   "families": [
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/32136018837e719c.webp",
+   "swatch": "/po/accessories/f/c260c108d565c452.webp"
+  },
+  {
+   "sku": "Y35-09",
+   "cat": "y35",
+   "code": "BLK",
+   "name": "Black",
+   "style": "Solid",
+   "colours": [
+    "Black shimmer"
+   ],
+   "dots": [
+    "#1C1C1B"
+   ],
+   "families": [
+    "black",
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/6b4a99ed5787f990.webp",
+   "swatch": "/po/accessories/f/8e25c55a1380a621.webp"
+  },
+  {
+   "sku": "Y35-10",
+   "cat": "y35",
+   "code": "NYL",
+   "name": "Neon Yellow",
+   "style": "Solid",
+   "colours": [
+    "Neon yellow shimmer"
+   ],
+   "dots": [
+    "#F5EF03"
+   ],
+   "families": [
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/6b6b27b64cd39cde.webp",
+   "swatch": "/po/accessories/f/d261df282811b7ab.webp"
+  },
+  {
+   "sku": "Y35-11",
+   "cat": "y35",
+   "code": "GLD",
+   "name": "Gold",
+   "style": "Solid",
+   "colours": [
+    "Gold shimmer"
+   ],
+   "dots": [
+    "#AC6F1F"
+   ],
+   "families": [
+    "gold",
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/57400fb44f3e4652.webp",
+   "swatch": "/po/accessories/f/444a7ed86b063815.webp"
+  },
+  {
+   "sku": "Y35-12",
+   "cat": "y35",
+   "code": "RBL",
+   "name": "Royal Blue",
+   "style": "Solid",
+   "colours": [
+    "Royal blue shimmer"
+   ],
+   "dots": [
+    "#0B1164"
+   ],
+   "families": [
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/a7dd6cc827210110.webp",
+   "swatch": "/po/accessories/f/01f830c30807385a.webp"
+  },
+  {
+   "sku": "Y35-13",
+   "cat": "y35",
+   "code": "EMR",
+   "name": "Emerald",
+   "style": "Solid",
+   "colours": [
+    "Emerald shimmer"
+   ],
+   "dots": [
+    "#115F1E"
+   ],
+   "families": [
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/e9cd8ba1f5053f21.webp",
+   "swatch": "/po/accessories/f/124975dc7f366a77.webp"
+  },
+  {
+   "sku": "Y35-14",
+   "cat": "y35",
+   "code": "PUR",
+   "name": "Purple",
+   "style": "Solid",
+   "colours": [
+    "Purple shimmer"
+   ],
+   "dots": [
+    "#563A4C"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/75462cf07038999c.webp",
+   "swatch": "/po/accessories/f/56707005e652c571.webp"
+  },
+  {
+   "sku": "Y35-15",
+   "cat": "y35",
+   "code": "SLV",
+   "name": "Silver",
+   "style": "Solid",
+   "colours": [
+    "Silver shimmer"
+   ],
+   "dots": [
+    "#848479"
+   ],
+   "families": [
+    "silver",
+    "grey"
+   ],
+   "thumb": "/po/accessories/t/5d14364b66c55312.webp",
+   "swatch": "/po/accessories/f/89a395edfc7cd9fb.webp"
+  },
+  {
+   "sku": "Y35-16",
+   "cat": "y35",
+   "code": "NVY",
+   "name": "Navy",
+   "style": "Solid",
+   "colours": [
+    "Navy shimmer"
+   ],
+   "dots": [
+    "#383F4A"
+   ],
+   "families": [
+    "Blue & Teal",
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/56321b9f9baf132d.webp",
+   "swatch": "/po/accessories/f/14af38a8f7a62951.webp"
+  },
+  {
+   "sku": "Y35-17",
+   "cat": "y35",
+   "code": "RED",
+   "name": "Red",
+   "style": "Solid",
+   "colours": [
+    "Red shimmer"
+   ],
+   "dots": [
+    "#5A1B1C"
+   ],
+   "families": [
+    "Red & Orange"
+   ],
+   "thumb": "/po/accessories/t/62dfbe4469df58e6.webp",
+   "swatch": "/po/accessories/f/3d23b8ee07ed08b4.webp"
+  },
+  {
+   "sku": "Y35-18",
+   "cat": "y35",
+   "code": "RSG",
+   "name": "Rose Gold",
+   "style": "Solid",
+   "colours": [
+    "Rose gold shimmer"
+   ],
+   "dots": [
+    "#9E7856"
+   ],
+   "families": [
+    "Pink & Berry",
+    "gold"
+   ],
+   "thumb": "/po/accessories/t/b35774bc3c702a45.webp",
+   "swatch": "/po/accessories/f/94c37fab3f5d5f8f.webp"
+  },
+  {
+   "sku": "Y35-19",
+   "cat": "y35",
+   "code": "CHP",
+   "name": "Champagne",
+   "style": "Solid",
+   "colours": [
+    "Champagne shimmer"
+   ],
+   "dots": [
+    "#B49C7E"
+   ],
+   "families": [
+    "beige",
+    "gold"
+   ],
+   "thumb": "/po/accessories/t/87ea071d48af058c.webp",
+   "swatch": "/po/accessories/f/1f05b17d48fc6c94.webp"
   },
   {
    "sku": "Y62-01",
@@ -9102,13 +9902,13 @@
     "Pink cord"
    ],
    "dots": [
-    "#935C6C"
+    "#F9BDC1"
    ],
    "families": [
     "Pink & Berry"
    ],
-   "thumb": "/po/accessories/t/8eb19e636078f9df.webp",
-   "swatch": "/po/accessories/f/e24d795194f301df.webp"
+   "thumb": "/po/accessories/t/9c0ad07579b08a21.webp",
+   "swatch": "/po/accessories/f/03fc437d2b04c939.webp"
   },
   {
    "sku": "Y60-11",
@@ -11072,6 +11872,156 @@
    "swatch": "/po/accessories/f/f7a0f6914379410b.webp"
   },
   {
+   "sku": "Y72-P14",
+   "cat": "y12p",
+   "code": "RBS",
+   "name": "Red Black Fleck",
+   "style": "Two-tone",
+   "colours": [
+    "Red",
+    "Black"
+   ],
+   "dots": [
+    "#DA1015",
+    "#160808"
+   ],
+   "families": [
+    "Red & Orange",
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/8f73da8255f5c959.webp",
+   "swatch": "/po/accessories/f/5771c7941852db60.webp"
+  },
+  {
+   "sku": "Y72-P15",
+   "cat": "y12p",
+   "code": "MUS",
+   "name": "Mustard",
+   "style": "Solid",
+   "colours": [
+    "Mustard"
+   ],
+   "dots": [
+    "#F8A305"
+   ],
+   "families": [
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/f71cf1a1f7ac74ea.webp",
+   "swatch": "/po/accessories/f/78c113aaacc374f7.webp"
+  },
+  {
+   "sku": "Y72-P16",
+   "cat": "y12p",
+   "code": "LPK",
+   "name": "Light Pink",
+   "style": "Solid",
+   "colours": [
+    "Light pink"
+   ],
+   "dots": [
+    "#D5A9AE"
+   ],
+   "families": [
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/e32af5a1abac6d88.webp",
+   "swatch": "/po/accessories/f/2187c87b68a3b555.webp"
+  },
+  {
+   "sku": "Y72-P17",
+   "cat": "y12p",
+   "code": "SAL",
+   "name": "Salmon",
+   "style": "Solid",
+   "colours": [
+    "Salmon"
+   ],
+   "dots": [
+    "#D0846F"
+   ],
+   "families": [
+    "Pink & Berry",
+    "orange"
+   ],
+   "thumb": "/po/accessories/t/ed13ef8f3b8ab178.webp",
+   "swatch": "/po/accessories/f/375c8c092eff09f7.webp"
+  },
+  {
+   "sku": "Y72-P18",
+   "cat": "y12p",
+   "code": "TPG",
+   "name": "Taupe Grey",
+   "style": "Solid",
+   "colours": [
+    "Taupe grey"
+   ],
+   "dots": [
+    "#4F4732"
+   ],
+   "families": [
+    "grey",
+    "Neutral & Pearl"
+   ],
+   "thumb": "/po/accessories/t/e9b82e229ca658dd.webp",
+   "swatch": "/po/accessories/f/cd85f0f2cb8f2e7e.webp"
+  },
+  {
+   "sku": "Y72-P19",
+   "cat": "y12p",
+   "code": "NVY",
+   "name": "Navy",
+   "style": "Solid",
+   "colours": [
+    "Navy"
+   ],
+   "dots": [
+    "#1F3263"
+   ],
+   "families": [
+    "Blue & Teal",
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/63ab816cddce6958.webp",
+   "swatch": "/po/accessories/f/b7e91da631b55017.webp"
+  },
+  {
+   "sku": "Y72-P20",
+   "cat": "y12p",
+   "code": "LAV",
+   "name": "Lavender",
+   "style": "Solid",
+   "colours": [
+    "Lavender"
+   ],
+   "dots": [
+    "#B8A6E0"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/43578af89391b249.webp",
+   "swatch": "/po/accessories/f/33145f80fa7d0be5.webp"
+  },
+  {
+   "sku": "Y72-P21",
+   "cat": "y12p",
+   "code": "CML",
+   "name": "Camel",
+   "style": "Solid",
+   "colours": [
+    "Camel"
+   ],
+   "dots": [
+    "#D39043"
+   ],
+   "families": [
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/f810257b623b4aa4.webp",
+   "swatch": "/po/accessories/f/e330980d7d0f6ce9.webp"
+  },
+  {
    "sku": "Y89-01",
    "cat": "y89",
    "code": "SLV",
@@ -11107,8 +12057,8 @@
     "Navy & Dark",
     "Yellow & Gold"
    ],
-   "thumb": "/po/accessories/t/b6ea09ebfee9dad9.webp",
-   "swatch": "/po/accessories/f/564c6fb8c68d8407.webp"
+   "thumb": "/po/accessories/t/aec2481e05869a0d.webp",
+   "swatch": "/po/accessories/f/5c2fc0083e225fba.webp"
   },
   {
    "sku": "Y89-03",
@@ -14730,6 +15680,246 @@
    "swatch": "/po/accessories/f/64cd99aacbd7b7e3.webp"
   },
   {
+   "sku": "Y7-23",
+   "cat": "y7",
+   "code": "YLW",
+   "name": "Yellow",
+   "style": "Solid",
+   "colours": [
+    "Yellow"
+   ],
+   "dots": [
+    "#F5D02A"
+   ],
+   "families": [
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/ea4717a3c0c73c2b.webp",
+   "swatch": "/po/accessories/f/e561b1978c3a7bc2.webp"
+  },
+  {
+   "sku": "Y7-24",
+   "cat": "y7",
+   "code": "VIO",
+   "name": "Violet",
+   "style": "Solid",
+   "colours": [
+    "Violet"
+   ],
+   "dots": [
+    "#7B55B5"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/b796c53ac7b5a592.webp",
+   "swatch": "/po/accessories/f/365a3d385d920575.webp"
+  },
+  {
+   "sku": "Y7-25",
+   "cat": "y7",
+   "code": "BLL",
+   "name": "Blue Leather",
+   "style": "Solid",
+   "colours": [
+    "Blue braided leather"
+   ],
+   "dots": [
+    "#024E78"
+   ],
+   "families": [
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/842b2ab852c5ff13.webp",
+   "swatch": "/po/accessories/f/66854a90b548cadd.webp"
+  },
+  {
+   "sku": "Y7-26",
+   "cat": "y7",
+   "code": "RGL",
+   "name": "Rose Gold Leather",
+   "style": "Solid",
+   "colours": [
+    "Rose gold braided leather"
+   ],
+   "dots": [
+    "#8A5A2C"
+   ],
+   "families": [
+    "Pink & Berry",
+    "gold"
+   ],
+   "thumb": "/po/accessories/t/5030bad8e5ab9fcd.webp",
+   "swatch": "/po/accessories/f/2fa74967f402f1a3.webp"
+  },
+  {
+   "sku": "Y7-27",
+   "cat": "y7",
+   "code": "MTL",
+   "name": "Mint Leather",
+   "style": "Solid",
+   "colours": [
+    "Mint braided leather"
+   ],
+   "dots": [
+    "#ACDC9C"
+   ],
+   "families": [
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/bd4ee822bfe684ee.webp",
+   "swatch": "/po/accessories/f/e62105e0ecd1762e.webp"
+  },
+  {
+   "sku": "Y7-28",
+   "cat": "y7",
+   "code": "BKL",
+   "name": "Black Leather",
+   "style": "Solid",
+   "colours": [
+    "Black Leather"
+   ],
+   "dots": [
+    "#080B10"
+   ],
+   "families": [
+    "black",
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/a59ef5b3a8034059.webp",
+   "swatch": "/po/accessories/f/21ba2641342bbc6f.webp"
+  },
+  {
+   "sku": "Y7-29",
+   "cat": "y7",
+   "code": "MRL",
+   "name": "Maroon Leather",
+   "style": "Solid",
+   "colours": [
+    "Maroon Leather"
+   ],
+   "dots": [
+    "#2B1B1C"
+   ],
+   "families": [
+    "Red & Orange",
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/bdc7554fb7783e9a.webp",
+   "swatch": "/po/accessories/f/064cf70ed8f582e0.webp"
+  },
+  {
+   "sku": "Y7-30",
+   "cat": "y7",
+   "code": "WHL",
+   "name": "White Leather",
+   "style": "Solid",
+   "colours": [
+    "White Leather"
+   ],
+   "dots": [
+    "#DFE5E3"
+   ],
+   "families": [
+    "white"
+   ],
+   "thumb": "/po/accessories/t/a39926eafddbf09d.webp",
+   "swatch": "/po/accessories/f/bb07849e3521898b.webp"
+  },
+  {
+   "sku": "Y7-31",
+   "cat": "y7",
+   "code": "DBL",
+   "name": "Dark Brown Leather",
+   "style": "Solid",
+   "colours": [
+    "Dark Brown Leather"
+   ],
+   "dots": [
+    "#38312E"
+   ],
+   "families": [
+    "Brown & Tan",
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/90ab25dff4b59f03.webp",
+   "swatch": "/po/accessories/f/a3d573f817cc79fb.webp"
+  },
+  {
+   "sku": "Y7-32",
+   "cat": "y7",
+   "code": "PUL",
+   "name": "Purple Leather",
+   "style": "Solid",
+   "colours": [
+    "Purple Leather"
+   ],
+   "dots": [
+    "#260F2B"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/51ec76baa212d019.webp",
+   "swatch": "/po/accessories/f/d6f7b4d783ddab0e.webp"
+  },
+  {
+   "sku": "Y7-33",
+   "cat": "y7",
+   "code": "MVL",
+   "name": "Mauve Leather",
+   "style": "Solid",
+   "colours": [
+    "Mauve Leather"
+   ],
+   "dots": [
+    "#6D385C"
+   ],
+   "families": [
+    "Lilac & Violet",
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/2689cc13de902e05.webp",
+   "swatch": "/po/accessories/f/8c7d8de5e7f47e58.webp"
+  },
+  {
+   "sku": "Y7-34",
+   "cat": "y7",
+   "code": "PCL",
+   "name": "Peach Leather",
+   "style": "Solid",
+   "colours": [
+    "Peach Leather"
+   ],
+   "dots": [
+    "#796459"
+   ],
+   "families": [
+    "Pink & Berry",
+    "beige"
+   ],
+   "thumb": "/po/accessories/t/57aad1c95b14e1f9.webp",
+   "swatch": "/po/accessories/f/a7e1ad09cabd7a5e.webp"
+  },
+  {
+   "sku": "Y7-35",
+   "cat": "y7",
+   "code": "RDL",
+   "name": "Red Leather",
+   "style": "Solid",
+   "colours": [
+    "Red Leather"
+   ],
+   "dots": [
+    "#72050B"
+   ],
+   "families": [
+    "Red & Orange"
+   ],
+   "thumb": "/po/accessories/t/c6e4f4e0cbb012ae.webp",
+   "swatch": "/po/accessories/f/b2af4c7c0bc5d12e.webp"
+  },
+  {
    "sku": "Y43-01",
    "cat": "y43",
    "code": "PSG",
@@ -15418,13 +16608,13 @@
     "Purple braid"
    ],
    "dots": [
-    "#5D4690"
+    "#29125A"
    ],
    "families": [
     "Lilac & Violet"
    ],
-   "thumb": "/po/accessories/t/1240e465ac508130.webp",
-   "swatch": "/po/accessories/f/5b7b9cd288e03ed9.webp"
+   "thumb": "/po/accessories/t/8e5b2f46ad5ade6c.webp",
+   "swatch": "/po/accessories/f/55b7cb4b58a92c4f.webp"
   },
   {
    "sku": "Y56-05",
@@ -15436,13 +16626,13 @@
     "Green braid"
    ],
    "dots": [
-    "#1E7212"
+    "#487704"
    ],
    "families": [
     "Green & Olive"
    ],
-   "thumb": "/po/accessories/t/120da198978dd105.webp",
-   "swatch": "/po/accessories/f/524413f7f8eff431.webp"
+   "thumb": "/po/accessories/t/b305d1b1d04af94a.webp",
+   "swatch": "/po/accessories/f/23363ad8a285ae24.webp"
   },
   {
    "sku": "Y56-06",
@@ -18145,12 +19335,12 @@
     "Silver-tone wire"
    ],
    "dots": [
-    "#C9C8C4"
+    "#FAF1DA"
    ],
    "families": [
     "Neutral & Pearl"
    ],
-   "thumb": "/po/accessories/t/80d8e2d20ee74a2b.webp",
+   "thumb": "/po/accessories/t/6a1c1bd8c945cb1b.webp",
    "swatch": "/po/accessories/f/842f26fb043dc7e2.webp"
   },
   {
@@ -18163,12 +19353,12 @@
     "Gold-tone wire"
    ],
    "dots": [
-    "#342603"
+    "#4E4002"
    ],
    "families": [
     "Yellow & Gold"
    ],
-   "thumb": "/po/accessories/t/ee27b9f72633864a.webp",
+   "thumb": "/po/accessories/t/0fde83c56091b906.webp",
    "swatch": "/po/accessories/f/144d53b9d9215276.webp"
   },
   {
@@ -20958,6 +22148,199 @@
    "swatch": "/po/accessories/f/39ac589f5bf81f2b.webp"
   },
   {
+   "sku": "Y14-25",
+   "cat": "y14",
+   "code": "LLL",
+   "name": "Lilac Leather",
+   "style": "Solid",
+   "colours": [
+    "Lilac braided leather"
+   ],
+   "dots": [
+    "#6E696F"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/ca71f0b5e8df3343.webp",
+   "swatch": "/po/accessories/f/449dae5396982287.webp"
+  },
+  {
+   "sku": "Y14-26",
+   "cat": "y14",
+   "code": "LTP",
+   "name": "Taupe Leather",
+   "style": "Solid",
+   "colours": [
+    "Taupe braided leather"
+   ],
+   "dots": [
+    "#6C6456"
+   ],
+   "families": [
+    "Brown & Tan",
+    "Neutral & Pearl"
+   ],
+   "thumb": "/po/accessories/t/debf9eb7081944c8.webp",
+   "swatch": "/po/accessories/f/5c000e0451543067.webp"
+  },
+  {
+   "sku": "Y14-27",
+   "cat": "y14",
+   "code": "MNT",
+   "name": "Mint Two-tone Leather",
+   "style": "Two-tone",
+   "colours": [
+    "Mint",
+    "Pale aqua"
+   ],
+   "dots": [
+    "#9BDEC1",
+    "#328659"
+   ],
+   "families": [
+    "Green & Olive",
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/c64de464a9fc42d9.webp",
+   "swatch": "/po/accessories/f/1deda49611e6339c.webp"
+  },
+  {
+   "sku": "Y14-28",
+   "cat": "y14",
+   "code": "BKG",
+   "name": "Black & Gold Leather",
+   "style": "Two-tone",
+   "colours": [
+    "Black",
+    "Gold"
+   ],
+   "dots": [
+    "#E8C956",
+    "#3C341A"
+   ],
+   "families": [
+    "Navy & Dark",
+    "gold"
+   ],
+   "thumb": "/po/accessories/t/63f6b93c9261dbb3.webp",
+   "swatch": "/po/accessories/f/06242370fe74a6d1.webp"
+  },
+  {
+   "sku": "Y14-29",
+   "cat": "y14",
+   "code": "RSG",
+   "name": "Raspberry Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Raspberry",
+    "Pale blue",
+    "Gold foil"
+   ],
+   "dots": [
+    "#6A242A",
+    "#D4A5A0",
+    "#cccccc"
+   ],
+   "families": [
+    "Pink & Berry",
+    "Red & Orange"
+   ],
+   "thumb": "/po/accessories/t/e162971f841c22dc.webp",
+   "swatch": "/po/accessories/f/e1ee88c71939e708.webp"
+  },
+  {
+   "sku": "Y14-30",
+   "cat": "y14",
+   "code": "CRG",
+   "name": "Cream Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Cream",
+    "Brown",
+    "Gold foil"
+   ],
+   "dots": [
+    "#EDDBB0",
+    "#604121",
+    "#cccccc"
+   ],
+   "families": [
+    "Neutral & Pearl",
+    "beige"
+   ],
+   "thumb": "/po/accessories/t/b7e79246f563838e.webp",
+   "swatch": "/po/accessories/f/0bbfda8a82182adc.webp"
+  },
+  {
+   "sku": "Y14-31",
+   "cat": "y14",
+   "code": "AMG",
+   "name": "Amber Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Amber",
+    "Rose",
+    "Gold foil"
+   ],
+   "dots": [
+    "#633811",
+    "#E4BF70",
+    "#cccccc"
+   ],
+   "families": [
+    "orange",
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/b263b3240fc95937.webp",
+   "swatch": "/po/accessories/f/997e58b5ecef49f1.webp"
+  },
+  {
+   "sku": "Y14-32",
+   "cat": "y14",
+   "code": "TLG",
+   "name": "Teal Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Teal",
+    "Aqua",
+    "Gold foil"
+   ],
+   "dots": [
+    "#1C494A",
+    "#ADD5D4",
+    "#cccccc"
+   ],
+   "families": [
+    "Blue & Teal",
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/170585a03ebd1ba8.webp",
+   "swatch": "/po/accessories/f/b9b144ec5e7efc7b.webp"
+  },
+  {
+   "sku": "Y14-33",
+   "cat": "y14",
+   "code": "MXG",
+   "name": "Multicolour Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Orange",
+    "Teal",
+    "Gold foil"
+   ],
+   "dots": [
+    "#EBD685",
+    "#8B7127",
+    "#cccccc"
+   ],
+   "families": [
+    "multi"
+   ],
+   "thumb": "/po/accessories/t/7888013c461f0026.webp",
+   "swatch": "/po/accessories/f/6d50595fed02be73.webp"
+  },
+  {
    "sku": "Y23-01",
    "cat": "y23",
    "code": "DWH",
@@ -22346,14 +23729,14 @@
     "Mustard"
    ],
    "dots": [
-    "#645222"
+    "#B38512"
    ],
    "families": [
     "Yellow & Gold",
     "Brown & Tan"
    ],
-   "thumb": "/po/accessories/t/96542bfcacf4cf06.webp",
-   "swatch": "/po/accessories/f/4de9d9236384171e.webp"
+   "thumb": "/po/accessories/t/891e836c7759862e.webp",
+   "swatch": "/po/accessories/f/c5b147e6b6750c8f.webp"
   },
   {
    "sku": "Y57-03",
@@ -23042,6 +24425,29 @@
    ],
    "thumb": "/po/accessories/t/7ca63d6278cc5f94.webp",
    "swatch": "/po/accessories/f/6694aece5d4d6a79.webp"
+  },
+  {
+   "sku": "Y28-G21",
+   "cat": "y28g",
+   "code": "NOS",
+   "name": "Neon Orange (Silver-tone)",
+   "style": "Solid",
+   "colours": [
+    "Neon orange",
+    "Gold fleck",
+    "Silver-tone caps"
+   ],
+   "dots": [
+    "#C7150A",
+    "#cccccc",
+    "#cccccc"
+   ],
+   "families": [
+    "orange",
+    "Red & Orange"
+   ],
+   "thumb": "/po/accessories/t/f6a596e9c0115ffa.webp",
+   "swatch": "/po/accessories/f/088f45053a1823b7.webp"
   },
   {
    "sku": "Y38-01",
@@ -23850,6 +25256,208 @@
    "swatch": "/po/accessories/f/46ad548cb4f50f2f.webp"
   },
   {
+   "sku": "Y20G-05",
+   "cat": "y20g",
+   "code": "NBG",
+   "name": "Navy Brown & Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Navy",
+    "Brown",
+    "Gold thread"
+   ],
+   "dots": [
+    "#483024",
+    "#BDAF80",
+    "#C9A94E"
+   ],
+   "families": [
+    "Blue & Teal",
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/dbc6dbba0015b744.webp",
+   "swatch": "/po/accessories/f/e2c648b7042f3b17.webp"
+  },
+  {
+   "sku": "Y20G-06",
+   "cat": "y20g",
+   "code": "PGG",
+   "name": "Purple Green & Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Purple",
+    "Mint",
+    "Gold thread"
+   ],
+   "dots": [
+    "#4E2533",
+    "#99CA6E",
+    "#C9A94E"
+   ],
+   "families": [
+    "Lilac & Violet",
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/70a5893035e8b7ce.webp",
+   "swatch": "/po/accessories/f/0f3e10c762ab8ca3.webp"
+  },
+  {
+   "sku": "Y20G-07",
+   "cat": "y20g",
+   "code": "PKG",
+   "name": "Pink Green & Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Pink",
+    "Dark green",
+    "Gold thread"
+   ],
+   "dots": [
+    "#D65A47",
+    "#1D1D10",
+    "#C9A94E"
+   ],
+   "families": [
+    "Pink & Berry",
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/809fccaa40054ee9.webp",
+   "swatch": "/po/accessories/f/72daef804335cb8f.webp"
+  },
+  {
+   "sku": "Y20G-08",
+   "cat": "y20g",
+   "code": "TQG",
+   "name": "Turquoise & Gold",
+   "style": "Two-tone",
+   "colours": [
+    "Turquoise",
+    "Gold thread"
+   ],
+   "dots": [
+    "#0D8288",
+    "#ADCA8B"
+   ],
+   "families": [
+    "Blue & Teal",
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/f6dae43d1b355711.webp",
+   "swatch": "/po/accessories/f/d7ebde221924e528.webp"
+  },
+  {
+   "sku": "Y20G-09",
+   "cat": "y20g",
+   "code": "POG",
+   "name": "Pink Orange & Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Pink",
+    "Orange",
+    "Gold thread"
+   ],
+   "dots": [
+    "#AC520A",
+    "#F9C287",
+    "#C9A94E"
+   ],
+   "families": [
+    "Pink & Berry",
+    "orange"
+   ],
+   "thumb": "/po/accessories/t/d18140f63f65438c.webp",
+   "swatch": "/po/accessories/f/9b01ea97153d3670.webp"
+  },
+  {
+   "sku": "Y20G-10",
+   "cat": "y20g",
+   "code": "PWG",
+   "name": "Pink White & Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Pink",
+    "White",
+    "Gold thread"
+   ],
+   "dots": [
+    "#F7C5A3",
+    "#CC6B2B",
+    "#C9A94E"
+   ],
+   "families": [
+    "Pink & Berry",
+    "white"
+   ],
+   "thumb": "/po/accessories/t/5617bd515fbe17d6.webp",
+   "swatch": "/po/accessories/f/bc3704918b0d1b53.webp"
+  },
+  {
+   "sku": "Y20G-11",
+   "cat": "y20g",
+   "code": "LLG",
+   "name": "Lilac & Gold",
+   "style": "Two-tone",
+   "colours": [
+    "Lilac",
+    "Gold thread"
+   ],
+   "dots": [
+    "#764211",
+    "#CBA962"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/bc2d7642ade36b40.webp",
+   "swatch": "/po/accessories/f/917abe5d711e3a36.webp"
+  },
+  {
+   "sku": "Y20G-12",
+   "cat": "y20g",
+   "code": "CBG",
+   "name": "Cream Brown & Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Cream",
+    "Brown",
+    "Gold thread"
+   ],
+   "dots": [
+    "#5B340E",
+    "#CEB07A",
+    "#C9A94E"
+   ],
+   "families": [
+    "Neutral & Pearl",
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/f4a22afe7c6c810d.webp",
+   "swatch": "/po/accessories/f/1a5f8ed8783bbe44.webp"
+  },
+  {
+   "sku": "Y20G-13",
+   "cat": "y20g",
+   "code": "AYG",
+   "name": "Aqua Yellow & Gold",
+   "style": "Multicolour",
+   "colours": [
+    "Aqua",
+    "Pale yellow",
+    "Gold thread"
+   ],
+   "dots": [
+    "#EAECA2",
+    "#A2740C",
+    "#C9A94E"
+   ],
+   "families": [
+    "Blue & Teal",
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/034bfd5c28493668.webp",
+   "swatch": "/po/accessories/f/5e2be7d2dc3a60a5.webp"
+  },
+  {
    "sku": "Y20B-01",
    "cat": "y20b",
    "code": "WIN",
@@ -24175,6 +25783,43 @@
    "swatch": "/po/accessories/f/b666ae932bc1024e.webp"
   },
   {
+   "sku": "Y20B-19",
+   "cat": "y20b",
+   "code": "MAG",
+   "name": "Magenta",
+   "style": "Solid",
+   "colours": [
+    "Magenta"
+   ],
+   "dots": [
+    "#A5236E"
+   ],
+   "families": [
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/d86a941345d1fb13.webp",
+   "swatch": "/po/accessories/f/96c296889bc50376.webp"
+  },
+  {
+   "sku": "Y20B-20",
+   "cat": "y20b",
+   "code": "WHT",
+   "name": "Ivory",
+   "style": "Solid",
+   "colours": [
+    "Ivory"
+   ],
+   "dots": [
+    "#DDDC98"
+   ],
+   "families": [
+    "white",
+    "Neutral & Pearl"
+   ],
+   "thumb": "/po/accessories/t/e1542afff42306c1.webp",
+   "swatch": "/po/accessories/f/de136000f33c10e3.webp"
+  },
+  {
    "sku": "Y11-01",
    "cat": "y11",
    "code": "GLD",
@@ -24298,7 +25943,7 @@
    "families": [
     "Yellow & Gold"
    ],
-   "thumb": "/po/accessories/t/08fa9000b890a2ed.webp",
+   "thumb": "/po/accessories/t/6ff41574f7e3cdca.webp",
    "swatch": "/po/accessories/f/64ffd86459eef003.webp"
   },
   {
@@ -24316,7 +25961,7 @@
    "families": [
     "grey"
    ],
-   "thumb": "/po/accessories/t/9766c53d9eb119b7.webp",
+   "thumb": "/po/accessories/t/1c49bb210265c073.webp",
    "swatch": "/po/accessories/f/b1aa5c82b6e24938.webp"
   },
   {
@@ -24460,8 +26105,8 @@
    "families": [
     "black"
    ],
-   "thumb": "/po/accessories/t/269f656cc569a671.webp",
-   "swatch": "/po/accessories/f/a34f577f6fb2064c.webp"
+   "thumb": "/po/accessories/t/a455c7744c407b04.webp",
+   "swatch": "/po/accessories/f/67a06fc22df5b0e0.webp"
   },
   {
    "sku": "Y53-03",
@@ -24997,6 +26642,67 @@
    ],
    "thumb": "/po/accessories/t/def771030c9039b9.webp",
    "swatch": "/po/accessories/f/e4712d293322fde7.webp"
+  },
+  {
+   "sku": "Y3-18",
+   "cat": "y3",
+   "code": "BKG",
+   "name": "Black & Gold",
+   "style": "Two-tone",
+   "colours": [
+    "Black",
+    "Gold"
+   ],
+   "dots": [
+    "#1A1610",
+    "#7D6C3E"
+   ],
+   "families": [
+    "Navy & Dark",
+    "gold"
+   ],
+   "thumb": "/po/accessories/t/2a5638bb7fae87e2.webp",
+   "swatch": "/po/accessories/f/8abd5b8c98933942.webp"
+  },
+  {
+   "sku": "Y3-19",
+   "cat": "y3",
+   "code": "MNT",
+   "name": "Mint Two-tone",
+   "style": "Two-tone",
+   "colours": [
+    "Mint",
+    "Pale aqua"
+   ],
+   "dots": [
+    "#88B198",
+    "#4A6D55"
+   ],
+   "families": [
+    "Green & Olive",
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/9626011f59b33842.webp",
+   "swatch": "/po/accessories/f/462629091bfbd6fd.webp"
+  },
+  {
+   "sku": "Y3-20",
+   "cat": "y3",
+   "code": "RSG",
+   "name": "Rose Gold",
+   "style": "Solid",
+   "colours": [
+    "Rose gold metallic"
+   ],
+   "dots": [
+    "#795F4A"
+   ],
+   "families": [
+    "Pink & Berry",
+    "gold"
+   ],
+   "thumb": "/po/accessories/t/3f0dc0a6318bf9f5.webp",
+   "swatch": "/po/accessories/f/47c03e2d22b378b8.webp"
   },
   {
    "sku": "Y30-01",
@@ -26977,207 +28683,6 @@
    "swatch": "/po/accessories/f/d4f288a8e27ff9c0.webp"
   },
   {
-   "sku": "Y71-01",
-   "cat": "y71",
-   "code": "FUC",
-   "name": "Fuchsia",
-   "style": "Solid",
-   "colours": [
-    "Fuchsia"
-   ],
-   "dots": [
-    "#B42A79"
-   ],
-   "families": [
-    "Pink & Berry",
-    "Lilac & Violet"
-   ],
-   "thumb": "/po/accessories/t/16f804d03933a3d3.webp",
-   "swatch": "/po/accessories/f/58ab48331b598f92.webp"
-  },
-  {
-   "sku": "Y71-02",
-   "cat": "y71",
-   "code": "PUR",
-   "name": "Purple",
-   "style": "Solid",
-   "colours": [
-    "Purple"
-   ],
-   "dots": [
-    "#3F2349"
-   ],
-   "families": [
-    "Lilac & Violet"
-   ],
-   "thumb": "/po/accessories/t/80ea378ac0a7d404.webp",
-   "swatch": "/po/accessories/f/eff27f6aa2367911.webp"
-  },
-  {
-   "sku": "Y71-03",
-   "cat": "y71",
-   "code": "BLK",
-   "name": "Black",
-   "style": "Solid",
-   "colours": [
-    "Black"
-   ],
-   "dots": [
-    "#121212"
-   ],
-   "families": [
-    "black"
-   ],
-   "thumb": "/po/accessories/t/a1d6be597be8952b.webp",
-   "swatch": "/po/accessories/f/32028b0168ac0cd0.webp"
-  },
-  {
-   "sku": "Y71-04",
-   "cat": "y71",
-   "code": "TEA",
-   "name": "Teal",
-   "style": "Solid",
-   "colours": [
-    "Teal"
-   ],
-   "dots": [
-    "#4B8882"
-   ],
-   "families": [
-    "Green & Olive",
-    "Blue & Teal"
-   ],
-   "thumb": "/po/accessories/t/1615f6ec71c474ea.webp",
-   "swatch": "/po/accessories/f/bda80ad846252f2f.webp"
-  },
-  {
-   "sku": "Y71-05",
-   "cat": "y71",
-   "code": "PNK",
-   "name": "Pink",
-   "style": "Solid",
-   "colours": [
-    "Pink"
-   ],
-   "dots": [
-    "#EC93B5"
-   ],
-   "families": [
-    "Pink & Berry"
-   ],
-   "thumb": "/po/accessories/t/078ac1c7e79e621d.webp",
-   "swatch": "/po/accessories/f/8231ffb2a1cb98f3.webp"
-  },
-  {
-   "sku": "Y71-06",
-   "cat": "y71",
-   "code": "RED",
-   "name": "Red",
-   "style": "Solid",
-   "colours": [
-    "Red"
-   ],
-   "dots": [
-    "#D7322B"
-   ],
-   "families": [
-    "Red & Orange"
-   ],
-   "thumb": "/po/accessories/t/42439feb326db4e7.webp",
-   "swatch": "/po/accessories/f/4d46876d7265e3a0.webp"
-  },
-  {
-   "sku": "Y71-07",
-   "cat": "y71",
-   "code": "LIM",
-   "name": "Lime Green",
-   "style": "Solid",
-   "colours": [
-    "Lime Green"
-   ],
-   "dots": [
-    "#7DC63B"
-   ],
-   "families": [
-    "Green & Olive"
-   ],
-   "thumb": "/po/accessories/t/5f1d4e938b504eb1.webp",
-   "swatch": "/po/accessories/f/75d993e477e03e42.webp"
-  },
-  {
-   "sku": "Y71-08",
-   "cat": "y71",
-   "code": "TRQ",
-   "name": "Turquoise",
-   "style": "Solid",
-   "colours": [
-    "Turquoise"
-   ],
-   "dots": [
-    "#389288"
-   ],
-   "families": [
-    "Blue & Teal",
-    "Green & Olive"
-   ],
-   "thumb": "/po/accessories/t/a12f91fa0d412b92.webp",
-   "swatch": "/po/accessories/f/b07873053ec5f1e6.webp"
-  },
-  {
-   "sku": "Y71-09",
-   "cat": "y71",
-   "code": "LAV",
-   "name": "Lavender",
-   "style": "Solid",
-   "colours": [
-    "Lavender"
-   ],
-   "dots": [
-    "#B8A6E0"
-   ],
-   "families": [
-    "Lilac & Violet"
-   ],
-   "thumb": "/po/accessories/t/24fd4f78d2d27285.webp",
-   "swatch": "/po/accessories/f/c80ac7f110045f13.webp"
-  },
-  {
-   "sku": "Y71-10",
-   "cat": "y71",
-   "code": "WHT",
-   "name": "White",
-   "style": "Solid",
-   "colours": [
-    "White"
-   ],
-   "dots": [
-    "#F7F5EE"
-   ],
-   "families": [
-    "white"
-   ],
-   "thumb": "/po/accessories/t/1aed9d65725d3170.webp",
-   "swatch": "/po/accessories/f/fcd55378c2a19622.webp"
-  },
-  {
-   "sku": "Y71-11",
-   "cat": "y71",
-   "code": "TAN",
-   "name": "Tan",
-   "style": "Solid",
-   "colours": [
-    "Tan"
-   ],
-   "dots": [
-    "#956633"
-   ],
-   "families": [
-    "Brown & Tan"
-   ],
-   "thumb": "/po/accessories/t/265391ca50131e42.webp",
-   "swatch": "/po/accessories/f/91979b9af3e449ad.webp"
-  },
-  {
    "sku": "Y34W-01",
    "cat": "y34w",
    "code": "RED",
@@ -27676,8 +29181,8 @@
    "families": [
     "black"
    ],
-   "thumb": "/po/accessories/t/d94e0c52c2a821c0.webp",
-   "swatch": "/po/accessories/f/37e53b093b434bab.webp"
+   "thumb": "/po/accessories/t/6861e94202550f76.webp",
+   "swatch": "/po/accessories/f/0f841f4b2b2a30bd.webp"
   },
   {
    "sku": "Y34B-11",
@@ -27927,14 +29432,14 @@
     "Rust"
    ],
    "dots": [
-    "#724333"
+    "#561106"
    ],
    "families": [
     "orange",
     "Brown & Tan"
    ],
-   "thumb": "/po/accessories/t/706a07016bb51954.webp",
-   "swatch": "/po/accessories/f/9d13ac7c3b71bd3b.webp"
+   "thumb": "/po/accessories/t/9511d0586b08eeff.webp",
+   "swatch": "/po/accessories/f/f799ccada2b58570.webp"
   },
   {
    "sku": "Y81-08",
@@ -29099,8 +30604,8 @@
    "families": [
     "Lilac & Violet"
    ],
-   "thumb": "/po/accessories/t/7dd92f6154fe9d9d.webp",
-   "swatch": "/po/accessories/f/0595c1cbadd608f6.webp"
+   "thumb": "/po/accessories/t/029b1e9f25408cd9.webp",
+   "swatch": "/po/accessories/f/9bae462d100b50b5.webp"
   },
   {
    "sku": "Y27-12",
@@ -32934,8 +34439,8 @@
     "Lilac & Violet",
     "multi"
    ],
-   "thumb": "/po/accessories/t/dda96c9845bf848f.webp",
-   "swatch": "/po/accessories/f/84758e78c346d0c2.webp"
+   "thumb": "/po/accessories/t/b99bea717cd90158.webp",
+   "swatch": "/po/accessories/f/c8717f393ca8a10d.webp"
   },
   {
    "sku": "Y1P-02",
@@ -32958,8 +34463,8 @@
     "Blue & Teal",
     "multi"
    ],
-   "thumb": "/po/accessories/t/333954aa1cfcbae5.webp",
-   "swatch": "/po/accessories/f/a8e6e1c51ffbd5d1.webp"
+   "thumb": "/po/accessories/t/a65cb78d72818eb5.webp",
+   "swatch": "/po/accessories/f/246f0d74aa3fc42b.webp"
   },
   {
    "sku": "Y1P-03",
@@ -32984,8 +34489,8 @@
    "families": [
     "multi"
    ],
-   "thumb": "/po/accessories/t/546623f77d744f96.webp",
-   "swatch": "/po/accessories/f/32e1df266c51458d.webp"
+   "thumb": "/po/accessories/t/9e35fbe29d796976.webp",
+   "swatch": "/po/accessories/f/da9ca6d0764ee057.webp"
   },
   {
    "sku": "Y1P-04",
@@ -33010,8 +34515,8 @@
     "Yellow & Gold",
     "multi"
    ],
-   "thumb": "/po/accessories/t/88e559bb0ed59e47.webp",
-   "swatch": "/po/accessories/f/0b4cd9cb6fdba19e.webp"
+   "thumb": "/po/accessories/t/dd7d4c36f1db34aa.webp",
+   "swatch": "/po/accessories/f/9db56da4c561b614.webp"
   },
   {
    "sku": "Y1P-05",
@@ -33036,8 +34541,8 @@
     "Red & Orange",
     "multi"
    ],
-   "thumb": "/po/accessories/t/285c238485d5cebf.webp",
-   "swatch": "/po/accessories/f/ca9e5cb5b8c9633f.webp"
+   "thumb": "/po/accessories/t/88a8b54941b888f3.webp",
+   "swatch": "/po/accessories/f/43c09adabb5224a6.webp"
   },
   {
    "sku": "Y1P-06",
@@ -33060,8 +34565,8 @@
     "Yellow & Gold",
     "multi"
    ],
-   "thumb": "/po/accessories/t/1bbc77b28a936649.webp",
-   "swatch": "/po/accessories/f/287d767bf3071e33.webp"
+   "thumb": "/po/accessories/t/51d98ac4b5c4af90.webp",
+   "swatch": "/po/accessories/f/1c08abdde37994cf.webp"
   },
   {
    "sku": "Y1P-07",
@@ -33080,8 +34585,8 @@
    "families": [
     "grey"
    ],
-   "thumb": "/po/accessories/t/d7cc189925b37a42.webp",
-   "swatch": "/po/accessories/f/fe940439016f848f.webp"
+   "thumb": "/po/accessories/t/de61704d6efbd96d.webp",
+   "swatch": "/po/accessories/f/282f8cd78b9633d8.webp"
   },
   {
    "sku": "Y1P-08",
@@ -33101,8 +34606,71 @@
     "Green & Olive",
     "Blue & Teal"
    ],
-   "thumb": "/po/accessories/t/76c98fb54ced7de1.webp",
+   "thumb": "/po/accessories/t/5571ec6a0da762ee.webp",
    "swatch": "/po/accessories/f/b2d3130f2478e18f.webp"
+  },
+  {
+   "sku": "Y1P-09",
+   "cat": "y1p",
+   "code": "RGG",
+   "name": "Rose Gold Glitter",
+   "style": "Metallic",
+   "colours": [
+    "Rose gold metallic",
+    "Gold-tone heart lock charm"
+   ],
+   "dots": [
+    "#E1BA9E",
+    "#745C53"
+   ],
+   "families": [
+    "Pink & Berry",
+    "gold"
+   ],
+   "thumb": "/po/accessories/t/0fa84d97b741e03f.webp",
+   "swatch": "/po/accessories/f/053e01980114690a.webp"
+  },
+  {
+   "sku": "Y1P-10",
+   "cat": "y1p",
+   "code": "SLG",
+   "name": "Silver Glitter",
+   "style": "Metallic",
+   "colours": [
+    "Silver metallic",
+    "Gold-tone heart lock charm"
+   ],
+   "dots": [
+    "#EFEBE3",
+    "#6F706B"
+   ],
+   "families": [
+    "silver",
+    "grey"
+   ],
+   "thumb": "/po/accessories/t/f84407126a6619cf.webp",
+   "swatch": "/po/accessories/f/445073a3da563ccf.webp"
+  },
+  {
+   "sku": "Y1P-11",
+   "cat": "y1p",
+   "code": "GDG",
+   "name": "Gold Glitter",
+   "style": "Metallic",
+   "colours": [
+    "Gold metallic",
+    "Gold-tone heart lock charm"
+   ],
+   "dots": [
+    "#F6E581",
+    "#947E29"
+   ],
+   "families": [
+    "gold",
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/33b8a490543ec6ff.webp",
+   "swatch": "/po/accessories/f/fe82e39d1b532821.webp"
   },
   {
    "sku": "YW-01",
@@ -33469,6 +35037,522 @@
    ],
    "thumb": "/po/accessories/t/3dbb6995ab074209.webp",
    "swatch": "/po/accessories/f/07c2c563882451a1.webp"
+  },
+  {
+   "sku": "Y25B-01",
+   "cat": "y25b",
+   "code": "FUC",
+   "name": "Fuchsia",
+   "style": "Solid",
+   "colours": [
+    "Fuchsia"
+   ],
+   "dots": [
+    "#B42A79"
+   ],
+   "families": [
+    "Pink & Berry",
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/16f804d03933a3d3.webp",
+   "swatch": "/po/accessories/f/93a6827f2040792e.webp"
+  },
+  {
+   "sku": "Y25B-02",
+   "cat": "y25b",
+   "code": "NVY",
+   "name": "Navy",
+   "style": "Solid",
+   "colours": [
+    "Navy"
+   ],
+   "dots": [
+    "#1F3263"
+   ],
+   "families": [
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/01fbd201bbd244f0.webp",
+   "swatch": "/po/accessories/f/6c512d33baac4367.webp"
+  },
+  {
+   "sku": "Y25B-03",
+   "cat": "y25b",
+   "code": "BRN",
+   "name": "Brown",
+   "style": "Solid",
+   "colours": [
+    "Brown"
+   ],
+   "dots": [
+    "#2F261F"
+   ],
+   "families": [
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/6d94bf0ad34cbb11.webp",
+   "swatch": "/po/accessories/f/b9427b49c61fb68d.webp"
+  },
+  {
+   "sku": "Y25B-04",
+   "cat": "y25b",
+   "code": "BLK",
+   "name": "Black",
+   "style": "Solid",
+   "colours": [
+    "Black"
+   ],
+   "dots": [
+    "#121212"
+   ],
+   "families": [
+    "black"
+   ],
+   "thumb": "/po/accessories/t/5d659eab3ea1b664.webp",
+   "swatch": "/po/accessories/f/604892845f05b032.webp"
+  },
+  {
+   "sku": "Y25B-05",
+   "cat": "y25b",
+   "code": "TPE",
+   "name": "Taupe",
+   "style": "Solid",
+   "colours": [
+    "Taupe"
+   ],
+   "dots": [
+    "#8C7B5C"
+   ],
+   "families": [
+    "grey",
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/573fd4600cfb13a0.webp",
+   "swatch": "/po/accessories/f/dcddf2730bd9ceeb.webp"
+  },
+  {
+   "sku": "Y25B-06",
+   "cat": "y25b",
+   "code": "MNT",
+   "name": "Mint",
+   "style": "Solid",
+   "colours": [
+    "Mint"
+   ],
+   "dots": [
+    "#B7E2D0"
+   ],
+   "families": [
+    "Green & Olive",
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/797271073b2c494f.webp",
+   "swatch": "/po/accessories/f/59b53c8c2bac468b.webp"
+  },
+  {
+   "sku": "Y25B-07",
+   "cat": "y25b",
+   "code": "TRQ",
+   "name": "Turquoise",
+   "style": "Solid",
+   "colours": [
+    "Turquoise"
+   ],
+   "dots": [
+    "#3A6685"
+   ],
+   "families": [
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/30d25d38a0be7fb8.webp",
+   "swatch": "/po/accessories/f/3c3d29447f135295.webp"
+  },
+  {
+   "sku": "Y25B-08",
+   "cat": "y25b",
+   "code": "LEM",
+   "name": "Lemon",
+   "style": "Solid",
+   "colours": [
+    "Lemon"
+   ],
+   "dots": [
+    "#C8C482"
+   ],
+   "families": [
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/d4b3058e5e10508b.webp",
+   "swatch": "/po/accessories/f/61ae0563b3eb880d.webp"
+  },
+  {
+   "sku": "Y25B-09",
+   "cat": "y25b",
+   "code": "MUS",
+   "name": "Mustard",
+   "style": "Solid",
+   "colours": [
+    "Mustard"
+   ],
+   "dots": [
+    "#A16F33"
+   ],
+   "families": [
+    "Yellow & Gold",
+    "orange"
+   ],
+   "thumb": "/po/accessories/t/8d176846eacbcad3.webp",
+   "swatch": "/po/accessories/f/93ae49f0a387b6d8.webp"
+  },
+  {
+   "sku": "Y25B-10",
+   "cat": "y25b",
+   "code": "LIL",
+   "name": "Lilac",
+   "style": "Solid",
+   "colours": [
+    "Lilac"
+   ],
+   "dots": [
+    "#D9CBEA"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/64e663e69f988952.webp",
+   "swatch": "/po/accessories/f/0f2f952f0bb4d626.webp"
+  },
+  {
+   "sku": "Y25B-11",
+   "cat": "y25b",
+   "code": "PUR",
+   "name": "Purple",
+   "style": "Solid",
+   "colours": [
+    "Purple"
+   ],
+   "dots": [
+    "#8D4B84"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/bc35bd368b1b01d5.webp",
+   "swatch": "/po/accessories/f/cb77c5ab01219e8c.webp"
+  },
+  {
+   "sku": "Y25B-12",
+   "cat": "y25b",
+   "code": "RED",
+   "name": "Red",
+   "style": "Solid",
+   "colours": [
+    "Red"
+   ],
+   "dots": [
+    "#D7322B"
+   ],
+   "families": [
+    "Red & Orange"
+   ],
+   "thumb": "/po/accessories/t/eb45db211e68efb2.webp",
+   "swatch": "/po/accessories/f/520e748708f4fd07.webp"
+  },
+  {
+   "sku": "Y25B-13",
+   "cat": "y25b",
+   "code": "DPK",
+   "name": "Dusty Pink",
+   "style": "Solid",
+   "colours": [
+    "Dusty Pink"
+   ],
+   "dots": [
+    "#A58A86"
+   ],
+   "families": [
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/6c003dfb00109166.webp",
+   "swatch": "/po/accessories/f/64e390e843e25541.webp"
+  },
+  {
+   "sku": "Y71-01",
+   "cat": "y71",
+   "code": "GRN",
+   "name": "Green",
+   "style": "Solid",
+   "colours": [
+    "Green"
+   ],
+   "dots": [
+    "#29460D"
+   ],
+   "families": [
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/cf562437cef976e6.webp",
+   "swatch": "/po/accessories/f/4aaca0b449a2786e.webp"
+  },
+  {
+   "sku": "Y71-02",
+   "cat": "y71",
+   "code": "PUR",
+   "name": "Purple",
+   "style": "Solid",
+   "colours": [
+    "Purple"
+   ],
+   "dots": [
+    "#401D47"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/d73019fc9917ee60.webp",
+   "swatch": "/po/accessories/f/8126cf1f14b4f5a2.webp"
+  },
+  {
+   "sku": "Y71-03",
+   "cat": "y71",
+   "code": "DBR",
+   "name": "Dark Brown",
+   "style": "Solid",
+   "colours": [
+    "Dark Brown"
+   ],
+   "dots": [
+    "#291F1D"
+   ],
+   "families": [
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/9295b3510db14271.webp",
+   "swatch": "/po/accessories/f/7dca5ef379546117.webp"
+  },
+  {
+   "sku": "Y71-04",
+   "cat": "y71",
+   "code": "BLK",
+   "name": "Black",
+   "style": "Solid",
+   "colours": [
+    "Black"
+   ],
+   "dots": [
+    "#121212"
+   ],
+   "families": [
+    "black"
+   ],
+   "thumb": "/po/accessories/t/0231e7f04685aa80.webp",
+   "swatch": "/po/accessories/f/0873089e2a9f1b02.webp"
+  },
+  {
+   "sku": "Y71-05",
+   "cat": "y71",
+   "code": "RED",
+   "name": "Red",
+   "style": "Solid",
+   "colours": [
+    "Red"
+   ],
+   "dots": [
+    "#D7322B"
+   ],
+   "families": [
+    "Red & Orange"
+   ],
+   "thumb": "/po/accessories/t/5fb0d4f9f0e5bf31.webp",
+   "swatch": "/po/accessories/f/ea3a36515305f508.webp"
+  },
+  {
+   "sku": "Y71-06",
+   "cat": "y71",
+   "code": "PNK",
+   "name": "Pink",
+   "style": "Solid",
+   "colours": [
+    "Pink"
+   ],
+   "dots": [
+    "#EC93B5"
+   ],
+   "families": [
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/a5b107cb484004e9.webp",
+   "swatch": "/po/accessories/f/4a665bb0985b337c.webp"
+  },
+  {
+   "sku": "Y71-07",
+   "cat": "y71",
+   "code": "TAN",
+   "name": "Tan",
+   "style": "Solid",
+   "colours": [
+    "Tan"
+   ],
+   "dots": [
+    "#986A47"
+   ],
+   "families": [
+    "Brown & Tan",
+    "orange"
+   ],
+   "thumb": "/po/accessories/t/87481ca655e0ddb7.webp",
+   "swatch": "/po/accessories/f/b666c460051437b8.webp"
+  },
+  {
+   "sku": "Y71-08",
+   "cat": "y71",
+   "code": "LIM",
+   "name": "Lime Green",
+   "style": "Solid",
+   "colours": [
+    "Lime Green"
+   ],
+   "dots": [
+    "#7DC63B"
+   ],
+   "families": [
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/5413c0e823ed7031.webp",
+   "swatch": "/po/accessories/f/19496fc239c8b6f0.webp"
+  },
+  {
+   "sku": "Y71-09",
+   "cat": "y71",
+   "code": "TEA",
+   "name": "Teal",
+   "style": "Solid",
+   "colours": [
+    "Teal"
+   ],
+   "dots": [
+    "#034742"
+   ],
+   "families": [
+    "Green & Olive",
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/16e60d7c3639e904.webp",
+   "swatch": "/po/accessories/f/899ff99033e98d26.webp"
+  },
+  {
+   "sku": "Y71-10",
+   "cat": "y71",
+   "code": "JAD",
+   "name": "Jade",
+   "style": "Solid",
+   "colours": [
+    "Jade"
+   ],
+   "dots": [
+    "#0D7E72"
+   ],
+   "families": [
+    "Green & Olive",
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/80c739403126bd84.webp",
+   "swatch": "/po/accessories/f/c6bf9be77bbe95a7.webp"
+  },
+  {
+   "sku": "Y71-11",
+   "cat": "y71",
+   "code": "LAV",
+   "name": "Lavender",
+   "style": "Solid",
+   "colours": [
+    "Lavender"
+   ],
+   "dots": [
+    "#B8A6E0"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/f91eba7c60ec77ed.webp",
+   "swatch": "/po/accessories/f/8ce6e90c5959e78c.webp"
+  },
+  {
+   "sku": "Y71-12",
+   "cat": "y71",
+   "code": "WHT",
+   "name": "White",
+   "style": "Solid",
+   "colours": [
+    "White"
+   ],
+   "dots": [
+    "#F7F5EE"
+   ],
+   "families": [
+    "white"
+   ],
+   "thumb": "/po/accessories/t/0f69c9a7f80fb938.webp",
+   "swatch": "/po/accessories/f/313ad97e9cfde757.webp"
+  },
+  {
+   "sku": "Y71-13",
+   "cat": "y71",
+   "code": "GLD",
+   "name": "Gold",
+   "style": "Metallic",
+   "colours": [
+    "Gold"
+   ],
+   "dots": [
+    "#856636"
+   ],
+   "families": [
+    "gold",
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/96ef382cac418a74.webp",
+   "swatch": "/po/accessories/f/41627b7f8e982b4d.webp"
+  },
+  {
+   "sku": "Y71-14",
+   "cat": "y71",
+   "code": "SLV",
+   "name": "Silver",
+   "style": "Metallic",
+   "colours": [
+    "Silver"
+   ],
+   "dots": [
+    "#545A59"
+   ],
+   "families": [
+    "silver",
+    "grey"
+   ],
+   "thumb": "/po/accessories/t/39d9965eaa0ccfe3.webp",
+   "swatch": "/po/accessories/f/98c4d42c5224dce8.webp"
+  },
+  {
+   "sku": "Y71-15",
+   "cat": "y71",
+   "code": "NMT",
+   "name": "Navy & Mint",
+   "style": "Two-tone",
+   "colours": [
+    "Navy",
+    "Mint"
+   ],
+   "dots": [
+    "#0B1741",
+    "#8AC5B2"
+   ],
+   "families": [
+    "Blue & Teal",
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/6b1aa59d5262bd32.webp",
+   "swatch": "/po/accessories/f/c6443d51856393c8.webp"
   }
  ],
  "groups": [
@@ -33509,6 +35593,7 @@
    "name": "Charm-Ready Bands",
    "sub": "Two open loops or bails at the ends, ready to take your own charm or pendant",
    "cats": [
+    "y25b",
     "y71",
     "y27n",
     "y27g",
