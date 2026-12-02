@@ -6,7 +6,7 @@ import { Document, Font, Image, Link, Page, Path, Circle, Svg, Text, View } from
 import type { Style } from '@react-pdf/types';
 import type { EffectiveStyle } from '../overrides';
 import {
-  BOT, COLS, CONT_TOP, FIND, FNAME, GRID_ROW, GRID_TOP0, GRID_TOPN, H, HB, IDX_TOP, IMG, JUMP_ROW, jumpH, MX, ROW_H, RH, SEC_H, TW, W,
+  BOT, COLS, CONT_TOP, FIND, FNAME, GRID_TOP0, GRID_TOPN, H, HB, IDX_TOP, IMG, JUMP_ROW, jumpH, MX, RH, SEC_H, TW, W,
   coloursWord, coverOf, dotsOf, fams, prettyPhone, styleSummary, waLink, type CatPage, type Plan, type PdfOptions, type PdfSection
 } from './plan';
 
@@ -238,24 +238,24 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
               </React.Fragment>
             );
           }
-          const c = it.cat, ps = byCat.get(c.id)!; y -= ROW_H;
-          const r = 3.4, step = 8.6, dx = MX + 46, maxd = Math.floor((W - MX - 30 - dx) / step);
+          const R = plan.rowH, b = R - 7, c = it.cat, ps = byCat.get(c.id)!; y -= R;
+          const r = 3.2, step = 8.2, dx = MX + b + 12, maxd = Math.floor((W - MX - 30 - dx) / step);
           const show = ps.length <= maxd ? ps : ps.slice(0, maxd - 2);
           return (
             <React.Fragment key={c.id}>
-              <Box x={MX} y={y + 4} w={32} h={32} style={{ backgroundColor: '#FFFFFF', borderWidth: 0.5, borderColor: IG, borderRadius: 3 }} />
-              <Pic src={img[coverOf(c)]} x={MX} y={y + 4} w={32} h={32} pad={1.5} />
-              <View style={{ position: 'absolute', left: MX + 42, top: H - (y + 24) - ASC * 10.5, width: 380, flexDirection: 'row', alignItems: 'flex-end' }}>
+              <Box x={MX} y={y + 3.5} w={b} h={b} style={{ backgroundColor: '#FFFFFF', borderWidth: 0.5, borderColor: IG, borderRadius: 3 }} />
+              <Pic src={img[coverOf(c)]} x={MX} y={y + 3.5} w={b} h={b} pad={1.5} />
+              <View style={{ position: 'absolute', left: MX + b + 9, top: H - (y + R * 0.6) - ASC * 10.5, width: 380, flexDirection: 'row', alignItems: 'flex-end' }}>
                 <Text style={{ ...FONT.J6, fontSize: 7, color: GOLDT, letterSpacing: 0.8, marginRight: 5, marginBottom: 1.6, lineHeight: 1.18 }}>{code(c.id)}</Text>
                 <Text style={{ ...FONT.PF6, fontSize: 10.5, color: NAVY, lineHeight: 1.18, maxLines: 1, textOverflow: 'ellipsis' }}>{c.name}</Text>
               </View>
-              <T x={W - MX - 30} y={y + 24} s={coloursWord(ps.length)} f="J5" size={8} color={CHAR} align="r" width={80} />
-              <T x={W - MX} y={y + 24} s={String(pg[`cat:${c.id}`])} f="J5" size={9.5} color={GOLDT} align="r" width={28} />
-              {show.map((p, i) => <Dot key={p.sku} x={dx + r + i * step} y={y + 10.5} r={r} cols={dotsOf(p, img[`dot:${p.sku}`])} />)}
-              {show.length < ps.length ? <T x={dx + show.length * step + 2} y={y + 8} s={`+${ps.length - show.length} more`} size={7} color={UMBER} width={60} /> : null}
+              <T x={W - MX - 30} y={y + R * 0.6} s={coloursWord(ps.length)} f="J5" size={8} color={CHAR} align="r" width={80} />
+              <T x={W - MX} y={y + R * 0.6} s={String(pg[`cat:${c.id}`])} f="J5" size={9.5} color={GOLDT} align="r" width={28} />
+              {show.map((p, i) => <Dot key={p.sku} x={dx + r + i * step} y={y + R * 0.26} r={r} cols={dotsOf(p, img[`dot:${p.sku}`])} />)}
+              {show.length < ps.length ? <T x={dx + show.length * step + 2} y={y + R * 0.26 - 2.5} s={`+${ps.length - show.length} more`} size={7} color={UMBER} width={60} /> : null}
               <Hidden x={dx} y={y + 3} s={ps.map((p) => `${p.name} ${p.sku}`).join(' ')} />
-              <Hot href={go(`cat:${c.id}`)} x0={MX} y0={y + 2} x1={W - MX} y1={y + ROW_H - 2} />
-              <Line x0={MX + 42} x1={W - MX} y={y + 1} w={0.35} />
+              <Hot href={go(`cat:${c.id}`)} x0={MX} y0={y + 2} x1={W - MX} y1={y + R - 2} />
+              <Line x0={MX + b + 9} x1={W - MX} y={y + 1} w={0.35} />
             </React.Fragment>
           );
         })}
@@ -290,16 +290,16 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
           : <><T x={MX} y={H - 50} s="Colour finder (continued)" f="PF6" size={13} color={NAVY} /><GridHead y={H - 92} /></>}
         {items.map((it) => {
           if (it.kind === 'sec') {
-            y -= GRID_ROW + 4;
+            y -= plan.gridRow + 4;
             return <T key={`s${it.sec.id}`} x={MX} y={y + 4} s={it.sec.name.toUpperCase()} f="J6" size={6.8} color={GOLDT} cs={1} />;
           }
-          const c = it.cat, ps = byCat.get(c.id)!; y -= GRID_ROW;
+          const c = it.cat, ps = byCat.get(c.id)!; y -= plan.gridRow;
           const cnt: Record<string, number> = Object.fromEntries(FIND.map(([kk]) => [kk, 0]));
           for (const p of ps) for (const f of fams(p)) cnt[f]++;
           const striped = stripe++ % 2 === 0;
           return (
             <React.Fragment key={c.id}>
-              {striped ? <Box x={MX} y={y - 3.6} w={W - 2 * MX} h={GRID_ROW} style={{ backgroundColor: '#F3EEE2' }} /> : null}
+              {striped ? <Box x={MX} y={y - 3.6} w={W - 2 * MX} h={plan.gridRow} style={{ backgroundColor: '#F3EEE2' }} /> : null}
               <T x={MX + 2} y={y + 1} s={code(c.id)} f="J6" size={6.6} color={GOLDT} width={32} />
               <T x={MX + 34} y={y + 1} s={c.name} size={7.6} color={NAVY} width={150} />
               <T x={GX0 - 6} y={y + 1} s={String(ps.length)} f="J5" size={7} color={MUTED} align="r" width={30} />
@@ -309,7 +309,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
                   ? <T key={kk} x={cx} y={y + 1} s={String(cnt[kk])} f="J6" size={7.4} color={CHAR} align="c" width={GCW} />
                   : <Box key={kk} x={cx - 0.9} y={y + 2.5} w={1.8} h={1.8} style={{ backgroundColor: IGD, borderRadius: 0.9 }} />;
               })}
-              <Hot href={go(`cat:${c.id}`)} x0={MX} y0={y - 3.6} x1={W - MX} y1={y - 3.6 + GRID_ROW} />
+              <Hot href={go(`cat:${c.id}`)} x0={MX} y0={y - 3.6} x1={W - MX} y1={y - 3.6 + plan.gridRow} />
             </React.Fragment>
           );
         })}
@@ -348,8 +348,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
 
   function Head({ cid, T: top, first }: { cid: string; T: number; first: boolean }) {
     const cat = plan.rangeOf.get(cid)!, ps = byCat.get(cid)!, sec = plan.secOf.get(cid)!;
-    const B = top - HB, tw = W - 2 * MX - 138;
-    const textLines = Math.max(1, 3 - (cat.finish ? 1 : 0) - (cat.name.length > 34 ? 1 : 0));
+    const tw = W - 2 * MX - 124;
     const chip = coloursWord(ps.length), sm = styleSummary(ps);
     const i = order.indexOf(cid);
     const prev = i > 0 ? order[i - 1] : null, next = i < order.length - 1 ? order[i + 1] : null;
@@ -359,21 +358,17 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
         {...({ bookmark: { title: `${code(cid)}  ${cat.name}`, fit: false } } as object)}>
         {first ? <View id={dest(`sec:${sec.id}`)} style={{ position: 'absolute', left: 0, top: 0, width: 1, height: 1 }} /> : null}
         <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: HB, backgroundColor: '#FFFFFF', borderBottomWidth: 0.6, borderColor: IG, ...(top < H ? { borderTopWidth: 0.6 } : {}) }} />
-        <View style={{ position: 'absolute', left: MX, top: 30 - ASC * 7, flexDirection: 'row' }}>
+        <View style={{ position: 'absolute', left: MX, top: 22 - ASC * 7, flexDirection: 'row' }}>
           <Link src={go(`sec:${sec.id}`)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J6, fontSize: 7, color: GOLDT, letterSpacing: 1.4, lineHeight: 1.18 }}>{sec.name.toUpperCase()}</Text></Link>
           <Text style={{ ...FONT.J, fontSize: 7, color: MUTED, marginLeft: 8, lineHeight: 1.18 }}>{`${sec.cats.findIndex((c) => c.id === cid) + 1} of ${sec.cats.length}`}</Text>
         </View>
-        <View style={{ position: 'absolute', right: MX, top: 30 - ASC * 7.5, flexDirection: 'row' }}>
-          {prev ? <Link src={go(`cat:${prev}`)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J5, fontSize: 7.5, color: GOLDT, lineHeight: 1.18 }}>{`‹ ${code(prev)}`}</Text></Link> : null}
-          {next ? <Link src={go(`cat:${next}`)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J5, fontSize: 7.5, color: GOLDT, marginLeft: 14, lineHeight: 1.18 }}>{`${code(next)} ›`}</Text></Link> : null}
+        <View style={{ position: 'absolute', left: MX, top: 32, width: tw }}>
+          <Text style={{ ...FONT.J6, fontSize: 9, color: GOLDT, letterSpacing: 1.5, lineHeight: 1.18 }}>{code(cid)}</Text>
+          <Text style={{ ...FONT.PF6, fontSize: 18, color: NAVY, lineHeight: 1.14, marginTop: 3, maxLines: 1, textOverflow: 'ellipsis' }}>{cat.name}</Text>
+          {cat.text ? <Text style={{ ...FONT.J, fontSize: 8.4, color: CHAR, lineHeight: 1.26, marginTop: 4, maxLines: 2, textOverflow: 'ellipsis' }}>{cat.text}</Text> : null}
+          {cat.finish ? <Text style={{ ...FONT.J, fontSize: 7.6, color: UMBER, lineHeight: 1.18, marginTop: 2, maxLines: 1, textOverflow: 'ellipsis' }}>{`Finish: ${cat.finish}`}</Text> : null}
         </View>
-        <View style={{ position: 'absolute', left: MX, top: 54 - ASC * 10, width: tw }}>
-          <Text style={{ ...FONT.J6, fontSize: 10, color: GOLDT, letterSpacing: 1.5, lineHeight: 1.18 }}>{code(cid)}</Text>
-          <Text style={{ ...FONT.PF6, fontSize: 21, color: NAVY, lineHeight: 1.14, marginTop: 6, maxLines: 2, textOverflow: 'ellipsis' }}>{cat.name}</Text>
-          {cat.text ? <Text style={{ ...FONT.J, fontSize: 8.8, color: CHAR, lineHeight: 1.31, marginTop: 6, maxLines: textLines, textOverflow: 'ellipsis' }}>{cat.text}</Text> : null}
-          {cat.finish ? <Text style={{ ...FONT.J, fontSize: 8, color: UMBER, lineHeight: 1.18, marginTop: 4, maxLines: 1, textOverflow: 'ellipsis' }}>{`Finish: ${cat.finish}`}</Text> : null}
-        </View>
-        <View style={{ position: 'absolute', left: MX, top: HB - 14 - 11, height: 16, flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ position: 'absolute', left: MX, top: HB - 16 - 10, height: 16, flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ backgroundColor: NAVY, borderRadius: 8, height: 16, paddingHorizontal: 8, justifyContent: 'center' }}>
             <Text style={{ ...FONT.J6, fontSize: 8, color: IVORY, lineHeight: 1 }}>{chip}</Text>
           </View>
@@ -384,8 +379,12 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
             ))}
           </View>
         </View>
-        <View style={{ position: 'absolute', left: W - MX - 120, top: HB - 12 - 120, width: 120, height: 120, backgroundColor: IVORY, borderWidth: 0.6, borderColor: IG, borderRadius: 6, padding: 3 }}>
-          {img[coverOf(cat)] ? <Image src={img[coverOf(cat)]} style={{ width: 114, height: 114, objectFit: 'contain' }} /> : null}
+        <View style={{ position: 'absolute', right: MX + 116, top: 22 - ASC * 7.5, flexDirection: 'row' }}>
+          {prev ? <Link src={go(`cat:${prev}`)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J5, fontSize: 7.5, color: GOLDT, lineHeight: 1.18 }}>{`‹ ${code(prev)}`}</Text></Link> : null}
+          {next ? <Link src={go(`cat:${next}`)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J5, fontSize: 7.5, color: GOLDT, marginLeft: 14, lineHeight: 1.18 }}>{`${code(next)} ›`}</Text></Link> : null}
+        </View>
+        <View style={{ position: 'absolute', left: W - MX - 106, top: 14, width: 106, height: 106, backgroundColor: IVORY, borderWidth: 0.6, borderColor: IG, borderRadius: 6, padding: 3 }}>
+          {img[coverOf(cat)] ? <Image src={img[coverOf(cat)]} style={{ width: 100, height: 100, objectFit: 'contain' }} /> : null}
         </View>
       </View>
     );
