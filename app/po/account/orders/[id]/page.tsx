@@ -13,6 +13,8 @@ import BreadcrumbHome from '@/components/BreadcrumbHome';
 import OrderStepper, { milestoneLabel } from '@/components/OrderStepper';
 import { milestoneIndex } from '@/lib/order-milestones';
 import OrderDetailClient from './OrderDetailClient';
+import DiscussionPhotos from '@/components/DiscussionPhotos';
+import { orderPhotosOf } from '@/lib/order-photos';
 import { ANY_CATEGORY_ID, ANY_CATEGORY_NAME } from '@/lib/cart-storage';
 
 export default async function AccountOrderDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
@@ -34,6 +36,10 @@ export default async function AccountOrderDetailPage({ params: paramsPromise }: 
   if (order.customer_id !== customerId) {
     return <OrderForAnotherAccount orderId={order.id} ownerId={order.customer_id} actorId={session!.actorId} />;
   }
+
+  // Read on its own so the page still opens if the column isn't there yet.
+  const { data: photoRow } = await supabaseAdmin.from('orders').select('photos').eq('id', orderId).maybeSingle();
+  const photos = orderPhotosOf(photoRow);
 
   const { data: items } = await supabaseAdmin
     .from('order_items')
@@ -133,6 +139,7 @@ export default async function AccountOrderDetailPage({ params: paramsPromise }: 
         </div>
 
         {order.comment && <p><strong>Order description:</strong> {order.comment}</p>}
+        {photos.length > 0 && <div style={{ margin: '0 0 14px' }}><strong>Photos attached</strong><DiscussionPhotos paths={photos} label={`Order #${order.id}`} /></div>}
         {buyerPaymentStatus(order.payment_status) && <p>Payment: {paymentStatusLabel(order.payment_status)}</p>}
         {order.pdf_url && <p><a className="btn-ghost" href={order.pdf_url} target="_blank" rel="noopener noreferrer">Download latest order PDF</a></p>}
         {order.status === 'placed' && <p>Our team will confirm pricing and availability.</p>}

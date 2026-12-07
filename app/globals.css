@@ -4184,3 +4184,13 @@ input.cp-cell::placeholder { color: #b9bec6; }
 @media (max-width: 640px) {
   .discussion-row-photos { grid-column: 1 / -1; grid-row: 3; }
 }
+
+/* Photos attached to an order (cart, admin New order, order pages). */
+.order-photos { display: grid; gap: 6px; margin: 4px 0 12px; }
+.order-photos-label { font-size: 13px; font-weight: 500; color: var(--ink); }
+.order-photos-label small, .order-photos-hint { font-weight: 400; color: #756e5c; font-size: 12px; }
+.order-photos-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.order-photos-row .discussion-photos { margin-top: 0; }
+.order-photo-add { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; font-size: 13px; }
+.order-photo-add.is-disabled { opacity: .55; pointer-events: none; }
+.pl-foot a.btn.is-disabled { opacity: .55; pointer-events: none; }

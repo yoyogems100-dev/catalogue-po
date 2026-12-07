@@ -24,8 +24,10 @@ import { expandQtyShorthand } from '@/lib/quantity';
 import { shapeAbbrevs } from '@/lib/shape-abbrev';
 import { groupSizeLabel, shapeSizeLabel } from '@/lib/size-label';
 import AddOptionDialog, { type AddKind } from '@/components/admin/AddOptionDialog';
+import AddCategoryDialog from '@/components/admin/AddCategoryDialog';
 import { confirmAction, notify } from '@/components/admin/AdminDialogs';
 import type { DraftPayload } from '@/lib/order-draft-payload';
+import OrderPhotoPicker from '@/components/OrderPhotoPicker';
 
 type Category = { id: number; num: number; name: string; slug: string | null };
 type Customer = { id: number; name: string | null; phone: string | null; company: string | null; place: string | null };
@@ -68,7 +70,7 @@ type CartItem = {
   note?: string | null;
 };
 
-export default function AdminOrderBuilder({ allCategories, allCustomers, initialCustomerId = null, repeatItems = [], initialRequestType = 'Place Order', usualByCustomer = {}, initialDraft = null }: { allCategories: Category[]; allCustomers: Customer[]; initialCustomerId?: number | null; repeatItems?: CartItem[]; initialRequestType?: string; usualByCustomer?: Record<number, UsualSource>; initialDraft?: { id: number; payload: DraftPayload } | null }) {
+export default function AdminOrderBuilder({ allCategories: initialCategories, allCustomers, initialCustomerId = null, repeatItems = [], initialRequestType = 'Place Order', usualByCustomer = {}, initialDraft = null }: { allCategories: Category[]; allCustomers: Customer[]; initialCustomerId?: number | null; repeatItems?: CartItem[]; initialRequestType?: string; usualByCustomer?: Record<number, UsualSource>; initialDraft?: { id: number; payload: DraftPayload } | null }) {
   const router = useRouter();
   const draft = initialDraft?.payload;
 
@@ -97,18 +99,23 @@ export default function AdminOrderBuilder({ allCategories, allCustomers, initial
   const [requestType, setRequestType] = useState(draft?.requestType ?? initialRequestType);
   const [comment, setComment] = useState(draft?.comment ?? '');
   const [fromJaipur, setFromJaipur] = useState(draft?.fromJaipur ?? false);
+  const [photos, setPhotos] = useState<string[]>(draft?.photos ?? []);
+  const [photosUploading, setPhotosUploading] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState('');
   // "+ Add" in the Shape, Color or Size list: what to add, and what was typed.
   const [adding, setAdding] = useState<{ kind: AddKind; typed: string } | null>(null);
+  // Categories, plus any made here with "+ Add category".
+  const [allCategories, setAllCategories] = useState<Category[]>(initialCategories);
+  const [addingCategory, setAddingCategory] = useState<string | null>(null);
 
   // Draft orders: "Save as draft" keeps everything below without making an
   // order (no number, no notification, no WhatsApp, not in any order list).
   // The draft is placed from here later, which deletes it.
   const [draftId, setDraftId] = useState<number | null>(initialDraft?.id ?? null);
   const [savingDraft, setSavingDraft] = useState(false);
-  const draftState: DraftPayload = { customerMode, selectedCustomerId: customerMode === 'existing' ? selectedCustomerId : null, newName: customerMode === 'new' ? newName : '', newPhone: customerMode === 'new' ? newPhone : '', requestType, comment, fromJaipur, cart };
+  const draftState: DraftPayload = { customerMode, selectedCustomerId: customerMode === 'existing' ? selectedCustomerId : null, newName: customerMode === 'new' ? newName : '', newPhone: customerMode === 'new' ? newPhone : '', requestType, comment, fromJaipur, cart, ...(photos.length ? { photos } : {}) };
   const snapshot = JSON.stringify(draftState);
   // What was last saved (or what the page opened with): anything else is unsaved work.
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
@@ -146,7 +153,7 @@ export default function AdminOrderBuilder({ allCategories, allCustomers, initial
 
   async function saveDraft() {
     setToast('');
-    if (!cart.length && !draftState.selectedCustomerId && !draftState.newName.trim() && !draftState.newPhone.trim() && !comment.trim()) {
+    if (!cart.length && !draftState.selectedCustomerId && !draftState.newName.trim() && !draftState.newPhone.trim() && !comment.trim() && !photos.length) {
       setToast('Pick a customer or add a line before saving a draft.');
       return;
     }
@@ -301,6 +308,14 @@ export default function AdminOrderBuilder({ allCategories, allCustomers, initial
       setPickSizeIdxs(idx >= 0 && !keep.includes(idx) ? [...keep, idx] : keep);
     }
   }
+  // A category made (or matched) from the Category list: pick it, and for a
+  // brand-new one go straight on to adding its shapes.
+  async function afterAddCategory(category: Category, created: boolean) {
+    setAddingCategory(null);
+    if (created) setAllCategories((list) => (list.some((c) => c.id === category.id) ? list : [...list, category]));
+    await handleCategoryChange(category.id);
+    if (created) setAdding({ kind: 'shape', typed: '' });
+  }
   const addNew = (kind: AddKind) => (pickCategoryId === 'all' ? undefined : (typed: string) => setAdding({ kind, typed }));
 
   async function handleCategoryChange(categoryId: number | 'all') {
@@ -453,6 +468,7 @@ export default function AdminOrderBuilder({ allCategories, allCustomers, initial
         requestType,
         comment,
         fromJaipur,
+        photos,
         draftId,
         cart: cart.map((i) => ({
           orderSpecs: i.orderSpecs,
@@ -580,6 +596,9 @@ export default function AdminOrderBuilder({ allCategories, allCustomers, initial
           <button type="button" className="po-paste-btn" onClick={() => setPasteOpen(true)}>Paste a list</button>
         </div>
         <PasteListDialog open={pasteOpen} onClose={() => setPasteOpen(false)} onAdd={addPasted} forAdmin />
+        {addingCategory !== null && (
+          <AddCategoryDialog typed={addingCategory} existing={allCategories} onClose={() => setAddingCategory(null)} onAdded={afterAddCategory} />
+        )}
         {adding && pickCategoryId !== 'all' && (
           <AddOptionDialog
             kind={adding.kind}
@@ -602,6 +621,8 @@ export default function AdminOrderBuilder({ allCategories, allCustomers, initial
               allLabel="Choose category"
               leading="photo"
               searchable
+              onAddNew={(typed) => setAddingCategory(typed)}
+              addNewNoun="category"
               usualIds={usual.categoryIds}
               usualLabel="Their usual"
               recentIds={usual.recent.categoryIds}
@@ -789,6 +810,8 @@ export default function AdminOrderBuilder({ allCategories, allCustomers, initial
             Note
             <textarea rows={2} placeholder="e.g. Taken over phone call" value={comment} onChange={(e) => setComment(e.target.value)} />
           </label>
+          <OrderPhotoPicker photos={photos} onChange={setPhotos} uploadUrl="/api/admin/orders/photos" disabled={submitting}
+            onError={(m) => setToast(m)} onBusy={setPhotosUploading} hint="Optional: the buyer's sample, design or reference picture." />
           <label className="dispatch-jaipur" style={{ marginTop: 0, marginBottom: 10 }}>
             <input type="checkbox" checked={fromJaipur} onChange={(e) => setFromJaipur(e.target.checked)} />
             <span>
@@ -797,10 +820,10 @@ export default function AdminOrderBuilder({ allCategories, allCustomers, initial
             </span>
           </label>
           <div className="po-send-actions">
-            <button type="button" className="po-draft-btn" onClick={saveDraft} disabled={savingDraft || submitting}>
+            <button type="button" className="po-draft-btn" onClick={saveDraft} disabled={savingDraft || submitting || photosUploading}>
               {savingDraft ? 'Saving…' : draftId && !dirty ? 'Draft saved' : draftId ? 'Save draft' : 'Save as draft'}
             </button>
-            <button type="button" className="po-send-btn" onClick={submit} disabled={submitting || savingDraft}>
+            <button type="button" className="po-send-btn" onClick={submit} disabled={submitting || savingDraft || photosUploading}>
               {submitting ? 'Creating…' : 'Create order'}
             </button>
           </div>

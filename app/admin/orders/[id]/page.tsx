@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import Link from 'next/link';
 import OrderAdminClient from './OrderAdminClient';
+import { orderPhotosOf } from '@/lib/order-photos';
 import { usualFromCustomer } from '@/lib/usual-picks';
 import { getLastOrder } from '@/lib/last-order-server';
 import { getQuantityFields } from '@/lib/quantity-fields-server';
@@ -112,6 +113,9 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
   const fromJaipur = (packetRow as any)?.dispatch_from_jaipur === true;
   const courier = typeof (packetRow as any)?.courier === 'string' ? (packetRow as any).courier : null;
   const dispatchReady = !!packetRow && 'dispatch_from_jaipur' in (packetRow as any);
+  // Attached photos; the box hides until the column exists.
+  const photos = orderPhotosOf(packetRow);
+  const photosReady = !!packetRow && 'photos' in (packetRow as any);
   // Who entered it, when an account allowed to order for others placed it for this buyer.
   const placedById = (packetRow as any)?.placed_by_customer_id as number | null | undefined;
   const { data: placedBy } = placedById
@@ -211,6 +215,8 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
         invoiceUrl={order.invoice_url}
         createdAt={order.created_at}
         comment={order.comment}
+        photos={photos}
+        photosReady={photosReady}
         requestType={order.request_type}
         contactName={order.contact_name}
         customer={customer}

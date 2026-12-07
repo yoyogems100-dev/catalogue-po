@@ -2,6 +2,8 @@
 // so only known fields of sane size are stored. Pure -- shared by the drafts
 // API and its tests.
 
+import { sanitizeOrderPhotos } from './order-photos';
+
 export type DraftLine = {
   id: string;
   categoryId: number;
@@ -27,6 +29,8 @@ export type DraftPayload = {
   comment: string;
   fromJaipur: boolean;
   cart: DraftLine[];
+  /** Order photos already uploaded (storage paths); left out when none. */
+  photos?: string[];
 };
 
 export const MAX_DRAFT_LINES = 1000;
@@ -74,7 +78,9 @@ export function cleanDraftPayload(body: unknown): { payload: DraftPayload; custo
     fromJaipur: b.fromJaipur === true,
     cart
   };
-  if (!payload.cart.length && !payload.selectedCustomerId && !payload.newName.trim() && !payload.newPhone.trim() && !payload.comment.trim()) {
+  const photos = sanitizeOrderPhotos(b.photos);
+  if (photos.length) payload.photos = photos;
+  if (!payload.cart.length && !payload.selectedCustomerId && !payload.newName.trim() && !payload.newPhone.trim() && !payload.comment.trim() && !payload.photos) {
     return { error: 'Pick a customer or add a line before saving a draft.' };
   }
   if (JSON.stringify(payload).length > 1_000_000) return { error: 'This draft is too large to save.' };

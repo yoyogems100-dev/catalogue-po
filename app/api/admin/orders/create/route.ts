@@ -12,6 +12,8 @@ import { lineInrPrice } from '@/lib/pricing-calc';
 import { catalogueChanged } from '@/lib/catalogue-cache';
 import { ANY_CATEGORY_ID } from '@/lib/cart-storage';
 import { deleteOrderDraft } from '@/lib/order-drafts';
+import { sanitizeOrderPhotos } from '@/lib/order-photos';
+import { saveOrderPhotos } from '@/lib/order-photos-server';
 
 export async function POST(req: NextRequest) {
   if (!(await isAdminAuthed())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -125,6 +127,10 @@ export async function POST(req: NextRequest) {
   if (body.fromJaipur === true) {
     await supabaseAdmin.from('orders').update({ dispatch_from_jaipur: true }).eq('id', order.id);
   }
+
+  // Photos the team attached. Set on their own, like Jaipur above.
+  const photos = sanitizeOrderPhotos(body.photos);
+  if (photos.length) await saveOrderPhotos(order.id, photos);
 
   await supabaseAdmin.from('order_status_history').insert({ order_id: order.id, status: 'placed' });
   await supabaseAdmin.from('order_notes').insert({

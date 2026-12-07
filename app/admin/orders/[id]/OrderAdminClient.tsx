@@ -1,4 +1,5 @@
 'use client';
+import OrderPhotosEditor from '@/components/admin/OrderPhotosEditor';
 import LineFulfilment from '@/components/admin/LineFulfilment';
 import PdfPreviewDialog, { fetchPdf, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 import SpecialOrderComposer from '@/components/SpecialOrderComposer';
@@ -90,6 +91,8 @@ export default function OrderAdminClient({
   invoiceUrl,
   createdAt,
   comment,
+  photos = [],
+  photosReady = false,
   requestType,
   contactName,
   customer,
@@ -118,6 +121,10 @@ export default function OrderAdminClient({
   invoiceUrl: string | null;
   createdAt: string;
   comment: string | null;
+  /** Photos attached to the order (storage paths). */
+  photos?: string[];
+  /** False until orders.photos exists in the database. */
+  photosReady?: boolean;
   requestType: string | null;
   contactName: string | null;
   customer: Customer;
@@ -524,6 +531,7 @@ export default function OrderAdminClient({
           {customer && <> · <Link href={`/admin/customers/${customer.id}`} className="admin-table-link"><CustomerNameDisplay name={customer.name} company={customer.company} fallback={contactName || 'No name'} /></Link> · {customer.phone}{customer.phone_verified ? ' ✓' : ''}{customer.place ? ` · ${customer.place}` : ''}</>}
         </p>
         {comment && <p style={{ fontSize: 13, marginTop: 6 }}><strong>Comment:</strong> {comment}</p>}
+        <OrderPhotosEditor orderId={orderId} initialPhotos={photos} ready={photosReady} />
 
         {customer && customerOrderHistory.length > 0 && (
           <div style={{ marginTop: 10 }}>
