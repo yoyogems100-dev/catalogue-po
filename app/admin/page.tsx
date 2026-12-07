@@ -9,6 +9,9 @@ import DashboardQuickActions from '@/components/admin/DashboardQuickActions';
 import AccessRequests from '@/components/admin/AccessRequests';
 import { ACCESS_REQUEST_TAG } from '@/lib/access-requests';
 import { ADMIN_PRICING_ENABLED } from '@/lib/pricing-calc';
+import CatalogueRequests from '@/components/admin/CatalogueRequests';
+import { customersForPhones, type LeadCustomer } from '@/lib/site/lead-customers';
+import { DEFAULT_REPLY, type Lead, type ReplySettings } from '@/lib/site/leads';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboard() {
@@ -29,7 +32,7 @@ export default async function AdminDashboard() {
     { title: 'Payment outstanding', href: '/admin/orders?payment=pending', query: countable().eq('payment_status','pending') },
     { title: 'Partial payment', href: '/admin/orders?payment=partial', query: countable().eq('payment_status','partial') }
   ];
-  const [counts, {data: qaCategories}, {data: qaTags}, {data: accessRows}, {data: siteCats}] = await Promise.all([
+  const [counts, {data: qaCategories}, {data: qaTags}, {data: accessRows}, {data: siteCats}, {data: newLeads}, {data: leadReply}] = await Promise.all([
     Promise.all(queues.map(queue => queue.query)),
     // For the quick-action forms below.
     supabaseAdmin.from('categories').select('id,name').order('num'),
@@ -37,8 +40,17 @@ export default async function AdminDashboard() {
     // Sign-up requests waiting for a PIN (see lib/access-requests).
     supabaseAdmin.from('customers').select('id,name,company,phone,created_at').contains('tags', [ACCESS_REQUEST_TAG]).is('deleted_at', null).order('created_at', {ascending:false}).limit(50),
     // For the search box: website categories match there too.
-    supabaseAdmin.from('site_categories').select('id,name,parent_id').order('sort_order')
+    supabaseAdmin.from('site_categories').select('id,name,parent_id').order('sort_order'),
+    // New catalogue requests, with the same "Add as customer" step as their page.
+    supabaseAdmin.from('site_leads')
+      .select('id, name, business_city, whatsapp, category_names, monthly_requirement, status, notes, source_path, created_at')
+      .eq('status', 'new').order('created_at', {ascending:false}).limit(15),
+    supabaseAdmin.from('site_private_settings').select('value').eq('key', 'lead_reply').maybeSingle()
   ]);
+  // Which of them are already customers. A failure only hides the tags.
+  let leadCustomers: Record<string, LeadCustomer> = {};
+  try { leadCustomers = await customersForPhones((newLeads || []).map(l => l.whatsapp)); } catch { /* tags only */ }
+  const reply: ReplySettings = { ...DEFAULT_REPLY, ...((leadReply?.value as Partial<ReplySettings>) || {}) };
   const siteNames = new Map((siteCats || []).map(c => [c.id, c.name]));
   const searchSiteCategories = (siteCats || []).map(c => ({ id: c.id, name: c.name, parent: c.parent_id != null ? siteNames.get(c.parent_id) : undefined }));
   // "Order details" used to stand in for every order whose contact_name was
@@ -82,6 +94,7 @@ export default async function AdminDashboard() {
       <Link className="btn-ghost" href="/admin/suppliers">Suppliers</Link>
     </nav>
     <NotificationsPreview />
+    <CatalogueRequests initial={(newLeads || []) as Lead[]} total={counts[0].count ?? (newLeads || []).length} customers={leadCustomers} reply={reply} />
     <AccessRequests initial={(accessRows || []).map(r => ({id: r.id, name: r.name, company: r.company, phone: r.phone, createdAt: r.created_at}))} />
     <div className="admin-work-queues">{queues.map((queue,index) => <Link key={queue.title} className="card" href={queue.href}>
       <span>{queue.title}</span><strong>{counts[index].error ? 'Unavailable' : counts[index].count ?? 0}</strong>
