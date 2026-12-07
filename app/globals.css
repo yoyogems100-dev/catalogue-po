@@ -4203,3 +4203,5 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .lead-onboard-login { font-size: 14px; margin: 0 0 12px; color: #3A3F44; }
 .lead-onboard-login strong { font-size: 16px; color: #12233F; letter-spacing: .03em; }
 .lead-onboard input, .lead-onboard textarea { display: block; width: 100%; margin-top: 4px; font-size: 16px; }
+.share-login-preview { white-space: pre-wrap; font: inherit; font-size: 13px; background: #f6f3ec; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 8px; max-height: 220px; overflow: auto; }
+.pl-foot { flex-wrap: wrap; }
