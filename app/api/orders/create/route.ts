@@ -12,6 +12,8 @@ import { getCategoryPricing } from '@/lib/pricing';
 import { lineInrPrice } from '@/lib/pricing-calc';
 import { parseQuantity } from '@/lib/quantity';
 import { ANY_CATEGORY_ID } from '@/lib/cart-storage';
+import { sanitizeOrderPhotos } from '@/lib/order-photos';
+import { saveOrderPhotos } from '@/lib/order-photos-server';
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
@@ -145,6 +147,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: itemsError.message }, { status: 400 });
   }
 
+  // Photos the buyer attached (only from their own uploads). Saved on their
+  // own so the order still goes through if the column isn't there yet.
+  const photos = sanitizeOrderPhotos(body.photos, customerId);
+  const photosSaved = photos.length > 0 && await saveOrderPhotos(order.id, photos);
+
   await supabaseAdmin.from('order_status_history').insert({ order_id: order.id, status: 'placed' });
 
   // Best-effort by design (see lib/notify-admin.ts): written after the reply,
@@ -152,7 +159,7 @@ export async function POST(req: NextRequest) {
   notifyAdmin({
     type: 'new_order',
     orderId: order.id,
-    message: `New order #${order.id} placed${contactName ? ` by ${contactName}` : ''}${placedByName ? ` (entered by ${placedByName})` : ''} -- ${cart.length} line${cart.length > 1 ? 's' : ''}, ${formatQtyTotals(cartWithPrices.map((i) => ({ qty: i.qty, unit: i.qtyUnit })))}`
+    message: `New order #${order.id} placed${contactName ? ` by ${contactName}` : ''}${placedByName ? ` (entered by ${placedByName})` : ''} -- ${cart.length} line${cart.length > 1 ? 's' : ''}, ${formatQtyTotals(cartWithPrices.map((i) => ({ qty: i.qty, unit: i.qtyUnit })))}${photosSaved ? `, ${photos.length} photo${photos.length > 1 ? 's' : ''} attached` : ''}`
   });
 
   return NextResponse.json({ orderId: order.id, message });

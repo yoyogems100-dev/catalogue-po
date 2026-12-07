@@ -65,7 +65,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
     {tab === 'details' ? (
       <>
         <CustomerProfileEditor customer={customer} placeSuggestions={placeSuggestions(usedPlaces)} categories={(categories || []).filter((c: any) => !c.archived_at)} />
-        <CustomerPasswordPanel customerId={customer.id} phone={customer.phone} status={passwordStatus} />
+        <CustomerPasswordPanel customerId={customer.id} name={customer.name} phone={customer.phone} status={passwordStatus} />
         <CustomerOrderForOthers customerId={customer.id} initial={customer.can_order_for_others === true} />
       </>
     ) : tab === 'discussions' ? (

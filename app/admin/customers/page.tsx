@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ShareLoginButton from '@/components/admin/ShareLoginButton';
 import Form from 'next/form';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
@@ -114,6 +115,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             <small>{customerStats?.count || 0} orders{customerStats?.latest ? <> · Latest: <StatusTag status={customerStats.latest.status} stages={stages} /></> : ''}</small>
           </Link>
           <Link className="btn-ghost admin-row-action" href={`/admin/orders/new?customer=${customer.id}`}>New order</Link>
+          <ShareLoginButton customerId={customer.id} name={customer.name} phone={customer.phone} />
           <DeleteRowButton endpoint={`/api/admin/customers/${customer.id}`} label={`Move ${customer.name || 'this customer'} to bin`} confirmText={`Move ${customer.name || 'this customer'} to the bin? Their past orders are kept. You can restore them later from Admin → Bin.`} />
         </div>;
       })}
@@ -126,6 +128,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         <td>{customerStats?.count || 0}</td><td>{customerStats?.latest ? <StatusTag status={customerStats.latest.status} stages={stages} /> : '—'}</td>
         <td style={{ whiteSpace: 'nowrap' }}>
           <Link className="btn-ghost admin-row-action" href={`/admin/orders/new?customer=${customer.id}`}>New order</Link>
+          <ShareLoginButton customerId={customer.id} name={customer.name} phone={customer.phone} />
           <DeleteRowButton endpoint={`/api/admin/customers/${customer.id}`} label={`Move ${customer.name || 'this customer'} to bin`} confirmText={`Move ${customer.name || 'this customer'} to the bin? Their past orders are kept. You can restore them later from Admin → Bin.`} />
         </td>
       </tr>; })}</tbody></table>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import ShareLoginButton from '@/components/admin/ShareLoginButton';
 
 type Status = { hasPassword: boolean; setAt: string | null; setBy: 'admin' | 'customer' | null };
 
@@ -15,7 +16,7 @@ function suggest() {
 
 // Sign-in password for one customer: see it, copy it, set a new one. The
 // password is fetched only when Show is pressed, never sent with the page.
-export default function CustomerPasswordPanel({ customerId, phone, status }: { customerId: number; phone: string | null; status: Status }) {
+export default function CustomerPasswordPanel({ customerId, name = null, phone, status }: { customerId: number; name?: string | null; phone: string | null; status: Status }) {
   const router = useRouter();
   const [shown, setShown] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -77,6 +78,7 @@ export default function CustomerPasswordPanel({ customerId, phone, status }: { c
         <div className="admin-form-actions">
           <button type="button" className="btn" onClick={save} disabled={busy || draft.length < 4}>{busy ? 'Saving…' : status.hasPassword ? 'Set new PIN' : 'Set PIN'}</button>
           <button type="button" className="btn-ghost" onClick={() => setDraft(suggest())} disabled={busy}>Suggest one</button>
+          {status.hasPassword && <ShareLoginButton customerId={customerId} name={name} phone={phone} className="btn-ghost" />}
         </div>
       </>
     )}

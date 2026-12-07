@@ -10,6 +10,7 @@ import LoginForm from './LoginForm';
 import QuickOrderButton from './QuickOrderButton';
 import VoiceOrderButton from './VoiceOrderButton';
 import PasteListDialog from './PasteListDialog';
+import OrderPhotoPicker from './OrderPhotoPicker';
 import type { PastedLine } from '@/lib/paste-order';
 import { cleanLineNote, LINE_NOTE_MAX } from '@/lib/line-note';
 import WhatsAppIcon from './admin/WhatsAppIcon';
@@ -129,6 +130,9 @@ export default function CartView({ loggedIn = false, whatsappNumber }: {
     saveCartNote(next);
   }
   const [sending, setSending] = useState(false);
+  // Photos attached to this requirement (uploaded already; sent as paths).
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [photosUploading, setPhotosUploading] = useState(false);
   const [receipt, setReceipt] = useState<{ id: number; whatsappUrl: string; quotation: boolean } | null>(null);
   const [toast, setToast] = useState('');
   // The line just removed and where it sat, so the removal can be undone.
@@ -306,7 +310,7 @@ export default function CartView({ loggedIn = false, whatsappNumber }: {
       const res = await fetch('/api/orders/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cart, comment })
+        body: JSON.stringify({ cart, comment, photos })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save order');
@@ -319,6 +323,7 @@ export default function CartView({ loggedIn = false, whatsappNumber }: {
 
       setCart([]);
       setComment('');
+      setPhotos([]);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
       waTab?.close();
@@ -604,11 +609,13 @@ export default function CartView({ loggedIn = false, whatsappNumber }: {
 
           {loggedIn ? (
             <>
-              <button type="button" className={`po-send-btn${whatsappDigits ? ' po-send-btn-wa' : ''}`} onClick={() => { setToast(''); sendRequirement(); }} disabled={sending || cart.length === 0}>
+              <OrderPhotoPicker photos={photos} onChange={setPhotos} uploadUrl="/api/orders/photos" disabled={sending}
+                onError={setToast} onBusy={setPhotosUploading} hint="Optional: a sample, design or reference picture." />
+              <button type="button" className={`po-send-btn${whatsappDigits ? ' po-send-btn-wa' : ''}`} onClick={() => { setToast(''); sendRequirement(); }} disabled={sending || photosUploading || cart.length === 0}>
                 {whatsappDigits
                   ? <WhatsAppIcon size={18} />
                   : <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m3 3 18 9-18 9 4-9-4-9Zm4 9h14" /></svg>}
-                {sending ? 'Sending…' : 'Send requirement'}
+                {sending ? 'Sending…' : photosUploading ? 'Uploading photos…' : 'Send requirement'}
               </button>
             </>
           ) : (
