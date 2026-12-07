@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react';
 import { displayWhatsapp, LEAD_STATUSES, replyHref, STATUS_LABEL, type Lead, type LeadStatus, type ReplySettings } from '@/lib/site/leads';
 import s from '@/components/admin/site/site-admin.module.css';
 import { confirmAction } from '@/components/admin/AdminDialogs';
+import { normalizePhone } from '@/lib/phone';
+import type { LeadCustomer } from '@/lib/site/lead-customers';
+import AddCustomerDialog from './AddCustomerDialog';
 
 async function send(url: string, method: string, body?: unknown) {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -14,8 +17,11 @@ async function send(url: string, method: string, body?: unknown) {
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-export default function LeadsClient({ initial, reply: initialReply }: { initial: Lead[]; reply: ReplySettings }) {
+export default function LeadsClient({ initial, customers: initialCustomers, reply: initialReply }: { initial: Lead[]; customers: Record<string, LeadCustomer>; reply: ReplySettings }) {
   const [leads, setLeads] = useState(initial);
+  const [customers, setCustomers] = useState(initialCustomers);
+  const [onboarding, setOnboarding] = useState<Lead | null>(null);
+  const customerOf = (l: Lead) => customers[normalizePhone(l.whatsapp)] || null;
   const [reply, setReply] = useState(initialReply);
   const [filter, setFilter] = useState<LeadStatus | 'all'>(initial.some((l) => l.status === 'new') ? 'new' : 'all');
   const [query, setQuery] = useState('');
@@ -83,7 +89,8 @@ export default function LeadsClient({ initial, reply: initialReply }: { initial:
               <time dateTime={l.created_at} className={s.leadTime}>{when(l.created_at)}</time>
             </div>
             <dl className={s.leadFacts}>
-              <div><dt>WhatsApp</dt><dd><a href={`tel:+${displayWhatsapp(l.whatsapp).replace(/\D/g, '')}`}>{displayWhatsapp(l.whatsapp)}</a></dd></div>
+              <div><dt>WhatsApp</dt><dd><a href={`tel:+${displayWhatsapp(l.whatsapp).replace(/\D/g, '')}`}>{displayWhatsapp(l.whatsapp)}</a>
+                <CustomerBadge customer={customerOf(l)} /></dd></div>
               <div><dt>Categories</dt><dd>{l.category_names.length ? l.category_names.join(', ') : <span className={s.muted}>Not specified</span>}</dd></div>
               <div><dt>Monthly requirement</dt><dd>{l.monthly_requirement || <span className={s.muted}>Not given</span>}</dd></div>
               {l.source_path && <div><dt>Sent from</dt><dd><a href={l.source_path} target="_blank" rel="noopener noreferrer">{l.source_path}</a></dd></div>}
@@ -93,6 +100,12 @@ export default function LeadsClient({ initial, reply: initialReply }: { initial:
                 title={reply.catalogue_link ? undefined : 'Add your catalogue link under “Reply message” first'}>
                 Reply on WhatsApp
               </a>
+              {(() => {
+                const c = customerOf(l);
+                return <button type="button" className={c && !c.deleted ? 'btn-ghost' : 'btn'} onClick={() => setOnboarding(l)}>
+                  {c && !c.deleted ? 'Send login' : 'Add as customer'}
+                </button>;
+              })()}
               <div className={s.segmented} role="group" aria-label={`Status for ${l.name}`}>
                 {LEAD_STATUSES.map((st) => (
                   <button key={st} type="button" aria-pressed={l.status === st} onClick={() => setStatus(l, st)}>{STATUS_LABEL[st]}</button>
@@ -108,8 +121,18 @@ export default function LeadsClient({ initial, reply: initialReply }: { initial:
         ))}
       </ul>
       {toast && <p className="po-toast" role="status" aria-live="polite">{toast}</p>}
+      {onboarding && <AddCustomerDialog lead={onboarding} match={customerOf(onboarding)} reply={reply}
+        onClose={() => setOnboarding(null)}
+        onAdded={(phone, c) => setCustomers((cur) => ({ ...cur, [phone]: c }))}
+        onSent={() => { const l = leads.find((x) => x.id === onboarding.id); if (l && l.status === 'new') setStatus(l, 'sent'); }} />}
     </>
   );
+}
+
+function CustomerBadge({ customer }: { customer: LeadCustomer | null }) {
+  if (!customer) return <span className={`${s.pill} ${s.pillDraft}`}>Not a customer yet</span>;
+  if (customer.deleted) return <a className={`${s.pill} ${s.pillHidden}`} href="/admin/bin">Deleted customer</a>;
+  return <a className={s.pill} href={`/admin/customers/${customer.id}`}>Customer{customer.hasPin ? ' · has PIN' : ' · no PIN'}</a>;
 }
 
 function ReplySettingsPanel({ reply, onSaved }: { reply: ReplySettings; onSaved: (r: ReplySettings) => void }) {
@@ -138,6 +161,11 @@ function ReplySettingsPanel({ reply, onSaved }: { reply: ReplySettings; onSaved:
           <label htmlFor="reply-msg">Message</label>
           <p className={s.help}>{'{first_name}'}, {'{name}'}, {'{business}'}, {'{categories}'} and {'{link}'} are filled in for each request.</p>
           <textarea id="reply-msg" rows={6} maxLength={1000} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} />
+        </div>
+        <div className={s.field}>
+          <label htmlFor="welcome-msg">Welcome message (after “Add as customer”)</label>
+          <p className={s.help}>Sent with their login. {'{first_name}'}, {'{name}'}, {'{business}'}, {'{categories}'}, {'{link}'}, {'{login_link}'}, {'{login_number}'} and {'{pin}'} are filled in.</p>
+          <textarea id="welcome-msg" rows={9} maxLength={1500} value={draft.welcome_message} onChange={(e) => setDraft({ ...draft, welcome_message: e.target.value })} />
         </div>
         {error && <p role="alert" className={s.help} style={{ color: '#a3341f' }}>{error}</p>}
         <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : 'Save reply message'}</button>

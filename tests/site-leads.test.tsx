@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkLead, cleanReply, cleanWhatsapp, displayWhatsapp, leadsCsv, rateAllows, replyHref, replyText, RATE, type Lead } from '../lib/site/leads';
+import { checkLead, cleanReply, cleanWhatsapp, DEFAULT_WELCOME, displayWhatsapp, leadsCsv, rateAllows, replyHref, replyText, RATE, type Lead } from '../lib/site/leads';
 
 const choices = [{ id: 1, name: 'CZ' }, { id: 2, name: 'CZ › White CZ' }, { id: 5, name: 'Moissanite' }];
 const now = 1_800_000_000_000;
@@ -51,7 +51,7 @@ test('the WhatsApp reply is drafted from the owner’s template', () => {
   assert.equal(replyHref('Hi', { ...lead, whatsapp: '971501234567' }, ''), 'https://wa.me/971501234567?text=Hi');
   assert.deepEqual(cleanReply({ catalogue_link: 'http://x.test', message: 'Hi' }), { error: 'The catalogue link must be a full web address starting with https://' });
   assert.deepEqual(cleanReply({ catalogue_link: '', message: '  ' }), { error: 'Write the reply message first.' });
-  assert.deepEqual(cleanReply({ catalogue_link: ' https://x.test/c ', message: 'Hi\r\nthere' }), { value: { catalogue_link: 'https://x.test/c', message: 'Hi\nthere' } });
+  assert.deepEqual(cleanReply({ catalogue_link: ' https://x.test/c ', message: 'Hi\r\nthere' }), { value: { catalogue_link: 'https://x.test/c', message: 'Hi\nthere', welcome_message: DEFAULT_WELCOME } });
 });
 
 test('the CSV export is safe to open in Excel', () => {

@@ -112,11 +112,12 @@ export function firstName(name: string) {
   return name.trim().split(/\s+/)[0] || name;
 }
 
-/** Fill the owner's reply template: {name}, {first_name}, {business}, {categories}, {link}. */
-export function replyText(template: string, lead: Pick<Lead, 'name' | 'business_city' | 'category_names'>, link: string) {
+/** Fill the owner's reply template: {name}, {first_name}, {business}, {categories}, {link}
+ *  (and any extra values, such as the login details in the welcome message). */
+export function replyText(template: string, lead: Pick<Lead, 'name' | 'business_city' | 'category_names'>, link: string, extra: Record<string, string> = {}) {
   const values: Record<string, string> = {
     name: lead.name, first_name: firstName(lead.name), business: lead.business_city,
-    categories: lead.category_names.join(', ') || 'our full range', link
+    categories: lead.category_names.join(', ') || 'our full range', link, ...extra
   };
   // No catalogue link saved yet: leave out the line that would carry it.
   const text = link ? template : template.split('\n').filter((l) => !l.includes('{link}')).join('\n');
@@ -146,11 +147,31 @@ export function leadsCsv(leads: Lead[]) {
   return '﻿' + [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
-export type ReplySettings = { catalogue_link: string; message: string };
+export type ReplySettings = { catalogue_link: string; message: string; welcome_message: string };
+export const DEFAULT_WELCOME =
+  'Hi {first_name}, greetings from YOYO GEMS!\n\n'
+  + 'Here is the catalogue you requested: {link}\n\n'
+  + 'You can also place orders directly on our purchase order page:\n{login_link}\n'
+  + 'Login number: {login_number}\nPIN: {pin}\n\n'
+  + 'Browse all our categories, send your requirement and track your orders there. Our team will confirm stock and price.\n\n'
+  + 'Thank you,\nYOYO GEMS';
 export const DEFAULT_REPLY: ReplySettings = {
   catalogue_link: '',
-  message: 'Hi {first_name}, thank you for your catalogue request to YOYO GEMS.\n\nHere is our digital catalogue: {link}\n\nSend us the shapes, sizes, colours and quantities you need and we will confirm stock and price.'
+  message: 'Hi {first_name}, thank you for your catalogue request to YOYO GEMS.\n\nHere is our digital catalogue: {link}\n\nSend us the shapes, sizes, colours and quantities you need and we will confirm stock and price.',
+  welcome_message: DEFAULT_WELCOME
 };
+
+/**
+ * The welcome message for a request just added as a customer: the catalogue
+ * link plus their purchase-order login. A missing PIN (one that cannot be
+ * shown) leaves "{pin}" visible so the owner notices before sending.
+ */
+export function welcomeText(template: string, lead: Pick<Lead, 'name' | 'business_city' | 'category_names'>, link: string,
+  login: { loginLink: string; phone: string; pin: string | null }) {
+  const extra: Record<string, string> = { login_link: login.loginLink, login_number: login.phone };
+  if (login.pin) extra.pin = login.pin;
+  return replyText(template || DEFAULT_WELCOME, lead, link, extra);
+}
 
 /** The owner's reply settings, or null with a reason if they are not usable. */
 export function cleanReply(raw: Record<string, any> | null): { value: ReplySettings } | { error: string } {
@@ -158,5 +179,7 @@ export function cleanReply(raw: Record<string, any> | null): { value: ReplySetti
   if (link && (!/^https:\/\/[^\s]+$/i.test(link) || link.length > 500)) return { error: 'The catalogue link must be a full web address starting with https://' };
   const message = typeof raw?.message === 'string' ? raw.message.replace(/\r\n/g, '\n').trim().slice(0, 1000) : '';
   if (!message) return { error: 'Write the reply message first.' };
-  return { value: { catalogue_link: link, message } };
+  const welcome = typeof raw?.welcome_message === 'string' ? raw.welcome_message.replace(/\r\n/g, '\n').trim().slice(0, 1500) : '';
+  if (welcome && !welcome.includes('{pin}')) return { error: 'The welcome message needs {pin} so the buyer gets their PIN.' };
+  return { value: { catalogue_link: link, message, welcome_message: welcome || DEFAULT_WELCOME } };
 }
