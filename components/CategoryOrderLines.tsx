@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import ColorSwatch from './ColorSwatch';
 import QuantityInput from './QuantityInput';
-import { quantityFactor, specText } from '@/lib/order-specs';
+import { quantityFactor, specText ,isRainbowStrip} from '@/lib/order-specs';
 import type { CartItem } from '@/lib/cart-storage';
 
 export const IN_ORDER_ANCHOR = 'in-order';
@@ -51,7 +51,7 @@ export default function CategoryOrderLines({ categoryId, cart, onChange, onRemov
     onRemoved(`Removed ${item.shapeName} ${item.sizeMm} mm ${item.colorName}`, cart);
   }
   const unitOf = (item: CartItem) =>
-    item.orderSpecs?.kind === 'rainbow' ? 'strips' : item.orderSpecs?.kind === 'carat' ? 'ct' : unitLabel || item.qtyUnit || 'pcs';
+    isRainbowStrip(item.orderSpecs) ? 'strips' : item.orderSpecs?.kind === 'carat' ? 'ct' : unitLabel || item.qtyUnit || 'pcs';
 
   return (
     <section className="po-card po-in-order" id={IN_ORDER_ANCHOR} ref={ref} aria-label="In your order">

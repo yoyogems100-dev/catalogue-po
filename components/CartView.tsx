@@ -14,7 +14,7 @@ import OrderPhotoPicker from './OrderPhotoPicker';
 import type { PastedLine } from '@/lib/paste-order';
 import { cleanLineNote, LINE_NOTE_MAX } from '@/lib/line-note';
 import WhatsAppIcon from './admin/WhatsAppIcon';
-import { specText, quantityFactor, drilledHoles, gradeSpec } from '@/lib/order-specs';
+import { specText, quantityFactor, drilledHoles, gradeSpec ,isRainbowStrip} from '@/lib/order-specs';
 import { photoForHoles, type HoleCount } from '@/lib/drill-data';
 import { CATALOGUE_PRICES_ENABLED, cartLinePrice, type CategoryPricing } from '@/lib/pricing-calc';
 import {
@@ -540,7 +540,7 @@ export default function CartView({ loggedIn = false, whatsappNumber }: {
                                   />
                                 </label>
                               ) : (
-                                <label className="po-item-qty"><span>Qty ({item.orderSpecs?.kind === 'rainbow' ? 'strips' : item.orderSpecs?.kind === 'carat' ? 'ct' : unitOf(item) || 'pcs'})</span>
+                                <label className="po-item-qty"><span>Qty ({isRainbowStrip(item.orderSpecs) ? 'strips' : item.orderSpecs?.kind === 'carat' ? 'ct' : unitOf(item) || 'pcs'})</span>
                                   <QuantityInput
                                     value={item.qty / quantityFactor(item.orderSpecs)}
                                     label={`Quantity for ${item.shapeName} ${item.sizeMm} mm ${item.colorName}`}
