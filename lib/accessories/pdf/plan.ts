@@ -7,16 +7,26 @@
 import { effectiveCatalogue, effectiveSections, type AccessoryCatalogue, type AccessoryOverrides, type EffectiveRange, type EffectiveStyle } from '../overrides';
 
 export const W = 595.28, H = 841.89, MX = 36;
-export const COLS = 4;
-export const TW = (W - 2 * MX - (COLS - 1) * 12) / COLS;
+// 5 photos a row (user, 2026-12-07): most categories of up to 20 colours fit on one page, and a phone
+// scrolls through ~40% fewer pages; photos are still ~64 css px wide on a phone screen.
+export const COLS = 5, GUT = 10;
+export const TW = (W - 2 * MX - (COLS - 1) * GUT) / COLS;
 export const IMG = TW;
-export const TILE_H = IMG + 46;
-export const RH = TILE_H + 6, HB = 170, PAD = 20, BOT = 50, GAP = 22, CONT_TOP = H - 66;
-export const IDX_TOP = H - 118, IDX_BOT = 60, ROW_H = 40, SEC_H = 30;
+// Room under each photo for the swatch bar, the colour name (up to 2 lines) and the style code --
+// sized to stay readable when the page is shrunk to a phone screen.
+export const TILE_H = IMG + 50;
+// HB is the category header band: compact (was 196) so a category of 5-8 styles leaves room for the
+// next one to start below it instead of a third of the page standing empty.
+export const RH = TILE_H + 6, HB = 140, PAD = 14, BOT = 50, GAP = 16, CONT_TOP = H - 66;
+export const IDX_TOP = H - 118, IDX_BOT = 60, SEC_H = 30;
+/** Contents row heights to try (was a fixed 40): one line of name + one of colour dots. */
+export const ROW_HS = [34, 33, 32, 31, 30, 29, 28];
 /** Room above the first index rows for the two-column "Jump to a look" list and the tip line (the index is also the Contents page). */
 export const JUMP_ROW = 15;
 export const jumpH = (looks: number) => 24 + Math.ceil(looks / 2) * JUMP_ROW + 30;
-export const GRID_ROW = 15.2, GRID_TOP0 = H - 150, GRID_TOPN = H - 106;
+export const GRID_TOP0 = H - 150, GRID_TOPN = H - 106;
+/** Colour finder row heights to try, tallest first. */
+export const GRID_ROWS = [15.2, 14.8, 14.4, 14, 13.6, 13.2];
 
 export type PdfSection = { id: string; name: string; sub: string; cats: EffectiveRange[] };
 export type PdfOptions = {
@@ -88,6 +98,9 @@ export type Plan = {
   catPages: CatPage[];
   indexPages: ListItem[][];
   gridPages: ListItem[][];
+  /** Row height the Contents list and the Colour finder were laid out with (see `fewest`). */
+  rowH: number;
+  gridRow: number;
   /** Page number of each destination: index (the Contents page), finder, order, cat:<id>, sec:<id>. */
   pg: Record<string, number>;
   total: number;
@@ -111,8 +124,9 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
   const CONT_ROWS = Math.floor((CONT_TOP - TILE_H - BOT) / RH) + 1;
 
   // Categories share a page when there is room: one starts below the previous if it
-  // fits whole or 2+ rows fit; otherwise a later one from the same section that fits
-  // is pulled up. Every section starts on a new page.
+  // fits whole; otherwise a later one from the same section that fits whole is pulled
+  // up; otherwise it starts there anyway when at least one row fits, and carries on
+  // over the page -- never a page left mostly empty. Every section starts on a new page.
   const catPages: CatPage[] = [];
   for (const s of sections) {
     const queue = s.cats.map((c) => c.id), final: string[] = [];
@@ -147,28 +161,28 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
   const order = sections.flatMap((s) => s.cats.map((c) => c.id));
   const secOf = new Map(sections.flatMap((s) => s.cats.map((c) => [c.id, s] as const)));
 
-  const indexPages: ListItem[][] = [];
-  { let y = IDX_TOP - jumpH(sections.length), cur: ListItem[] = [];
+  // The Contents list and the Colour finder each try a few row heights, tallest first, and keep the
+  // one that needs the fewest pages -- so a couple of left-over lines never get a page of their own.
+  const paginate = (top0: number, topN: number, bot: number, secH: number, rowH: number) => {
+    const pages: ListItem[][] = []; let y = top0, cur: ListItem[] = [];
     for (const s of sections) {
-      if (y - SEC_H - ROW_H < IDX_BOT) { indexPages.push(cur); cur = []; y = H - 70; }
-      cur.push({ kind: 'sec', sec: s }); y -= SEC_H;
+      if (y - secH - rowH < bot) { pages.push(cur); cur = []; y = topN; }
+      cur.push({ kind: 'sec', sec: s }); y -= secH;
       for (const c of s.cats) {
-        if (y - ROW_H < IDX_BOT) { indexPages.push(cur); cur = []; y = H - 70; }
-        cur.push({ kind: 'cat', cat: c }); y -= ROW_H;
+        if (y - rowH < bot) { pages.push(cur); cur = []; y = topN; }
+        cur.push({ kind: 'cat', cat: c }); y -= rowH;
       }
     }
-    indexPages.push(cur); }
-  const gridPages: ListItem[][] = [];
-  { let y = GRID_TOP0, cur: ListItem[] = [];
-    for (const s of sections) {
-      if (y - 2 * GRID_ROW < 60) { gridPages.push(cur); cur = []; y = GRID_TOPN; }
-      cur.push({ kind: 'sec', sec: s }); y -= GRID_ROW + 4;
-      for (const c of s.cats) {
-        if (y - GRID_ROW < 60) { gridPages.push(cur); cur = []; y = GRID_TOPN; }
-        cur.push({ kind: 'cat', cat: c }); y -= GRID_ROW;
-      }
-    }
-    gridPages.push(cur); }
+    pages.push(cur); return pages;
+  };
+  const fewest = (heights: number[], run: (h: number) => ListItem[][]) => {
+    let best = { h: heights[0], pages: run(heights[0]) };
+    for (const h of heights.slice(1)) { const p = run(h); if (p.length < best.pages.length) best = { h, pages: p }; }
+    return best;
+  };
+  const idx = fewest(ROW_HS, (h) => paginate(IDX_TOP - jumpH(sections.length), H - 70, IDX_BOT, SEC_H, h));
+  const grid = fewest(GRID_ROWS, (h) => paginate(GRID_TOP0, GRID_TOPN, 60, h + 4, h));
+  const indexPages = idx.pages, gridPages = grid.pages;
 
   const pg: Record<string, number> = { cover: 1 };
   let n = 2;
@@ -179,7 +193,7 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
   if (opt.howToOrder) pg.order = n++;
   for (const s of sections) pg[`sec:${s.id}`] = pg[`cat:${s.cats[0].id}`];
 
-  return { sections, byCat, order, secOf, rangeOf, catPages, indexPages, gridPages, pg, total: n - 1, styleCount: order.reduce((a, id) => a + byCat.get(id)!.length, 0) };
+  return { sections, byCat, order, secOf, rangeOf, catPages, indexPages, gridPages, rowH: idx.h, gridRow: grid.h, pg, total: n - 1, styleCount: order.reduce((a, id) => a + byCat.get(id)!.length, 0) };
 }
 
 /** Every picture the PDF needs, so the caller can load them before drawing. */
