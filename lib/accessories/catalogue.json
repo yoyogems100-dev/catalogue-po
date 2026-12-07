@@ -163,8 +163,8 @@
    "id": "yyc",
    "series": "Y-Y",
    "name": "Leather Magnetic Cuffs",
-   "text": "Wide leather cuff with braided and stitched panels, closed with a polished gold-tone magnetic clasp.",
-   "finish": "Gold-tone magnetic clasp",
+   "text": "Wide leather cuff with braided and stitched panels, closed with a polished magnetic clasp.",
+   "finish": "Gold-tone or silver-tone magnetic clasp",
    "views": [
     "Full view",
     "Magnetic clasp open",
@@ -1600,6 +1600,34 @@
     "All colours"
    ],
    "cover": "/po/accessories/f/8770d7917fe596ae.jpg"
+  },
+  {
+   "id": "yv",
+   "series": "Y-V",
+   "name": "Screw Motif Stretch Bracelets",
+   "text": "Ribbed stainless-steel links with a polished screw-head plate on an inner spring: stretches to slip on, no clasp. Available in two widths.",
+   "finish": "Silver-tone stainless steel",
+   "views": [
+    "Angled view",
+    "Top view",
+    "Screw plate close-up",
+    "Band width"
+   ],
+   "cover": "/po/accessories/f/eeb5926dd9419f94.jpg"
+  },
+  {
+   "id": "y7x",
+   "series": "Y-7X",
+   "name": "Convertible Braided Leather Cords",
+   "text": "Wear it as a bracelet or a necklace: black braided leather with a barrel clasp on two fine cords, ready for your own beads and charms.",
+   "finish": "Silver-tone or gold-tone barrel and end caps",
+   "views": [
+    "Full view",
+    "Barrel clasp",
+    "Braid close-up",
+    "Both finishes"
+   ],
+   "cover": "/po/accessories/f/839abd9135bd9135.jpg"
   }
  ],
  "styles": [
@@ -14813,6 +14841,26 @@
    ],
    "thumb": "/po/accessories/t/89c7c358e5992e6c.webp",
    "swatch": "/po/accessories/f/e0554a9336be204d.webp"
+  },
+  {
+   "sku": "YY-05",
+   "cat": "yyc",
+   "code": "BSL",
+   "name": "Black with Silver",
+   "style": "Solid",
+   "colours": [
+    "Black leather",
+    "Silver-tone magnetic clasp"
+   ],
+   "dots": [
+    "#1B1D25",
+    "#cccccc"
+   ],
+   "families": [
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/24d65f65ac8aa3de.webp",
+   "swatch": "/po/accessories/f/6acc774bd15f22a4.webp"
   },
   {
    "sku": "Y82-01",
@@ -35552,6 +35600,83 @@
    ],
    "thumb": "/po/accessories/t/6b1aa59d5262bd32.webp",
    "swatch": "/po/accessories/f/c6443d51856393c8.webp"
+  },
+  {
+   "sku": "YV-01",
+   "cat": "yv",
+   "code": "SLM",
+   "name": "Slim",
+   "style": "Solid",
+   "colours": [
+    "Silver stainless steel"
+   ],
+   "dots": [
+    "#A19B8F"
+   ],
+   "families": [
+    "Neutral & Pearl"
+   ],
+   "thumb": "/po/accessories/t/c2b14ff51a970d29.webp",
+   "swatch": "/po/accessories/f/3ad45b46486ac07d.webp"
+  },
+  {
+   "sku": "YV-02",
+   "cat": "yv",
+   "code": "WID",
+   "name": "Wide",
+   "style": "Solid",
+   "colours": [
+    "Silver stainless steel"
+   ],
+   "dots": [
+    "#B5B0A6"
+   ],
+   "families": [
+    "Neutral & Pearl"
+   ],
+   "thumb": "/po/accessories/t/33a84634a9428e3e.webp",
+   "swatch": "/po/accessories/f/94fdf1460a25321c.webp"
+  },
+  {
+   "sku": "Y7X-01",
+   "cat": "y7x",
+   "code": "SLV",
+   "name": "Black with Silver",
+   "style": "Solid",
+   "colours": [
+    "Black braided leather",
+    "Silver-tone barrel and caps"
+   ],
+   "dots": [
+    "#141416",
+    "#C9CACE"
+   ],
+   "families": [
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/4c6a6206ea9e353f.webp",
+   "swatch": "/po/accessories/f/17ffe459c4641be5.webp"
+  },
+  {
+   "sku": "Y7X-02",
+   "cat": "y7x",
+   "code": "GLD",
+   "name": "Black with Gold",
+   "style": "Solid",
+   "colours": [
+    "Black braided leather",
+    "Gold-tone barrel and caps"
+   ],
+   "dots": [
+    "#141416",
+    "#D4AF37"
+   ],
+   "families": [
+    "Navy & Dark",
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/1201f28b9b856b31.webp",
+   "swatch": "/po/accessories/f/17ffe459c4641be5.webp"
   }
  ],
  "groups": [
@@ -35584,6 +35709,7 @@
    "cats": [
     "y45",
     "y46",
+    "yv",
     "y55"
    ]
   },
@@ -35610,7 +35736,8 @@
     "y39p",
     "y38f",
     "y38s",
-    "y57"
+    "y57",
+    "y7x"
    ]
   },
   {
