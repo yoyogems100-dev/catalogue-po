@@ -103,6 +103,22 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   const [lineQty, setLineQty] = useState<Record<string, string>>({});
 
   const [cart, setCart] = useState<CartItem[]>((draft?.cart as CartItem[] | undefined) ?? repeatItems);
+  // Lines just added: listed first and briefly highlighted, with the list
+  // scrolled back to the top so they are in view (owner, 2026-12-07).
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  const cartListRef = useRef<HTMLDivElement>(null);
+  const seenIds = useRef<Set<string>>(new Set(cart.map((i) => i.id)));
+  useEffect(() => {
+    const added = cart.filter((i) => !seenIds.current.has(i.id)).map((i) => i.id);
+    seenIds.current = new Set(cart.map((i) => i.id));
+    if (!added.length) return;
+    setFreshIds(new Set(added));
+    cartListRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    const t = window.setTimeout(() => setFreshIds(new Set()), 2500);
+    return () => window.clearTimeout(t);
+  }, [cart]);
+  const cartPieces = cart.reduce((n, i) => n + (i.qty || 0), 0);
+  const qtyLaterCount = cart.filter((i) => !i.qty).length;
   const [requestType, setRequestType] = useState(draft?.requestType ?? initialRequestType);
   const [comment, setComment] = useState(draft?.comment ?? '');
   const [fromJaipur, setFromJaipur] = useState(draft?.fromJaipur ?? false);
@@ -574,8 +590,8 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   }
 
   return (
-    <div className="po-wrap">
-      <section className="po-card">
+    <div className="po-wrap aob-layout">
+      <section className="po-card aob-customer">
         <h2 className="po-heading">Customer</h2>
         <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
           <button
@@ -669,7 +685,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         )}
       </section>
 
-      <section className="po-card">
+      <section className="po-card aob-compose">
         <div className="po-compose-head">
           <h2 className="po-heading">Add to Order</h2>
           <button type="button" className="po-paste-btn" onClick={() => setPasteOpen(true)}>Paste a list</button>
@@ -841,20 +857,25 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         </div>
       </section>
 
-      <section className="po-card po-cart-card">
+      <section className="po-card po-cart-card aob-cart" aria-label="Order lines">
         <div className="po-cart-head">
           <h2 className="po-heading">Order Lines</h2>
-          <span className="po-cart-badge">{cart.length} {cart.length === 1 ? 'line' : 'lines'}</span>
+          <span className="po-cart-badge">
+            {cart.length} {cart.length === 1 ? 'line' : 'lines'}
+            {cartPieces > 0 && <> · {cartPieces.toLocaleString('en-IN')} pcs</>}
+            {qtyLaterCount > 0 && <> · {qtyLaterCount} qty later</>}
+          </span>
         </div>
 
         {cart.length === 0 ? (
-          <div className="po-empty po-empty-cart">No lines added yet.</div>
+          <div className="po-empty po-empty-cart">No lines added yet. Lines you add appear here, newest first.</div>
         ) : (
-          <div className="po-item-list">
-            {cart.map((item) => {
+          <div className="po-item-list aob-lines" ref={cartListRef} tabIndex={0} aria-label="Lines in this order, newest first">
+            {cart.map((item, index) => ({ item, index })).reverse().map(({ item, index }) => {
               const unit = unitPriceInr(item);
               return (
-                <div key={item.id} className="po-item-row po-item-row--simple">
+                <div key={item.id} className={`po-item-row po-item-row--simple${freshIds.has(item.id) ? ' aob-line-fresh' : ''}`}>
+                  <span className="aob-line-no" aria-label={`Line ${index + 1}`}>{index + 1}</span>
                   <div className="po-item-main">
                     <strong>{item.shapeName} · {shapeSizeLabel(item.shapeName, item.sizeMm)}</strong>
                     <span>{item.categoryName} · {adminColorLabel(item.colorName, item.colorCode)}{item.orderSpecs && <small style={{display:"block"}}>{specText(item.orderSpecs,item.qty)}</small>} · {orderQtyText(item.qty)}</span>
@@ -891,7 +912,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
               onChange={(e) => setOrderDate(e.target.value && e.target.value <= today ? e.target.value : today)} />
             {pastOrder
               ? <small>Past order: it will be dated {new Date(`${orderDate}T12:00:00+05:30`).toLocaleDateString('en-IN', { dateStyle: 'medium' })}. <button type="button" className="link-button" onClick={() => setOrderDate(today)}>Use today</button></small>
-              : <small>Today. Pick an earlier day to enter a past order.</small>}
+              : <small className="order-date-today-hint">Today. Pick an earlier day to enter a past order.</small>}
           </label>
           <label className="po-block-label">
             Note

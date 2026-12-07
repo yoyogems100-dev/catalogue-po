@@ -4233,3 +4233,41 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .cust-similar-text small { font-size: 12px; color: var(--text-dim); line-height: 1.4; overflow-wrap: anywhere; }
 .cust-similar-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .cust-similar-actions .btn, .cust-similar-actions .btn-ghost { min-height: 36px; padding: 0 12px; font-size: 13px; display: inline-flex; align-items: center; }
+
+/* Admin › New order on desktop (owner, 2026-12-07): picking on the left,
+   the order lines beside it. The lines panel stays in view below the top bar
+   and its list scrolls on its own, newest first, so the page doesn't have to. */
+.aob-line-no { flex: 0 0 auto; align-self: flex-start; min-width: 24px; height: 24px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-family: var(--font-mono), 'JetBrains Mono', monospace; color: var(--gold-soft); border: 1px solid rgba(255,255,255,0.18); }
+.po-cart-card .po-item-row.aob-line-fresh { border-color: var(--gold-soft); box-shadow: 0 0 0 1px var(--gold-soft) inset; animation: aob-fresh 2.5s ease-out; }
+@keyframes aob-fresh { 0% { background: rgba(156,122,37,0.45); } 100% { background: var(--navy); } }
+@media (prefers-reduced-motion: reduce) { .po-cart-card .po-item-row.aob-line-fresh { animation: none; } }
+.aob-cart .aob-lines { max-height: 60vh; overscroll-behavior: contain; }
+@media (min-width: 1100px) {
+  .aob-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(380px, 1fr); grid-template-areas: "customer cart" "compose cart"; grid-template-rows: auto 1fr; gap: 20px; align-items: start; }
+  .aob-customer { grid-area: customer; }
+  .aob-compose { grid-area: compose; }
+  .aob-layout .po-add-form { grid-template-columns: 1fr 1fr; }
+  .aob-cart { grid-area: cart; position: sticky; top: 80px; max-height: max(460px, calc(100vh - 250px)); display: flex; flex-direction: column; overflow-y: auto; }
+  .aob-cart .aob-lines { flex: 1 1 auto; min-height: 160px; max-height: none; overflow-y: auto; gap: 6px; }
+  .aob-cart .po-item-row.po-item-row--simple { padding: 6px 8px 6px 10px; gap: 10px; flex-wrap: nowrap; align-items: center; min-height: 0; flex-shrink: 0; }
+  .aob-cart .po-item-row .po-remove-btn { width: 30px; height: 30px; padding: 0; min-height: 0; flex: 0 0 auto; }
+  .aob-cart .po-item-row--simple .po-item-main { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .aob-cart .po-item-main strong { font-size: 14px; }
+  .aob-cart .po-item-main span { font-size: 12px; }
+  .aob-cart .aob-line-no { align-self: center; }
+  .aob-cart .po-cart-head { margin-bottom: 10px; }
+  .aob-cart .po-send-box { flex: 0 0 auto; margin-top: 12px; padding-top: 12px; }
+  /* Order date, note, photos and Jaipur in two short columns, so the lines get the height. */
+  .aob-cart .po-send-box { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; align-items: start; }
+  .aob-cart .po-send-box > * { margin: 0 !important; }
+  .aob-cart .po-send-box > .po-send-actions, .aob-cart .po-send-box > .po-draft-hint, .aob-cart .po-send-box > .po-send-row { grid-column: 1 / -1; }
+  .aob-cart .order-date-field input[type="date"] { min-height: 38px; width: 100%; max-width: none; }
+  .aob-cart .po-block-label textarea { min-height: 38px; height: 38px; resize: vertical; }
+  .aob-cart .order-photos-hint, .aob-cart .order-photos-label, .aob-cart .order-date-today-hint { display: none; }
+  .aob-cart .dispatch-jaipur { padding: 8px 10px; max-width: none; }
+  .aob-cart .dispatch-jaipur small { display: none; }
+}
+/* On the dark lines panel: readable Jaipur title and photo button. */
+.po-cart-card .dispatch-jaipur strong { color: var(--ink, #12233F); }
+.po-cart-card .order-photo-add { color: #fff; border-color: rgba(255,255,255,0.35); }
+.po-cart-card .order-photos-label { color: rgba(255,255,255,0.7); }
