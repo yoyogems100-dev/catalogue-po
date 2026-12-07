@@ -56,3 +56,21 @@ test('an ordinary category (not Moissanite/Rainbow/Hole-Punched) still verifies 
  assert.deepEqual((await validateOrderSpecs([custom],database))[0],custom);
  await assert.rejects(validateOrderSpecs([{...custom,colorId:99}],database));
 });
+test('Rainbow Corundum loose packets are plain pieces in one linked colour',async()=>{
+ const {quantityFactor,isRainbowStrip,isRainbowLoose}=await import('../lib/order-specs');
+ const loose={kind:'rainbow' as const,packing:'loose' as const};
+ assert(validSpecQuantity(loose,37));assert.equal(quantityFactor(loose),1);assert.equal(specText(loose,37),'Loose packet');
+ assert(isRainbowLoose(loose));assert(!isRainbowStrip(loose));
+ // Strip lines saved before the choice existed still read as strips.
+ const old={kind:'rainbow' as const,colorMode:'default' as const,stonesPerStrip:100,colors:[]};
+ assert(isRainbowStrip(old));assert.equal(quantityFactor(old),100);
+ process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'https://example.supabase.co';process.env.SUPABASE_SERVICE_ROLE_KEY ||= 'synthetic-test-key';
+ const {validateOrderSpecs}=await import('../lib/validate-order-specs');
+ const rows:any={shape_sizes:[{id:10,shape_id:2}],category_shape_sizes:[{category_id:29,shape_size_id:10}],category_shapes:[{category_id:29,shape_id:2}],category_colors:[{category_id:29,color_id:4}],colors:[{id:4,name:'Blue'}],rainbow_strip_options:[]};
+ const database={from(name:string){let data=rows[name];const q:any={select(){return q},eq(k:string,v:any){data=data.filter((r:any)=>r[k]===v);return q},in(k:string,v:any[]){data=data.filter((r:any)=>v.includes(r[k]));return q},limit(n:number){data=data.slice(0,n);return q},maybeSingle(){return Promise.resolve({data:data[0]||null,error:null})},then(resolve:any){return Promise.resolve({data,error:null}).then(resolve)}};return q;}};
+ const line:any={categoryId:29,shapeId:2,sizeId:10,colorId:4,qty:37,orderSpecs:{kind:'rainbow',packing:'loose',stonesPerStrip:5}};
+ const [saved]=await validateOrderSpecs([line],database);
+ assert.equal(saved.colorId,4);assert.deepEqual(saved.orderSpecs,{kind:'rainbow',packing:'loose'});
+ await assert.rejects(validateOrderSpecs([{...line,colorId:null}],database));
+ await assert.rejects(validateOrderSpecs([{...line,colorId:99}],database));
+});

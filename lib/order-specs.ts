@@ -7,7 +7,13 @@ export function specialCategory(id:number) { return id===RAINBOW_CATEGORY_ID ? '
 // half/full drill instead; they're still read, never written.
 export type DrilledSpec = {kind:'drilled'; holes:1|2|3} | {kind:'drilled'; drill:'half'|'full'};
 export function drilledHoles(spec?:OrderSpecs|null):1|2|3|null { return spec?.kind==='drilled' && 'holes' in spec ? spec.holes : null; }
-export type OrderSpecs = {kind:'rainbow'; colorMode:'default'|'custom'; stonesPerStrip:number; colors:{id:number;name:string}[]} | DrilledSpec | {kind:'grade'; grade:string} | {kind:'carat'; pcsPerCt:number};
+// Rainbow Corundum comes on strips or as a loose packet. Strip lines from
+// before the choice carry no packing; they are strips.
+export type RainbowStripSpec = {kind:'rainbow'; packing?:'strip'; colorMode:'default'|'custom'; stonesPerStrip:number; colors:{id:number;name:string}[]};
+export type RainbowLooseSpec = {kind:'rainbow'; packing:'loose'};
+export function isRainbowStrip(spec?:OrderSpecs|null): spec is RainbowStripSpec { return spec?.kind==='rainbow' && spec.packing!=='loose'; }
+export function isRainbowLoose(spec?:OrderSpecs|null): spec is RainbowLooseSpec { return spec?.kind==='rainbow' && spec.packing==='loose'; }
+export type OrderSpecs = RainbowStripSpec | RainbowLooseSpec | DrilledSpec | {kind:'grade'; grade:string} | {kind:'carat'; pcsPerCt:number};
 
 // Moissanite melee is ordered by whole carats: the line's qty stays in pieces,
 // always a whole number of carats times the size's pieces-per-carat.
@@ -27,9 +33,10 @@ export function specText(spec?:OrderSpecs|null, quantity?:number):string {
  if(spec.kind==='drilled') return 'holes' in spec ? (spec.holes===1?'1 hole':`${spec.holes} holes`) : spec.drill==='half'?'Half drill':'Full drill';
  if(spec.kind==='grade') return `Quality ${spec.grade}`;
  if(spec.kind==='carat') return quantity ? `${quantity/spec.pcsPerCt} ct (1ct = ~${spec.pcsPerCt} pcs)` : `1ct = ~${spec.pcsPerCt} pcs`;
+ if(spec.packing==='loose') return 'Loose packet';
  return `${spec.colorMode==='default'?'Default colors':`Custom colors: ${spec.colors.map(c=>c.name).join(', ')}`} · ${quantity ? `${quantity/spec.stonesPerStrip} strips × ` : ''}${spec.stonesPerStrip} stones${quantity?'':' per strip'}`;
 }
 export function specKey(spec?:OrderSpecs|null) {return JSON.stringify(spec || null);}
-export function validSpecQuantity(spec:OrderSpecs|null|undefined, qty:number) {return Number.isSafeInteger(qty) && qty>0 && qty<=2147483647 && (spec?.kind!=='rainbow' || (Number.isSafeInteger(spec.stonesPerStrip) && spec.stonesPerStrip>0 && qty%spec.stonesPerStrip===0)) && (spec?.kind!=='carat' || (Number.isSafeInteger(spec.pcsPerCt) && spec.pcsPerCt>0 && qty%spec.pcsPerCt===0));}
+export function validSpecQuantity(spec:OrderSpecs|null|undefined, qty:number) {return Number.isSafeInteger(qty) && qty>0 && qty<=2147483647 && (!isRainbowStrip(spec) || (Number.isSafeInteger(spec.stonesPerStrip) && spec.stonesPerStrip>0 && qty%spec.stonesPerStrip===0)) && (spec?.kind!=='carat' || (Number.isSafeInteger(spec.pcsPerCt) && spec.pcsPerCt>0 && qty%spec.pcsPerCt===0));}
 
-export function quantityFactor(spec?:OrderSpecs|null){return spec?.kind==='rainbow'?spec.stonesPerStrip:spec?.kind==='carat'?spec.pcsPerCt:1;}
+export function quantityFactor(spec?:OrderSpecs|null){return isRainbowStrip(spec)?spec.stonesPerStrip:spec?.kind==='carat'?spec.pcsPerCt:1;}

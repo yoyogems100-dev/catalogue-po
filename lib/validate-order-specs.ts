@@ -108,6 +108,14 @@ export async function validateOrderSpecs<T extends {categoryId:number;shapeId:nu
    if(color.error||!color.data)throw Error('Choose a linked color.');
    result.push({...item,orderSpecs:holes===1||holes===2||holes===3?{kind:'drilled',holes}:{kind:'drilled',drill}});continue;
   }
+  // A loose packet: plain pieces in one colour linked to the category.
+  if(spec.packing==='loose') {
+   if(item.colorId===null||!Number.isSafeInteger(item.colorId))throw Error('Choose a color for the loose packet.');
+   const color=await database.from('category_colors').select('color_id').eq('category_id',item.categoryId).eq('color_id',item.colorId).maybeSingle();
+   if(color.error)throw Error('Could not validate category options. Please retry.');
+   if(!color.data)throw Error('Choose only colors linked to Rainbow Corundum.');
+   result.push({...item,orderSpecs:{kind:'rainbow',packing:'loose'}});continue;
+  }
   if(!['default','custom'].includes(spec.colorMode))throw Error('Choose Default color or Custom colors.');
   const rules=await database.from('rainbow_strip_options').select('allowed_counts').eq('category_id',item.categoryId).eq('shape_size_id',item.sizeId).maybeSingle();
   if(rules.error||!rules.data?.allowed_counts.includes(spec.stonesPerStrip))throw Error('This stone count is not offered for the selected shape and size.');

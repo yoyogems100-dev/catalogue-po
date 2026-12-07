@@ -6,7 +6,7 @@ import SpecialOrderComposer from '@/components/SpecialOrderComposer';
 import PacketWeights from '@/components/admin/PacketWeights';
 import type { PacketWeights as PacketWeightsValue } from '@/lib/packet-weights';
 import { formatQty, type WeightUnit } from '@/lib/quantity-field';
-import {specialCategory,specKey,specText,quantityFactor,type OrderSpecs} from '@/lib/order-specs';
+import {specialCategory,specKey,specText,quantityFactor,type OrderSpecs,isRainbowStrip} from '@/lib/order-specs';
 import IconSelect from '@/components/IconSelect';
 import UsualOptions from '@/components/admin/UsualOptions';
 import { lastOrderInCategory, usualCategoryIds, usualInCategory, usualSizeIds, EMPTY_USUAL, type UsualSource } from '@/lib/usual-picks';
@@ -686,10 +686,10 @@ export default function OrderAdminClient({
                 </td>
                 <td>
                   {rowEditing ? (
-                    <label>{i.orderSpecs?.kind==='rainbow'?'Strips':i.orderSpecs?.kind==='carat'?'Carats (ct)':i.qtyUnit ? i.qtyUnit[0].toUpperCase() + i.qtyUnit.slice(1) : 'Pieces'}<input
+                    <label>{isRainbowStrip(i.orderSpecs)?'Strips':i.orderSpecs?.kind==='carat'?'Carats (ct)':i.qtyUnit ? i.qtyUnit[0].toUpperCase() + i.qtyUnit.slice(1) : 'Pieces'}<input
                       type="text"
                       inputMode="numeric"
-                      aria-label={i.orderSpecs?.kind==='rainbow'?'Number of strips':i.orderSpecs?.kind==='carat'?'Weight in carats':`Quantity in ${i.qtyUnit || 'pieces'}`} value={quantities[i.id] / quantityFactor(i.orderSpecs)}
+                      aria-label={isRainbowStrip(i.orderSpecs)?'Number of strips':i.orderSpecs?.kind==='carat'?'Weight in carats':`Quantity in ${i.qtyUnit || 'pieces'}`} value={quantities[i.id] / quantityFactor(i.orderSpecs)}
                       onChange={(e) => setQuantities({ ...quantities, [i.id]: (parseInt(e.target.value.replace(/\D/g, ''), 10) || 0) * quantityFactor(i.orderSpecs) })}
                       style={{ maxWidth: 70, ...rowInputStyle }}
                     /></label>
