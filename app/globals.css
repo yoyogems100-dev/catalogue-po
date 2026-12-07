@@ -4194,3 +4194,12 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .order-photo-add { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; font-size: 13px; }
 .order-photo-add.is-disabled { opacity: .55; pointer-events: none; }
 .pl-foot a.btn.is-disabled { opacity: .55; pointer-events: none; }
+
+/* Admin > Catalogue requests > Add as customer */
+.lead-onboard-check { font-size: 14px; line-height: 1.5; color: #12233F; background: #fff; border: 1px solid #e6e0d2; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.lead-onboard-check.is-existing { border-color: #d8c48f; background: #fdf8ea; }
+.lead-onboard-check.is-done { border-color: #b9d3c0; background: #f0f7f2; }
+.lead-onboard-check a { color: #1B3A6B; font-weight: 600; }
+.lead-onboard-login { font-size: 14px; margin: 0 0 12px; color: #3A3F44; }
+.lead-onboard-login strong { font-size: 16px; color: #12233F; letter-spacing: .03em; }
+.lead-onboard input, .lead-onboard textarea { display: block; width: 100%; margin-top: 4px; font-size: 16px; }
