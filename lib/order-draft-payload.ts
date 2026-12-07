@@ -29,6 +29,8 @@ export type DraftPayload = {
   comment: string;
   fromJaipur: boolean;
   cart: DraftLine[];
+  /** A past order date (YYYY-MM-DD); left out for today. */
+  orderDate?: string;
   /** Order photos already uploaded (storage paths); left out when none. */
   photos?: string[];
 };
@@ -78,6 +80,7 @@ export function cleanDraftPayload(body: unknown): { payload: DraftPayload; custo
     fromJaipur: b.fromJaipur === true,
     cart
   };
+  if (typeof b.orderDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.orderDate)) payload.orderDate = b.orderDate;
   const photos = sanitizeOrderPhotos(b.photos);
   if (photos.length) payload.photos = photos;
   if (!payload.cart.length && !payload.selectedCustomerId && !payload.newName.trim() && !payload.newPhone.trim() && !payload.comment.trim() && !payload.photos) {

@@ -27,6 +27,7 @@ import AddOptionDialog, { type AddKind } from '@/components/admin/AddOptionDialo
 import AddCategoryDialog from '@/components/admin/AddCategoryDialog';
 import { confirmAction, notify } from '@/components/admin/AdminDialogs';
 import type { DraftPayload } from '@/lib/order-draft-payload';
+import { EARLIEST_ORDER_DATE, todayInIndia } from '@/lib/order-date';
 import OrderPhotoPicker from '@/components/OrderPhotoPicker';
 
 type Category = { id: number; num: number; name: string; slug: string | null };
@@ -99,6 +100,10 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   const [requestType, setRequestType] = useState(draft?.requestType ?? initialRequestType);
   const [comment, setComment] = useState(draft?.comment ?? '');
   const [fromJaipur, setFromJaipur] = useState(draft?.fromJaipur ?? false);
+  // Order date: today unless an old order is being entered with its real day.
+  const [today] = useState(() => todayInIndia());
+  const [orderDate, setOrderDate] = useState(draft?.orderDate && draft.orderDate < todayInIndia() ? draft.orderDate : todayInIndia());
+  const pastOrder = orderDate < today;
   const [photos, setPhotos] = useState<string[]>(draft?.photos ?? []);
   const [photosUploading, setPhotosUploading] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -115,7 +120,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   // The draft is placed from here later, which deletes it.
   const [draftId, setDraftId] = useState<number | null>(initialDraft?.id ?? null);
   const [savingDraft, setSavingDraft] = useState(false);
-  const draftState: DraftPayload = { customerMode, selectedCustomerId: customerMode === 'existing' ? selectedCustomerId : null, newName: customerMode === 'new' ? newName : '', newPhone: customerMode === 'new' ? newPhone : '', requestType, comment, fromJaipur, cart, ...(photos.length ? { photos } : {}) };
+  const draftState: DraftPayload = { customerMode, selectedCustomerId: customerMode === 'existing' ? selectedCustomerId : null, newName: customerMode === 'new' ? newName : '', newPhone: customerMode === 'new' ? newPhone : '', requestType, comment, fromJaipur, cart, ...(pastOrder ? { orderDate } : {}), ...(photos.length ? { photos } : {}) };
   const snapshot = JSON.stringify(draftState);
   // What was last saved (or what the page opened with): anything else is unsaved work.
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
@@ -468,6 +473,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         requestType,
         comment,
         fromJaipur,
+        orderDate: pastOrder ? orderDate : null,
         photos,
         draftId,
         cart: cart.map((i) => ({
@@ -806,6 +812,14 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
               </select>
             </label>
           </div>
+          <label className="po-block-label order-date-field">
+            Order date
+            <input type="date" value={orderDate} min={EARLIEST_ORDER_DATE} max={today}
+              onChange={(e) => setOrderDate(e.target.value && e.target.value <= today ? e.target.value : today)} />
+            {pastOrder
+              ? <small>Past order: it will be dated {new Date(`${orderDate}T12:00:00+05:30`).toLocaleDateString('en-IN', { dateStyle: 'medium' })}. <button type="button" className="link-button" onClick={() => setOrderDate(today)}>Use today</button></small>
+              : <small>Today. Pick an earlier day to enter a past order.</small>}
+          </label>
           <label className="po-block-label">
             Note
             <textarea rows={2} placeholder="e.g. Taken over phone call" value={comment} onChange={(e) => setComment(e.target.value)} />

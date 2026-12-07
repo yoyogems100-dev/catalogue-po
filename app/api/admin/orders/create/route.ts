@@ -12,6 +12,7 @@ import { lineInrPrice } from '@/lib/pricing-calc';
 import { catalogueChanged } from '@/lib/catalogue-cache';
 import { ANY_CATEGORY_ID } from '@/lib/cart-storage';
 import { deleteOrderDraft } from '@/lib/order-drafts';
+import { orderDateTimestamp } from '@/lib/order-date';
 import { sanitizeOrderPhotos } from '@/lib/order-photos';
 import { saveOrderPhotos } from '@/lib/order-photos-server';
 
@@ -35,6 +36,11 @@ export async function POST(req: NextRequest) {
   if (cart.length === 0) {
     return NextResponse.json({ error: 'Cart is empty' }, { status: 400 });
   }
+
+  // A past order entered now: its real day (null = today, keep the time now).
+  const orderDate = orderDateTimestamp(body.orderDate);
+  if ('error' in orderDate) return NextResponse.json({ error: orderDate.error }, { status: 400 });
+  const placedAt = orderDate.at;
 
   try { cart = await validateOrderSpecs(cart); } catch(error) { return NextResponse.json({error:error instanceof Error?error.message:'Invalid order options'},{status:400}); }
   let customerId: number | null = null;
@@ -88,7 +94,8 @@ export async function POST(req: NextRequest) {
       request_type: requestType,
       contact_name: contactName,
       comment: comment || null,
-      whatsapp_message: message
+      whatsapp_message: message,
+      ...(placedAt ? { created_at: placedAt } : {})
     })
     .select('id')
     .single();
@@ -132,11 +139,11 @@ export async function POST(req: NextRequest) {
   const photos = sanitizeOrderPhotos(body.photos);
   if (photos.length) await saveOrderPhotos(order.id, photos);
 
-  await supabaseAdmin.from('order_status_history').insert({ order_id: order.id, status: 'placed' });
+  await supabaseAdmin.from('order_status_history').insert({ order_id: order.id, status: 'placed', ...(placedAt ? { changed_at: placedAt } : {}) });
   await supabaseAdmin.from('order_notes').insert({
     order_id: order.id,
     author_type: 'admin',
-    message: 'Order created by admin (offline/phone request)',
+    message: placedAt ? `Order created by admin (offline/phone request), dated ${String(body.orderDate)}` : 'Order created by admin (offline/phone request)',
     internal_only: false
   });
 

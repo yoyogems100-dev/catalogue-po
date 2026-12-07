@@ -4205,3 +4205,6 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .lead-onboard input, .lead-onboard textarea { display: block; width: 100%; margin-top: 4px; font-size: 16px; }
 .share-login-preview { white-space: pre-wrap; font: inherit; font-size: 13px; background: #f6f3ec; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 8px; max-height: 220px; overflow: auto; }
 .pl-foot { flex-wrap: wrap; }
+.order-date-field input[type="date"] { max-width: 220px; min-height: 44px; }
+.order-date-field small { display: block; margin-top: 4px; font-weight: 400; font-size: 12px; color: #756e5c; }
+.order-date-field .link-button { border: none; background: none; padding: 0; color: var(--navy, #1B3A6B); text-decoration: underline; font: inherit; cursor: pointer; }
