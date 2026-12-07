@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getCategoryPricing } from '@/lib/pricing';
 import { fetchAdminColorCodes } from '@/lib/color-admin-codes';
 import { fittingSizes } from '@/lib/shape-size-fit';
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 
 // Returns the shapes/colors/sizes linked to a category -- used by the admin
 // "create order" builder to populate pickers as each category is added,
@@ -13,6 +14,9 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
   if (!(await isAdminAuthed())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const categoryId = Number(params.id);
+  // 0 = no category ("Stone to confirm"): the whole catalogue's shapes,
+  // colours and sizes, so a line can be taken as colour + shape + size alone.
+  if (categoryId === 0) return NextResponse.json(await wholeCatalogueOptions());
 
   const [{ data: catShapes }, { data: catColors }, { data: catSizes }, { data: catTags }] = await Promise.all([
     // ref_photo_url here is the category's own shape photo, which wins over the
@@ -53,4 +57,43 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     tags: (tags || []).map((t: any) => ({ id: t.id, name: t.name })),
     pricing
   });
+}
+
+async function wholeCatalogueOptions() {
+  const [{ data: shapes }, { data: colors }, sizes] = await Promise.all([
+    supabaseAdmin.from('shapes').select('id, name, icon_key, ref_photo_url').order('sort_order').order('name'),
+    supabaseAdmin.from('colors').select('id, name, hex_value, ref_photo_url').order('sort_order').order('name'),
+    fetchAllRows<{ id: number; shape_id: number; size_mm: string }>((from, to) => supabaseAdmin.from('shape_sizes').select('id, shape_id, size_mm', { count: 'exact' }).order('id').range(from, to))
+  ]);
+  // Only shapes and colours some category carries: old, unlinked master rows stay out.
+  const [shapeLinks, colorLinks, sizeLinks] = await Promise.all([
+    fetchAllRows<{ category_id: number; shape_id: number }>((from, to) => supabaseAdmin.from('category_shapes').select('category_id, shape_id', { count: 'exact' }).order('category_id').order('shape_id').range(from, to)),
+    fetchAllRows<{ category_id: number; color_id: number }>((from, to) => supabaseAdmin.from('category_colors').select('category_id, color_id', { count: 'exact' }).order('category_id').order('color_id').range(from, to)),
+    fetchAllRows<{ category_id: number; shape_size_id: number }>((from, to) => supabaseAdmin.from('category_shape_sizes').select('category_id, shape_size_id', { count: 'exact' }).order('category_id').order('shape_size_id').range(from, to))
+  ]);
+  const usedShapes = new Set((shapeLinks.data || []).map((r) => r.shape_id));
+  const usedColors = new Set((colorLinks.data || []).map((r) => r.color_id));
+  const usedSizes = new Set((sizeLinks.data || []).map((r) => r.shape_size_id));
+  const shapeList = (shapes || []).filter((s: any) => usedShapes.has(s.id));
+  const colorList = (colors || []).filter((c: any) => usedColors.has(c.id));
+  const codes = await fetchAdminColorCodes(supabaseAdmin, colorList.map((c: any) => c.id));
+  return {
+    shapes: shapeList.map((s: any) => ({ id: s.id, name: s.name, iconKey: s.icon_key, refPhotoUrl: s.ref_photo_url || null })),
+    colors: colorList.map((c: any) => ({ id: c.id, name: c.name, hex: c.hex_value, refPhotoUrl: c.ref_photo_url, adminCode: codes[c.id] || null })),
+    sizes: fittingSizes((sizes.data || []).filter((s) => usedSizes.has(s.id)), shapeList).map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm })),
+    tags: [],
+    pricing: null,
+    // What each category carries, so picks made without a category narrow the
+    // other lists and the category list (lib/any-category-facets).
+    categories: catalogueOf(shapeLinks.data || [], colorLinks.data || [], sizeLinks.data || [])
+  };
+}
+
+function catalogueOf(shapes: { category_id: number; shape_id: number }[], colors: { category_id: number; color_id: number }[], sizes: { category_id: number; shape_size_id: number }[]) {
+  const byId = new Map<number, { id: number; shapeIds: number[]; colorIds: number[]; sizeIds: number[] }>();
+  const of = (id: number) => { if (!byId.has(id)) byId.set(id, { id, shapeIds: [], colorIds: [], sizeIds: [] }); return byId.get(id)!; };
+  for (const r of shapes) of(r.category_id).shapeIds.push(r.shape_id);
+  for (const r of colors) of(r.category_id).colorIds.push(r.color_id);
+  for (const r of sizes) of(r.category_id).sizeIds.push(r.shape_size_id);
+  return [...byId.values()];
 }

@@ -185,7 +185,7 @@ export default function OrderPdfDocument({ data }: { data: PdfOrderData }) {
               <Text style={[styles.cell, { width: `${cols.shape * 100}%` }]}>{item.shapeName}{item.orderSpecs ? `\n${specText(item.orderSpecs,item.quantity)}` : ""}{item.note ? `\nNote: ${item.note}` : ""}</Text>
               <Text style={[styles.cell, { width: `${cols.size * 100}%` }]}>{item.sizeMm} mm</Text>
               <Text style={[styles.cell, { width: `${cols.color * 100}%` }]}>{item.colorName}</Text>
-              <Text style={[styles.cell, { width: `${cols.qty * 100}%`, textAlign: 'right' }]}>{item.quantity.toLocaleString('en-IN')}{item.qtyUnit ? ` ${item.qtyUnit}` : ''}</Text>
+              <Text style={[styles.cell, { width: `${cols.qty * 100}%`, textAlign: 'right' }]}>{item.quantity === 0 ? 'To confirm' : `${item.quantity.toLocaleString('en-IN')}${item.qtyUnit ? ` ${item.qtyUnit}` : ''}`}</Text>
               {hasPricing && (
                 <Text style={[styles.cell, { width: `${cols.price * 100}%`, textAlign: 'right' }]}>
                   {item.unitPrice != null ? money(item.unitPrice) : '-'}

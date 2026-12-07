@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   if ('error' in orderDate) return NextResponse.json({ error: orderDate.error }, { status: 400 });
   const placedAt = orderDate.at;
 
-  try { cart = await validateOrderSpecs(cart); } catch(error) { return NextResponse.json({error:error instanceof Error?error.message:'Invalid order options'},{status:400}); }
+  try { cart = await validateOrderSpecs(cart, undefined, { allowQtyLater: true }); } catch(error) { return NextResponse.json({error:error instanceof Error?error.message:'Invalid order options'},{status:400}); }
   let customerId: number | null = null;
   let contactName: string | null = null;
 

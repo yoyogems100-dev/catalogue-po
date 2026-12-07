@@ -116,6 +116,13 @@ export function formatQty(qty: number, unit?: string | null): string {
   return `${qty.toLocaleString('en-IN')} ${unit || 'pcs'}`;
 }
 
+/** A line saved without a quantity yet (admin can add it later). */
+export const QTY_TO_CONFIRM_TEXT = 'Qty to confirm';
+/** An order line's quantity: "500 pcs", or "Qty to confirm" when it is 0. */
+export function orderQtyText(qty: number, unit?: string | null): string {
+  return qty === 0 ? QTY_TO_CONFIRM_TEXT : formatQty(qty, unit);
+}
+
 /** Totals per unit, pieces first: "2,064 pcs · 8 lines". Adding lines to
  *  pieces would give a number that means nothing. */
 export function formatQtyTotals(items: { qty: number; unit?: string | null }[]): string {

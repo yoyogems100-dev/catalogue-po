@@ -1,5 +1,5 @@
 import { validateOrderSpecs } from '@/lib/validate-order-specs';
-import { validSpecQuantity } from '@/lib/order-specs';
+import { validLineQuantity } from '@/lib/order-specs';
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthed } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
@@ -19,27 +19,45 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
 
   const body=await req.json();
   const updates=Array.isArray(body.updates)?body.updates:[], removedIds=Array.isArray(body.removedIds)?body.removedIds:[];
+  // Admin may leave a quantity for later (saved as 0, shown "Qty to confirm").
+  const allowQtyLater={allowQtyLater:true};
   let validRawNewItems:any[];
+  let patches:{id:number;patch:Record<string,any>}[]=[];
   try {
-    validRawNewItems=await validateOrderSpecs((Array.isArray(body.newItems)?body.newItems:[]).map(n=>({...n,qty:n.quantity})));
+    validRawNewItems=await validateOrderSpecs((Array.isArray(body.newItems)?body.newItems:[]).map((n:any)=>({...n,qty:n.quantity})),undefined,allowQtyLater);
     const existing=await supabaseAdmin.from('order_items').select('*').eq('order_id',orderId);
     if(existing.error)throw Error('Could not load order lines.');
-    for(const u of updates){const item=existing.data?.find(i=>i.id===u.id);if(!item||!validSpecQuantity(item.order_specs,u.quantity))throw Error('Enter whole quantities; rainbow quantities must be complete strips.');}
+    for(const u of updates){
+      const item=existing.data?.find(i=>i.id===u.id);
+      if(!item)throw Error('This line is no longer on the order. Reload the page.');
+      const quantity=Number(u.quantity);
+      // Only what was sent changes: a plain quantity edit sends nothing else.
+      // categoryId 0 = no category ("Stone to confirm").
+      const categoryChanged=u.categoryId!==undefined&&Number(u.categoryId)!==(item.category_id??ANY_CATEGORY_ID);
+      const next={
+        categoryId:u.categoryId!==undefined?Number(u.categoryId):(item.category_id??ANY_CATEGORY_ID),
+        shapeId:u.shapeId?Number(u.shapeId):item.shape_id,
+        sizeId:u.sizeId?Number(u.sizeId):item.shape_size_id,
+        colorId:u.colorId?Number(u.colorId):item.color_id,
+        qty:quantity,
+        // Options like a quality grade or strip belong to the old category.
+        orderSpecs:categoryChanged?undefined:(item.order_specs||undefined)
+      };
+      const optionsChanged=categoryChanged||next.shapeId!==item.shape_id||next.sizeId!==item.shape_size_id||next.colorId!==item.color_id;
+      if(optionsChanged){
+        if(!next.shapeId)throw Error('Choose a shape for this line.');
+        await validateOrderSpecs([next],undefined,allowQtyLater);
+      } else if(!validLineQuantity(item.order_specs,quantity,true)) throw Error('Enter whole quantities; rainbow quantities must be complete strips.');
+      const patch:Record<string,any>={quantity};
+      if(optionsChanged){patch.shape_id=next.shapeId;patch.shape_size_id=next.sizeId;patch.color_id=next.colorId;}
+      if(categoryChanged){patch.category_id=next.categoryId===ANY_CATEGORY_ID?null:next.categoryId;patch.order_specs=null;}
+      patches.push({id:item.id,patch});
+    }
   } catch(error){return NextResponse.json({error:error instanceof Error?error.message:'Invalid order options'},{status:400});}
   // Each update targets a distinct order_items row, so they're independent
   // writes -- no reason to pay for N sequential round-trips one at a time.
-  // shapeId/sizeId/colorId are optional -- the admin UI only sends them when
-  // that row's shape/size/color was actually edited (not for a plain
-  // quantity-only change), trusting the same category-scoped picker options
-  // already used for adding a new line.
-  const updateResults=await Promise.all(updates.map((u:any)=>{
-    const patch:Record<string,any>={quantity:u.quantity};
-    if(u.shapeId){patch.shape_id=u.shapeId;}
-    if(u.sizeId){patch.shape_size_id=u.sizeId;}
-    if(u.colorId){patch.color_id=u.colorId;}
-    return supabaseAdmin.from('order_items').update(patch).eq('id',u.id).eq('order_id',orderId);
-  }));
-  if(updateResults.some(r=>r.error))return NextResponse.json({error:'Quantity change could not be saved.'},{status:400});
+  const updateResults=await Promise.all(patches.map(({id,patch})=>supabaseAdmin.from('order_items').update(patch).eq('id',id).eq('order_id',orderId)));
+  if(updateResults.some(r=>r.error))return NextResponse.json({error:'The line change could not be saved.'},{status:400});
   if(removedIds.length){const {error}=await supabaseAdmin.from('order_items').delete().in('id',removedIds).eq('order_id',orderId);if(error)return NextResponse.json({error:'Removal could not be saved.'},{status:400});}
   const newItemCategoryIds = [...new Set(validRawNewItems.map((n: any) => n.categoryId))].filter((id) => id !== ANY_CATEGORY_ID);
   const newItemPricingByCategory = new Map(

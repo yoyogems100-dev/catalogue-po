@@ -1,5 +1,6 @@
 'use client';
-import { QUOTATIONS_ENABLED } from '@/lib/cart-storage';
+import { QUOTATIONS_ENABLED, ANY_CATEGORY_ID, ANY_CATEGORY_NAME } from '@/lib/cart-storage';
+import { orderQtyText } from '@/lib/quantity-field';
 import SpecialOrderComposer from '@/components/SpecialOrderComposer';
 import PasteListDialog from '@/components/PasteListDialog';
 import type { PastedLine } from '@/lib/paste-order';
@@ -29,6 +30,7 @@ import { confirmAction, notify } from '@/components/admin/AdminDialogs';
 import type { DraftPayload } from '@/lib/order-draft-payload';
 import { EARLIEST_ORDER_DATE, todayInIndia } from '@/lib/order-date';
 import OrderPhotoPicker from '@/components/OrderPhotoPicker';
+import { categoriesForPicks, colorsBySizeRow, type CategoryCarries } from '@/lib/any-category-facets';
 
 type Category = { id: number; num: number; name: string; slug: string | null };
 type Customer = { id: number; name: string | null; phone: string | null; company: string | null; place: string | null };
@@ -46,6 +48,8 @@ type Options = {
   colors: { id: number; name: string; hex: string | null; refPhotoUrl?: string | null; adminCode?: string | null }[];
   sizes: { id: number; shapeId: number; sizeMm: string }[];
   pricing?: CategoryPricing;
+  /** Whole-catalogue lists only: what each category carries. */
+  categories?: CategoryCarries[];
 };
 
 // Matches a plain "1" / "1.5", or a compound "AxB"/"A*B" -- same rule as the
@@ -229,7 +233,22 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   }
 
   const selectedCustomer = allCustomers.find((c) => c.id === selectedCustomerId) || null;
-  const currentOptions = pickCategoryId !== 'all' ? optionsCache[pickCategoryId] : null;
+  // No category chosen: the category is optional (owner, 2026-12-07), so the
+  // lists offer every shape, colour and size in the catalogue and the line is
+  // saved as "Stone to confirm". A category can be set later on the order.
+  const optionsKey = pickCategoryId === 'all' ? ANY_CATEGORY_ID : pickCategoryId;
+  const currentOptions = optionsCache[optionsKey] || null;
+  useEffect(() => {
+    if (pickCategoryId !== 'all' || optionsCache[ANY_CATEGORY_ID]) return;
+    let live = true;
+    setLoadingOptions(true);
+    fetch(`/api/admin/categories/${ANY_CATEGORY_ID}/options`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (live && data && Array.isArray(data.sizes)) setOptionsCache((prev) => ({ ...prev, [ANY_CATEGORY_ID]: data })); })
+      .catch(() => {})
+      .finally(() => { if (live) setLoadingOptions(false); });
+    return () => { live = false; };
+  }, [pickCategoryId, optionsCache]);
   useEffect(() => {
     if (pickCategoryId === 34 && currentOptions?.colors.length === 1) setPickColorIds([currentOptions.colors[0].id]);
   }, [pickCategoryId, currentOptions]);
@@ -240,11 +259,23 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   // goes with the other's picks (lib/faceted-picker). Sizes index into the
   // category's full size list, so a size picked first survives a shape pick.
   const sizeGroups = useMemo(() => sizeGroupsOf(currentOptions?.sizes || []), [currentOptions]);
+  // No category: a size comes in the colours of the stones that carry it, so
+  // colour, shape and size narrow each other as they would inside one stone.
+  const allowedColors = useMemo(() => (currentOptions?.categories ? colorsBySizeRow(currentOptions.categories) : null), [currentOptions]);
   const available = useMemo(
-    () => facetAvailability((currentOptions?.shapes || []).map((s) => s.id), (currentOptions?.colors || []).map((c) => c.id), sizeGroups, null,
+    () => facetAvailability((currentOptions?.shapes || []).map((s) => s.id), (currentOptions?.colors || []).map((c) => c.id), sizeGroups, allowedColors,
       { shapeIds: pickShapeIds, sizeIdxs: pickSizeIdxs, colorIds: pickColorIds }),
-    [currentOptions, sizeGroups, pickShapeIds, pickSizeIdxs, pickColorIds]
+    [currentOptions, sizeGroups, allowedColors, pickShapeIds, pickSizeIdxs, pickColorIds]
   );
+  // ...and the category list shows only the stones carrying every pick.
+  const anyPicks = pickShapeIds.length + pickColorIds.length + pickSizeIdxs.length > 0;
+  const matchingCategoryIds = useMemo(
+    () => (pickCategoryId === 'all' && anyPicks && currentOptions?.categories
+      ? new Set(categoriesForPicks(currentOptions.categories, sizeGroups, { shapeIds: pickShapeIds, colorIds: pickColorIds, sizeIdxs: pickSizeIdxs }))
+      : null),
+    [pickCategoryId, anyPicks, currentOptions, sizeGroups, pickShapeIds, pickColorIds, pickSizeIdxs]
+  );
+  const categoryList = matchingCategoryIds && matchingCategoryIds.size ? allCategories.filter((c) => matchingCategoryIds.has(c.id)) : allCategories;
   const shapeOptions = useMemo(() => (currentOptions?.shapes || []).filter((s) => available.shapeIds.has(s.id)), [currentOptions, available]);
   // The chosen buyer's go-to categories and usual picks lead each list
   // ("Their usual"), then what they ordered last ("Their last order").
@@ -323,17 +354,32 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   }
   const addNew = (kind: AddKind) => (pickCategoryId === 'all' ? undefined : (typed: string) => setAdding({ kind, typed }));
 
+  // Picks made before (or without) a category carry over to the one chosen,
+  // where that stone has them; the rest clear.
   async function handleCategoryChange(categoryId: number | 'all') {
+    const keepShapes = pickShapeIds, keepColors = pickColorIds;
+    const keepKeys = pickSizeIdxs.map((i) => sizeGroups[i]?.key).filter(Boolean);
     setPickCategoryId(categoryId);
-    setPickShapeIds([]);
-    setPickSizeIdxs([]);
-    setPickColorIds([]);
-    if (categoryId === 'all' || optionsCache[categoryId]) return;
-    setLoadingOptions(true);
-    const res = await fetch(`/api/admin/categories/${categoryId}/options`);
-    const data = await res.json().catch(() => null);
-    setLoadingOptions(false);
-    if (data) setOptionsCache((prev) => ({ ...prev, [categoryId]: data }));
+    const key = categoryId === 'all' ? ANY_CATEGORY_ID : categoryId;
+    let data: Options | null = optionsCache[key] || null;
+    if (!data) {
+      setPickShapeIds([]);
+      setPickSizeIdxs([]);
+      setPickColorIds([]);
+      if (categoryId === 'all') return; // loaded by the effect above
+      setLoadingOptions(true);
+      const res = await fetch(`/api/admin/categories/${categoryId}/options`).catch(() => null);
+      data = res ? await res.json().catch(() => null) : null;
+      setLoadingOptions(false);
+      if (!data || !Array.isArray(data.sizes)) return;
+      setOptionsCache((prev) => ({ ...prev, [categoryId]: data! }));
+    }
+    const shapes = new Set(data.shapes.map((x) => x.id)), colors = new Set(data.colors.map((x) => x.id));
+    const nextShapes = keepShapes.filter((id) => shapes.has(id));
+    setPickShapeIds(nextShapes);
+    setPickColorIds(categoryId === 34 ? [] : keepColors.filter((id) => colors.has(id)));
+    const groups = sizeGroupsOf(data.sizes);
+    setPickSizeIdxs(groups.map((g, i) => (keepKeys.includes(g.key) && (!nextShapes.length || g.rows.some((r) => nextShapes.includes(r.shapeId))) ? i : -1)).filter((i) => i >= 0));
   }
 
   // A shape sharing no size with what's already picked is greyed out here,
@@ -368,25 +414,34 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         if (!color) continue;
         for (const sizeIdx of pickSizeIdxs) {
           const match = sizeGroups[sizeIdx]?.rows.find((r) => r.shapeId === shapeId);
+          // Without a category, only what some stone carries (no red Round 0.7 mm if none has it).
+          if (match && allowedColors && !allowedColors.get(match.id)?.has(colorId)) continue;
           if (match) list.push({ key: `${shapeId}-${match.id}-${colorId}`, shape, color, size: { id: match.id, sizeMm: match.sizeMm } });
         }
       }
     }
     return list;
-  }, [currentOptions, pickShapeIds, pickColorIds, pickSizeIdxs, sizeGroups]);
+  }, [currentOptions, pickShapeIds, pickColorIds, pickSizeIdxs, sizeGroups, allowedColors]);
   const perLineOffered = combos.length > 1;
   const perLine = perLineOffered && qtyEach;
-  const plan = useMemo(() => planQuantities(combos, perLine, pickQty, lineQty), [combos, perLine, pickQty, lineQty]);
+  // An empty quantity adds the lines as "Qty to confirm" (saved as 0), to fill in later on the order.
+  const qtyLater = !perLine && pickQty.trim() === '' && combos.length > 0;
+  const plan = useMemo(
+    () => (qtyLater ? { lines: combos.map((combo) => ({ combo, qty: 0 })), invalid: false, total: 0 } : planQuantities(combos, perLine, pickQty, lineQty)),
+    [qtyLater, combos, perLine, pickQty, lineQty]
+  );
   const lineText = (key: string) => lineQty[key] ?? pickQty;
   const shortShape = useMemo(() => shapeAbbrevs((currentOptions?.shapes || []).filter((x) => pickShapeIds.includes(x.id))), [currentOptions, pickShapeIds]);
   const qtyInvalid = !/^\d*$/.test(pickQty.trim());
-  const canAdd = pickCategoryId !== 'all' && plan.lines.length > 0;
+  const canAdd = plan.lines.length > 0;
 
   // One line per shape x colour x size combination, at the one quantity or
   // each at its own -- same rule as the customer-facing builder.
   function addLine() {
     if (!canAdd) return;
-    const category = allCategories.find((c) => c.id === pickCategoryId)!;
+    const category = pickCategoryId === 'all'
+      ? { id: ANY_CATEGORY_ID, name: ANY_CATEGORY_NAME }
+      : allCategories.find((c) => c.id === pickCategoryId)!;
     const stamp = Date.now();
     const added: CartItem[] = plan.lines.map(({ combo, qty }) => ({
       id: `${stamp}-${Math.random().toString(16).slice(2)}-${combo.key}`,
@@ -619,12 +674,12 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         )}
         <div className="po-add-form" data-special-category={specialCategory(Number(pickCategoryId)) || undefined}>
           <div>
-            <label className="po-label">Category</label>
+            <label className="po-label">Category <span className="po-label-note">· optional{matchingCategoryIds ? (matchingCategoryIds.size ? ` · ${matchingCategoryIds.size} match${matchingCategoryIds.size === 1 ? 'es' : ''} your picks` : ' · no stone has all these picks') : ''}</span></label>
             <IconSelect
-              options={allCategories.map((c) => ({ id: c.id, name: c.name, refPhotoUrl: categoryIconUrl(c.slug) }))}
+              options={categoryList.map((c) => ({ id: c.id, name: c.name, refPhotoUrl: categoryIconUrl(c.slug) }))}
               value={pickCategoryId}
               onChange={handleCategoryChange}
-              allLabel="Choose category"
+              allLabel="Any (stone to confirm)"
               leading="photo"
               searchable
               onAddNew={(typed) => setAddingCategory(typed)}
@@ -650,7 +705,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
               onChange={(ids) => { setClearNext((c) => ({ ...c, shape: false })); setPickShapeIds(ids); }}
               clearOnOpen={clearNext.shape}
               closeOnFirstPick={pickColorIds.length === 0}
-              placeholder={!currentOptions ? (loadingOptions ? 'Loading…' : 'Pick a category first') : 'Choose shape(s)'}
+              placeholder={!currentOptions ? (loadingOptions ? 'Loading…' : 'Could not load shapes') : 'Choose shape(s)'}
               leading="icon"
               usualIds={usual.shapeIds}
               usualLabel="Their usual"
@@ -670,13 +725,13 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
               multiple
               // "YOTCF-05 (#39)": the owner's code in the list, while the
               // line itself keeps the plain name the buyer and invoice see.
-              options={(currentOptions?.colors || []).map((c) => ({ ...c, name: adminColorLabel(c.name, c.adminCode) }))}
+              options={(currentOptions?.colors || []).filter((c) => available.colorIds.has(c.id) || pickColorIds.includes(c.id)).map((c) => ({ ...c, name: adminColorLabel(c.name, c.adminCode) }))}
               locked={pickCategoryId === 34}
               values={pickColorIds}
               onChange={(ids) => { setClearNext((c) => ({ ...c, color: false })); setPickColorIds(ids); }}
               clearOnOpen={clearNext.color}
               closeOnFirstPick={pickShapeIds.length === 0}
-              placeholder={!currentOptions ? 'Pick a category first' : 'Choose color(s)'}
+              placeholder={!currentOptions ? 'Loading…' : 'Choose color(s)'}
               leading="swatch"
               usualIds={usual.colorIds}
               usualLabel="Their usual"
@@ -700,14 +755,14 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
               recentIds={usual.recent.sizeIdxs}
               recentLabel="Their last order"
               usualLabel="Their usual"
-              placeholder={!currentOptions ? 'Pick a category first' : sizeOptions.length === 0 ? 'No size matches these picks' : 'Choose size(s)'}
+              placeholder={!currentOptions ? 'Loading…' : sizeOptions.length === 0 ? 'No size matches these picks' : 'Choose size(s)'}
               onAddNew={addNew('size')}
               addNewNoun="size"
             />
           </div>
           <div>
-            <label className="po-label" htmlFor="admin-new-qty">Qty (pcs){perLine && <span className="po-label-note"> · all lines</span>}</label>
-            <input id="admin-new-qty" type="text" inputMode="numeric" className="po-qty-input" placeholder="e.g. 5000" value={pickQty} aria-invalid={qtyInvalid || undefined} onChange={(e) => setPickQty(expandQtyShorthand(e.target.value).replace(/\D/g, ''))} />
+            <label className="po-label" htmlFor="admin-new-qty">Qty (pcs){perLine ? <span className="po-label-note"> · all lines</span> : <span className="po-label-note"> · optional</span>}</label>
+            <input id="admin-new-qty" type="text" inputMode="numeric" className="po-qty-input" placeholder="Later" value={pickQty} aria-invalid={qtyInvalid || undefined} onChange={(e) => setPickQty(expandQtyShorthand(e.target.value).replace(/\D/g, ''))} />
           </div>
         </div>
         {perLineOffered && !specialCategory(Number(pickCategoryId)) && (
@@ -763,7 +818,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         )}
         {specialCategory(Number(pickCategoryId)) && currentOptions && <SpecialOrderComposer showRequestType={false} key={pickCategoryId} categoryId={Number(pickCategoryId)} categoryName={allCategories.find(c=>c.id===Number(pickCategoryId))?.name||''} shapes={currentOptions.shapes} colors={currentOptions.colors} sizes={currentOptions.sizes} onAdd={line=>setCart(current=>[...current,line])} />}
 <div hidden={!!specialCategory(Number(pickCategoryId))}>
-          <button type="button" className="po-add-line-btn" onClick={addLine} disabled={!canAdd}>+ Add {plan.lines.length > 1 ? `${plan.lines.length} lines` : 'line'} to order{perLine && plan.total > 0 ? ` · ${plan.total.toLocaleString('en-IN')} pcs` : ''}</button>
+          <button type="button" className="po-add-line-btn" onClick={addLine} disabled={!canAdd}>+ Add {plan.lines.length > 1 ? `${plan.lines.length} lines` : 'line'} to order{perLine && plan.total > 0 ? ` · ${plan.total.toLocaleString('en-IN')} pcs` : ''}{qtyLater ? ' · qty later' : ''}</button>
           {hasSelection && <button type="button" className="po-clear-selection" onClick={clearSelection}>Clear selection</button>}
         </div>
       </section>
@@ -784,9 +839,9 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
                 <div key={item.id} className="po-item-row po-item-row--simple">
                   <div className="po-item-main">
                     <strong>{item.shapeName} · {shapeSizeLabel(item.shapeName, item.sizeMm)}</strong>
-                    <span>{item.categoryName} · {adminColorLabel(item.colorName, item.colorCode)}{item.orderSpecs && <small style={{display:"block"}}>{specText(item.orderSpecs,item.qty)}</small>} · {item.qty} pcs</span>
+                    <span>{item.categoryName} · {adminColorLabel(item.colorName, item.colorCode)}{item.orderSpecs && <small style={{display:"block"}}>{specText(item.orderSpecs,item.qty)}</small>} · {orderQtyText(item.qty)}</span>
                     {item.note && <span className="po-line-note-text">Note: {item.note}</span>}
-                    {unit !== null && (
+                    {unit !== null && item.qty > 0 && (
                       <span className="mono po-item-price">&#8377;{unit.toFixed(2)} &times; {item.qty} = &#8377;{(unit * item.qty).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
                     )}
                   </div>

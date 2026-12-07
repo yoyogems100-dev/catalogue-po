@@ -39,4 +39,9 @@ export function specText(spec?:OrderSpecs|null, quantity?:number):string {
 export function specKey(spec?:OrderSpecs|null) {return JSON.stringify(spec || null);}
 export function validSpecQuantity(spec:OrderSpecs|null|undefined, qty:number) {return Number.isSafeInteger(qty) && qty>0 && qty<=2147483647 && (!isRainbowStrip(spec) || (Number.isSafeInteger(spec.stonesPerStrip) && spec.stonesPerStrip>0 && qty%spec.stonesPerStrip===0)) && (spec?.kind!=='carat' || (Number.isSafeInteger(spec.pcsPerCt) && spec.pcsPerCt>0 && qty%spec.pcsPerCt===0));}
 
+// Admin can save a line with no quantity yet (stored as 0, shown as
+// "Qty to confirm") and fill it in later. Buyers always give a quantity.
+export function validLineQuantity(spec:OrderSpecs|null|undefined, qty:number, allowQtyLater=false) {return (allowQtyLater && qty===0) || validSpecQuantity(spec,qty);}
+
 export function quantityFactor(spec?:OrderSpecs|null){return isRainbowStrip(spec)?spec.stonesPerStrip:spec?.kind==='carat'?spec.pcsPerCt:1;}
+

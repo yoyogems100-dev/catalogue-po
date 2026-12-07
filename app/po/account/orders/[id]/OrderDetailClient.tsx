@@ -1,7 +1,7 @@
 'use client';
 import { QUOTATIONS_ENABLED } from '@/lib/cart-storage';
 import SpecialOrderComposer from '@/components/SpecialOrderComposer';
-import { formatQty } from '@/lib/quantity-field';
+import { orderQtyText } from '@/lib/quantity-field';
 import {specialCategory,specKey,specText,quantityFactor,type OrderSpecs,isRainbowStrip} from '@/lib/order-specs';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -340,7 +340,7 @@ export default function OrderDetailClient({
                         style={{ maxWidth: 80, fontSize: 13 }}
                       /></label>
                     ) : (
-                      formatQty(i.quantity, i.qtyUnit)
+                      orderQtyText(i.quantity, i.qtyUnit)
                     )}
                   </td>
                   {hasAnyPricedLine && (

@@ -4209,7 +4209,11 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .pl-foot { flex-wrap: wrap; }
 .order-date-field input[type="date"] { max-width: 220px; min-height: 44px; }
 .order-date-field small { display: block; margin-top: 4px; font-weight: 400; font-size: 12px; color: #756e5c; }
-.order-date-field .link-button { border: none; background: none; padding: 0; color: var(--navy, #1B3A6B); text-decoration: underline; font: inherit; cursor: pointer; }
+.order-date-field .link-button, .order-date-change { border: none; background: none; padding: 0; color: var(--navy, #1B3A6B); text-decoration: underline; font: inherit; cursor: pointer; }
+.order-date-change { margin-left: 4px; min-height: 32px; }
+.order-date-edit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.order-date-edit label { display: inline-flex; align-items: center; gap: 6px; }
+.order-date-edit input[type="date"] { min-height: 40px; max-width: 180px; }
 .catalogue-requests-all { margin-left: auto; font-family: inherit; font-size: 12.5px; font-weight: 500; color: var(--navy); }
 .catalogue-requests-tag { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: #fdf3dc; color: #7a5a12; margin-left: 4px; }
 .catalogue-requests-tag.is-customer { background: #eef1f6; color: #3b4a63; }
