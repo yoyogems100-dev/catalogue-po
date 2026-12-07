@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import PlaceInput from '@/components/admin/PlaceInput';
 import CustomerInterestsField from '@/components/admin/CustomerInterestsField';
+import SimilarCustomers from '@/components/admin/SimilarCustomers';
+import type { CustomerMatch } from '@/lib/customer-match';
 
 // Adding a customer from the directory, for the common case where an enquiry
 // arrives by phone before the buyer has signed in themselves. Mirrors the
@@ -23,6 +25,23 @@ export default function CustomerCreateForm({ placeSuggestions, categories, start
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [similar, setSimilar] = useState<CustomerMatch[]>([]);
+
+  // As the name, company or number is typed, look for customers already on
+  // file, so the team can use that record instead of adding a duplicate.
+  useEffect(() => {
+    if (!open) return;
+    if (!name.trim() && !company.trim() && phone.replace(/\D/g, '').length < 7) { setSimilar([]); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ name, company, phone });
+      fetch(`/api/admin/customers/similar?${params}`, { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : { matches: [] }))
+        .then((d) => setSimilar(d.matches || []))
+        .catch(() => {});
+    }, 300);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [open, name, company, phone]);
 
   async function create() {
     if (!name.trim() && !company.trim()) return setMessage('Enter a name or a company.');
@@ -46,6 +65,7 @@ export default function CustomerCreateForm({ placeSuggestions, categories, start
       <input autoFocus placeholder="Customer name" value={name} onChange={(e) => setName(e.target.value)} />
       <input placeholder="Company (optional)" value={company} onChange={(e) => setCompany(e.target.value)} />
       <input placeholder="WhatsApp number (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+      <SimilarCustomers matches={similar} onUse={(c) => router.push(`/admin/customers/${c.id}`)} orderLink />
       <div>
         <label style={{ display: 'block', fontSize: 12.5, marginBottom: 4 }}>Place</label>
         <PlaceInput value={place} onChange={setPlace} suggestions={placeSuggestions} />

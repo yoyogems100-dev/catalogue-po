@@ -16,6 +16,8 @@ import { useRouter } from 'next/navigation';
 import type { CategoryPricing } from '@/lib/pricing-calc';
 import { lineInrPrice } from '@/lib/pricing-calc';
 import { maskPhone } from '@/lib/mask';
+import SimilarCustomers from '@/components/admin/SimilarCustomers';
+import { findSimilarCustomers } from '@/lib/customer-match';
 import MatchText from '@/components/MatchText';
 import { adminColorLabel } from '@/lib/color-admin-codes';
 import ColorSwatch from '@/components/ColorSwatch';
@@ -226,6 +228,19 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
     const q = customerSearch.trim();
     if (/^[\d\s+()-]{6,}$/.test(q)) setNewPhone(q); else setNewName(q);
     setCustomerMode('new');
+  }
+
+  // While a new customer's name or number is typed, show the buyers already
+  // on file that look like them, with a one-tap switch to that record.
+  const similarToNew = useMemo(
+    () => (customerMode === 'new' ? findSimilarCustomers(allCustomers, { name: newName, phone: newPhone }) : []),
+    [customerMode, allCustomers, newName, newPhone]
+  );
+  function switchToExistingCustomer(id: number) {
+    setNewName('');
+    setNewPhone('');
+    setCustomerMode('existing');
+    pickCustomer(id);
   }
 
   const selectedCustomer = allCustomers.find((c) => c.id === selectedCustomerId) || null;
@@ -589,9 +604,12 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
             </div>
           )
         ) : (
-          <div style={{ display: 'flex', gap: 8, maxWidth: 480 }}>
-            <input type="text" placeholder="Name (optional)" value={newName} onChange={(e) => setNewName(e.target.value)} />
-            <input type="tel" placeholder="Phone number" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 480 }}>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input type="text" placeholder="Name (optional)" value={newName} onChange={(e) => setNewName(e.target.value)} />
+              <input type="tel" placeholder="Phone number" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} />
+            </div>
+            <SimilarCustomers matches={similarToNew} onUse={(c) => switchToExistingCustomer(c.id)} />
           </div>
         )}
       </section>
