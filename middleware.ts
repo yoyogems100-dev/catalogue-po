@@ -86,7 +86,7 @@ const PUBLIC_PATHS = new Set([
 // it shows no prices and no catalogue beyond what the owner publishes there.
 // Listed explicitly (not "everything outside /po") so a route added later is
 // still private unless someone decides otherwise.
-const PUBLIC_SITE_PREFIXES = ['/products', '/charts', '/about', '/quality', '/how-to-order', '/request-catalogue', '/faq', '/contact', '/privacy', '/api/site/'];
+const PUBLIC_SITE_PREFIXES = ['/products', '/accessories', '/charts', '/about', '/quality', '/how-to-order', '/request-catalogue', '/faq', '/contact', '/privacy', '/api/site/'];
 
 // Where the private app lives. Any other address belongs to the public website:
 // it is either one of its pages or a mistyped/old link, which should get the
