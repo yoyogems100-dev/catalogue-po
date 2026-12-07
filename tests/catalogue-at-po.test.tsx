@@ -85,10 +85,33 @@ test('crawlers stay off filtered category URLs, and a few bots stay off entirely
 
   // Filtered views also answer noindex (a static header, no function call).
   const { default: nextConfig } = await import('../next.config.js');
-  const headers = (await nextConfig.headers()) as { source: string; has: { type: string; key: string }[]; headers: { key: string; value: string }[] }[];
+  const headers = ((await nextConfig.headers()) as { source: string; has?: { type: string; key: string }[]; headers: { key: string; value: string }[] }[]).filter(
+    (h): h is typeof h & { has: { type: string; key: string }[] } => !!h.has
+  );
   assert.deepEqual(headers.map((h) => h.has[0].key).sort(), ['colour', 'grade', 'shape', 'size']);
   for (const h of headers) {
     assert.equal(h.source, '/products/:path*');
     assert.deepEqual(h.headers, [{ key: 'X-Robots-Tag', value: 'noindex, follow' }]);
   }
+});
+
+test('the public accessories page is open to everyone and points only at public addresses', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { publicAccessoriesPage } = await import('../lib/accessories/public-page');
+  const html = publicAccessoriesPage(readFileSync('public/po/accessories/index.html', 'utf8'));
+  assert.match(html, /<base href="\/accessories\/">/);
+  assert.match(html, /<script src="\/api\/site\/accessories\/overrides"><\/script>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/www\.yoyogems\.co\.in\/accessories">/);
+  assert.doesNotMatch(html, /["'(]\/po[/"']/);
+  assert.doesNotMatch(html, /src="\/api\/accessories\/[^"]*"><\/script>|fetch\("\/api\/accessories\//);
+
+  // Neither the page, its files nor its edits script go through the sign-in gate...
+  for (const path of ['/accessories', '/accessories/f/x.jpg', '/api/site/accessories/overrides']) {
+    assert.equal((await get(path)).status, 200, path);
+  }
+  // ...and its files are the trade page's, while the trade page stays signed-in only.
+  const { default: nextConfig } = await import('../next.config.js');
+  const rewrites = (await nextConfig.rewrites()) as { source: string; destination: string }[];
+  assert.ok(rewrites.some((r) => r.source === '/accessories/:path+' && r.destination === '/po/accessories/:path+'));
+  assert.equal((await get('/po/accessories')).status, 307);
 });

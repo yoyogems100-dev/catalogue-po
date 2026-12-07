@@ -34,7 +34,14 @@ const nextConfig = {
   // middleware's sign-in gate covers it and its photos like the rest of the
   // catalogue.
   async rewrites() {
-    return [{ source: '/po/accessories', destination: '/po/accessories/index.html' }];
+    return [
+      { source: '/po/accessories', destination: '/po/accessories/index.html' },
+      // The public accessories page (app/accessories/route.ts) loads its
+      // pictures and data from /accessories/...: the same files as the trade
+      // page. The middleware only checks addresses that start with /po, so
+      // these are open to everyone while /po/accessories stays signed-in only.
+      { source: '/accessories/:path+', destination: '/po/accessories/:path+' }
+    ];
   },
   // Filtered category views (?shape=, ?size=, ?colour=, ?grade=) are the
   // plain cached page filtered in the browser: tell search engines not to
@@ -54,6 +61,12 @@ const nextConfig = {
       {
         source: '/po/accessories/:dir(f|t|c)/:file*',
         headers: [{ key: 'Cache-Control', value: 'private, max-age=31536000, immutable' }]
+      },
+      // The same files on the public accessories page (/accessories): open to
+      // everyone, so shared caches may keep them too.
+      {
+        source: '/accessories/:dir(f|t|c)/:file*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]
       }
     ]);
   },
