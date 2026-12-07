@@ -6,7 +6,7 @@ import { Document, Font, Image, Link, Page, Path, Circle, Svg, Text, View } from
 import type { Style } from '@react-pdf/types';
 import type { EffectiveStyle } from '../overrides';
 import {
-  BOT, COLS, CONT_TOP, FIND, FNAME, GRID_TOP0, GRID_TOPN, H, HB, IDX_TOP, IMG, JUMP_ROW, jumpH, MX, RH, SEC_H, TW, W,
+  BOT, COLS, GUT, CONT_TOP, FIND, FNAME, GRID_TOP0, GRID_TOPN, H, HB, IDX_TOP, IMG, JUMP_ROW, jumpH, MX, RH, SEC_H, TW, W,
   coloursWord, coverOf, dotsOf, fams, prettyPhone, styleSummary, waLink, type CatPage, type Plan, type PdfOptions, type PdfSection
 } from './plan';
 
@@ -408,7 +408,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
               </React.Fragment>
             );
           }
-          return op.styles.map((s, k) => <Tile key={`${j}-${s.sku}`} p={s} x={MX + (k % COLS) * (TW + 12)} ytop={op.ytop - Math.floor(k / COLS) * RH} />);
+          return op.styles.map((s, k) => <Tile key={`${j}-${s.sku}`} p={s} x={MX + (k % COLS) * (TW + GUT)} ytop={op.ytop - Math.floor(k / COLS) * RH} />);
         })}
         <Footer n={n} section={p.sec} />
       </PageA4>

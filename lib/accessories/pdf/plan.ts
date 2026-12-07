@@ -7,8 +7,10 @@
 import { effectiveCatalogue, effectiveSections, type AccessoryCatalogue, type AccessoryOverrides, type EffectiveRange, type EffectiveStyle } from '../overrides';
 
 export const W = 595.28, H = 841.89, MX = 36;
-export const COLS = 4;
-export const TW = (W - 2 * MX - (COLS - 1) * 12) / COLS;
+// 5 photos a row (user, 2026-12-07): most categories of up to 20 colours fit on one page, and a phone
+// scrolls through ~40% fewer pages; photos are still ~64 css px wide on a phone screen.
+export const COLS = 5, GUT = 10;
+export const TW = (W - 2 * MX - (COLS - 1) * GUT) / COLS;
 export const IMG = TW;
 // Room under each photo for the swatch bar, the colour name (up to 2 lines) and the style code --
 // sized to stay readable when the page is shrunk to a phone screen.
