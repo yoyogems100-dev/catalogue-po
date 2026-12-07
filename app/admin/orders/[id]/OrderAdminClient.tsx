@@ -5,7 +5,10 @@ import PdfPreviewDialog, { fetchPdf, type PdfPreviewFile } from '@/components/ad
 import SpecialOrderComposer from '@/components/SpecialOrderComposer';
 import PacketWeights from '@/components/admin/PacketWeights';
 import type { PacketWeights as PacketWeightsValue } from '@/lib/packet-weights';
-import { formatQty, type WeightUnit } from '@/lib/quantity-field';
+import { orderQtyText, type WeightUnit } from '@/lib/quantity-field';
+import { ANY_CATEGORY_ID, ANY_CATEGORY_NAME } from '@/lib/cart-storage';
+import { adminColorLabel } from '@/lib/color-admin-codes';
+import { EARLIEST_ORDER_DATE, todayInIndia } from '@/lib/order-date';
 import {specialCategory,specKey,specText,quantityFactor,type OrderSpecs,isRainbowStrip} from '@/lib/order-specs';
 import IconSelect from '@/components/IconSelect';
 import UsualOptions from '@/components/admin/UsualOptions';
@@ -100,6 +103,7 @@ export default function OrderAdminClient({
   customerOrderHistory,
   items,
   categoryOptions,
+  allCategories = [],
   history,
   notes,
   suppliers,
@@ -133,6 +137,8 @@ export default function OrderAdminClient({
   customerOrderHistory: CustomerOrder[];
   items: Item[];
   categoryOptions: Record<number, CategoryOption>;
+  /** Every category, for moving a line to another one (0 = Stone to confirm). */
+  allCategories?: { id: number; name: string }[];
   history: HistoryEntry[];
   notes: Note[];
   suppliers: { id: number; name: string; categoryIds: number[] }[];
@@ -159,6 +165,64 @@ export default function OrderAdminClient({
   const [sizeIds, setSizeIds] = useState<Record<number, number>>(Object.fromEntries(items.filter((i) => i.sizeId).map((i) => [i.id, i.sizeId as number])));
   const [colorIds, setColorIds] = useState<Record<number, number>>(Object.fromEntries(items.filter((i) => i.colorId).map((i) => [i.id, i.colorId as number])));
   const [newLines, setNewLines] = useState<NewLine[]>([]);
+  // A line moved to another category while editing (0 = no category).
+  // Order date: can be changed any time, for past orders too.
+  const [editingDate, setEditingDate] = useState(false);
+  const [dateValue, setDateValue] = useState(() => todayInIndia(new Date(createdAt)));
+  const [savingDate, setSavingDate] = useState(false);
+  async function saveOrderDate() {
+    setSavingDate(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/date`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: dateValue }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setToast(d.error || 'Could not change the order date.'); return; }
+      setEditingDate(false);
+      setToast('Order date changed.');
+      router.refresh();
+    } catch { setToast('Connection failed. Please check the order date before retrying.'); }
+    finally { setSavingDate(false); }
+  }
+  const [rowCategoryIds, setRowCategoryIds] = useState<Record<number, number>>({});
+  // Shape/colour/size lists for categories not already on the order, and for
+  // "Stone to confirm" (the whole catalogue), read when first needed.
+  const [loadedOptions, setLoadedOptions] = useState<Record<number, CategoryOption>>({});
+  const [loadingOptionIds, setLoadingOptionIds] = useState<number[]>([]);
+  const optionsFor = (categoryId: number): CategoryOption | undefined => categoryOptions[categoryId] ?? loadedOptions[categoryId];
+  async function loadOptions(categoryId: number, fresh = false): Promise<CategoryOption | undefined> {
+    const have = fresh ? undefined : optionsFor(categoryId);
+    if (have) return have;
+    setLoadingOptionIds((cur) => [...cur, categoryId]);
+    try {
+      const res = await fetch(`/api/admin/categories/${categoryId}/options`);
+      const data = res.ok ? await res.json().catch(() => null) : null;
+      if (!data || !Array.isArray(data.sizes)) { setToast('Could not load the shapes and colours. Please retry.'); return undefined; }
+      const opts: CategoryOption = {
+        shapes: data.shapes.map((x: any) => ({ id: x.id, name: x.name })),
+        colors: data.colors.map((c: any) => ({ id: c.id, name: adminColorLabel(c.name, c.adminCode), hex: c.hex })),
+        sizes: data.sizes
+      };
+      setLoadedOptions((cur) => ({ ...cur, [categoryId]: opts }));
+      return opts;
+    } finally {
+      setLoadingOptionIds((cur) => cur.filter((id) => id !== categoryId));
+    }
+  }
+  const categoryChoiceList = [{ id: ANY_CATEGORY_ID, name: `${ANY_CATEGORY_NAME} (no category)` }, ...allCategories];
+  // Move an editing line to another category: keep the shape, size and colour
+  // when that category has them too, else ask for them again.
+  async function changeRowCategory(item: Item, categoryId: number) {
+    setRowCategoryIds((cur) => ({ ...cur, [item.id]: categoryId }));
+    const opts = await loadOptions(categoryId);
+    if (!opts) return;
+    const shape = shapeIds[item.id], size = sizeIds[item.id], color = colorIds[item.id];
+    if (shape && !opts.shapes.some((x) => x.id === shape)) setShapeIds((cur) => { const n = { ...cur }; delete n[item.id]; return n; });
+    if (size && !opts.sizes.some((x) => x.id === size)) setSizeIds((cur) => { const n = { ...cur }; delete n[item.id]; return n; });
+    if (color && !opts.colors.some((x) => x.id === color)) setColorIds((cur) => { const n = { ...cur }; delete n[item.id]; return n; });
+  }
+  function startRowEdit(item: Item) {
+    setEditingRowIds((cur) => new Set(cur).add(item.id));
+    if (!optionsFor(item.categoryId)) void loadOptions(item.categoryId);
+  }
   const [savingItems, setSavingItems] = useState(false);
   const [savingRowId, setSavingRowId] = useState<number | null>(null);
   const [removingRowId, setRemovingRowId] = useState<number | null>(null);
@@ -177,6 +241,7 @@ export default function OrderAdminClient({
     setColorIds(Object.fromEntries(items.filter((i) => i.colorId).map((i) => [i.id, i.colorId as number])));
     setNewLines([]);
     setEditingRowIds(new Set());
+    setRowCategoryIds({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
@@ -366,16 +431,22 @@ export default function OrderAdminClient({
   }
 
   function addNewLine() {
-    const firstCat = orderCategories[0];
-    if (!firstCat) return;
+    // The order's first category, or no category when it has none yet.
+    const categoryId = orderCategories[0]?.[0] ?? ANY_CATEGORY_ID;
+    if (!optionsFor(categoryId)) void loadOptions(categoryId);
     setNewLines([
       ...newLines,
-      { tempId: `${Date.now()}-${Math.random().toString(16).slice(2)}`, categoryId: firstCat[0], shapeId: '', sizeId: '', colorId: firstCat[0] === 34 ? categoryOptions[34]?.colors[0]?.id || '' : '', quantity: '' }
+      { tempId: `${Date.now()}-${Math.random().toString(16).slice(2)}`, categoryId, shapeId: '', sizeId: '', colorId: categoryId === 34 ? optionsFor(34)?.colors[0]?.id || '' : '', quantity: '' }
     ]);
   }
 
   function updateNewLine(tempId: string, patch: Partial<NewLine>) {
-    setNewLines(newLines.map((l) => (l.tempId === tempId ? { ...l, ...patch, ...((patch.categoryId ?? l.categoryId) === 34 ? { colorId: categoryOptions[34]?.colors[0]?.id || '' } : {}) } : l)));
+    if (patch.categoryId !== undefined && !optionsFor(patch.categoryId)) {
+      void loadOptions(patch.categoryId).then((opts) => {
+        if (patch.categoryId === 34 && opts) setNewLines((cur) => cur.map((l) => (l.tempId === tempId && l.categoryId === 34 ? { ...l, colorId: opts.colors[0]?.id || '' } : l)));
+      });
+    }
+    setNewLines((cur) => cur.map((l) => (l.tempId === tempId ? { ...l, ...patch, ...((patch.categoryId ?? l.categoryId) === 34 ? { colorId: optionsFor(34)?.colors[0]?.id || '' } : {}) } : l)));
   }
 
   function removeNewLine(tempId: string) {
@@ -384,10 +455,11 @@ export default function OrderAdminClient({
 
   async function saveNewLines() {
     const validNewItems = newLines
-      .filter((l) => l.shapeId && l.sizeId && (l.colorId || l.orderSpecs?.kind==='rainbow') && parseInt(l.quantity, 10) > 0)
-      .map((l) => ({ orderSpecs:l.orderSpecs, categoryId: l.categoryId, shapeId: l.shapeId, sizeId: l.sizeId, colorId: l.colorId, quantity: parseInt(l.quantity, 10) }));
+      .filter((l) => l.shapeId && l.sizeId && (l.colorId || l.orderSpecs?.kind==='rainbow'))
+      // An empty quantity is saved as "Qty to confirm", to fill in later.
+      .map((l) => ({ orderSpecs:l.orderSpecs, categoryId: l.categoryId, shapeId: l.shapeId, sizeId: l.sizeId, colorId: l.colorId, quantity: parseInt(l.quantity, 10) || 0 }));
 
-    if (validNewItems.length !== newLines.length) { setToast('Complete the options and quantity for each new line, or remove the unfinished line.'); return; }
+    if (validNewItems.length !== newLines.length) { setToast('Choose a shape, size and colour for each new line, or remove the unfinished line. Category and quantity can wait.'); return; }
     setSavingItems(true);
     try {
     const res = await fetch(`/api/admin/orders/${orderId}/edit`, {
@@ -409,12 +481,17 @@ export default function OrderAdminClient({
   async function saveRow(item: Item) {
     setSavingRowId(item.id);
     try {
+      const rowCategory = rowCategoryIds[item.id] ?? item.categoryId;
+      const categoryChanged = rowCategory !== item.categoryId;
       const quantityChanged = quantities[item.id] !== item.quantity;
-      const shapeChanged = item.shapeId != null && shapeIds[item.id] !== item.shapeId;
-      const sizeChanged = item.sizeId != null && sizeIds[item.id] !== item.sizeId;
-      const colorChanged = item.colorId != null && colorIds[item.id] !== item.colorId;
+      const shapeChanged = shapeIds[item.id] !== (item.shapeId ?? undefined);
+      const sizeChanged = sizeIds[item.id] !== (item.sizeId ?? undefined);
+      const colorChanged = colorIds[item.id] !== (item.colorId ?? undefined);
+      if ((categoryChanged || shapeChanged || sizeChanged || colorChanged) && (!shapeIds[item.id] || !sizeIds[item.id] || (!colorIds[item.id] && !(item.orderSpecs?.kind === 'rainbow' && !categoryChanged)))) {
+        throw new Error('Choose the shape, size and colour for this line before saving.');
+      }
       const requests: Promise<Response>[] = [];
-      if (quantityChanged || shapeChanged || sizeChanged || colorChanged) {
+      if (categoryChanged || quantityChanged || shapeChanged || sizeChanged || colorChanged) {
         requests.push(fetch(`/api/admin/orders/${orderId}/edit`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -422,6 +499,7 @@ export default function OrderAdminClient({
             updates: [{
               id: item.id,
               quantity: quantities[item.id],
+              ...(categoryChanged ? { categoryId: rowCategory } : {}),
               ...(shapeChanged ? { shapeId: shapeIds[item.id] } : {}),
               ...(sizeChanged ? { sizeId: sizeIds[item.id] } : {}),
               ...(colorChanged ? { colorId: colorIds[item.id] } : {})
@@ -437,7 +515,8 @@ export default function OrderAdminClient({
         body: JSON.stringify({ prices: [{ itemId: item.id, unitPrice: prices[item.id], costPrice: costPrices[item.id], supplierId: supplierIds[item.id] || null }] })
       }));
       const results = await Promise.all(requests);
-      if (results.some((r) => !r.ok)) throw new Error('Some changes could not be saved. Please review and retry.');
+      const failed = results.find((r) => !r.ok);
+      if (failed) { const d = await failed.json().catch(() => ({})); throw new Error(d.error || 'Some changes could not be saved. Please review and retry.'); }
       setEditingRowIds((cur) => { const next = new Set(cur); next.delete(item.id); return next; });
       setJustUpdated(true);
       setToast('Line saved. Generate a fresh PDF to include the changes.');
@@ -489,16 +568,22 @@ export default function OrderAdminClient({
 
   return (
     <div style={{ marginTop: 16 }}>
-      {addingColor && categoryOptions[addingColor.categoryId] && (
+      {addingColor && optionsFor(addingColor.categoryId) && (
         <AddOptionDialog
           kind="color"
           typed=""
           categoryId={addingColor.categoryId}
-          categoryName={orderCategories.find(([id]) => id === addingColor.categoryId)?.[1] || 'this category'}
-          categoryShapes={categoryOptions[addingColor.categoryId].shapes}
+          categoryName={allCategories.find((c) => c.id === addingColor.categoryId)?.name || orderCategories.find(([id]) => id === addingColor.categoryId)?.[1] || 'this category'}
+          categoryShapes={optionsFor(addingColor.categoryId)!.shapes}
           pickedShapeIds={[]}
           onClose={() => setAddingColor(null)}
-          onAdded={(kind, id) => { if (kind === 'color') colorAdded(id); router.refresh(); }}
+          onAdded={(kind, id) => {
+            if (kind === 'color') colorAdded(id);
+            // A category read here (not on the order yet) re-reads its colours.
+            const cid = addingColor.categoryId;
+            if (loadedOptions[cid]) void loadOptions(cid, true);
+            router.refresh();
+          }}
         />
       )}
       {/* Order # and PDF controls share one row -- side by side on desktop,
@@ -525,7 +610,15 @@ export default function OrderAdminClient({
 
       <section style={{ marginBottom: 20 }}>
         <p style={{ fontSize: 13, color: '#756e5c' }}>
-          Placed {fmtDate(createdAt)}
+          {editingDate ? (
+            <span className="order-date-edit">
+              <label>Order date <input type="date" value={dateValue} min={EARLIEST_ORDER_DATE} max={todayInIndia()} onChange={(e) => setDateValue(e.target.value)} /></label>
+              <button type="button" className="btn" onClick={saveOrderDate} disabled={savingDate || !dateValue}>{savingDate ? 'Saving…' : 'Save'}</button>
+              <button type="button" className="btn-ghost" onClick={() => { setEditingDate(false); setDateValue(todayInIndia(new Date(createdAt))); }}>Cancel</button>
+            </span>
+          ) : (
+            <>Placed {fmtDate(createdAt)} <button type="button" className="order-date-change" onClick={() => setEditingDate(true)} aria-label="Change the order date">Change date</button></>
+          )}
           {/* Every order is a purchase now; only an older quotation/mixed order says so. */}
           {requestType && requestType !== 'Place Order' && <> · <strong style={{ color: isQuotation ? 'var(--gold)' : undefined }}>{requestType}</strong></>}
           {customer && <> · <Link href={`/admin/customers/${customer.id}`} className="admin-table-link"><CustomerNameDisplay name={customer.name} company={customer.company} fallback={contactName || 'No name'} /></Link> · {customer.phone}{customer.phone_verified ? ' ✓' : ''}{customer.place ? ` · ${customer.place}` : ''}</>}
@@ -637,11 +730,14 @@ export default function OrderAdminClient({
         {(() => {
           const renderRow = (i: Item) => {
             const rowEditing = editingRowIds.has(i.id);
-            const rowSpecial = specialCategory(i.categoryId);
-            const opts = categoryOptions[i.categoryId];
+            const rowCategory = rowCategoryIds[i.id] ?? i.categoryId;
+            // A strip or drill line keeps its own composer; moved elsewhere it is an ordinary line.
+            const rowSpecial = rowCategory === i.categoryId ? specialCategory(i.categoryId) : null;
+            const opts = optionsFor(rowCategory);
+            const optsLoading = rowEditing && !opts && loadingOptionIds.includes(rowCategory);
             const sizesForShape = opts?.sizes.filter((s) => s.shapeId === shapeIds[i.id]) || [];
-            const usualHere = usualInCategory(usual, i.categoryId);
-            const lastHere = lastOrderInCategory(usual, i.categoryId);
+            const usualHere = usualInCategory(usual, rowCategory);
+            const lastHere = lastOrderInCategory(usual, rowCategory);
             return (
               <tr key={i.id}>
                 <td>
@@ -651,15 +747,23 @@ export default function OrderAdminClient({
                     aria-label={rowEditing ? `Save ${i.shapeName} ${i.sizeMm}mm ${i.colorName}` : `Edit ${i.shapeName} ${i.sizeMm}mm ${i.colorName}`}
                     style={{ padding: '3px 7px', fontSize: 13 }}
                     disabled={savingRowId === i.id}
-                    onClick={() => rowEditing ? saveRow(i) : setEditingRowIds((cur) => new Set(cur).add(i.id))}
+                    onClick={() => rowEditing ? saveRow(i) : startRowEdit(i)}
                   >
                     {savingRowId === i.id ? '…' : rowEditing ? '💾' : '✏️'}
                   </button>
                 </td>
-                <td>{i.categoryName}</td>
+                <td>
+                  {rowEditing ? (
+                    <select aria-label="Category" value={rowCategory} onChange={(e) => changeRowCategory(i, Number(e.target.value))} style={rowInputStyle}>
+                      <UsualOptions options={categoryChoiceList} usualIds={usualCategoryIds(usual)} recentIds={usual.lastOrder?.categoryIds} render={(c) => <option key={c.id} value={c.id}>{c.name}</option>} />
+                    </select>
+                  ) : i.categoryName}
+                  {optsLoading && <small style={{ display: 'block', color: '#756e5c' }}>Loading…</small>}
+                </td>
                 <td>
                   {rowEditing && !rowSpecial && opts ? (
-                    <select value={shapeIds[i.id] ?? ''} onChange={(e) => setShapeIds({ ...shapeIds, [i.id]: Number(e.target.value) })} style={rowInputStyle}>
+                    <select value={shapeIds[i.id] ?? ''} onChange={(e) => { const id = Number(e.target.value); setShapeIds({ ...shapeIds, [i.id]: id }); if (!opts.sizes.some((x) => x.id === sizeIds[i.id] && x.shapeId === id)) setSizeIds((cur) => { const n = { ...cur }; delete n[i.id]; return n; }); }} style={rowInputStyle}>
+                      {!shapeIds[i.id] && <option value="">Choose shape</option>}
                       <UsualOptions options={opts.shapes} usualIds={usualHere.shapeIds} recentIds={lastHere.shapeIds} render={(s) => <option key={s.id} value={s.id}>{s.name}</option>} />
                     </select>
                   ) : i.shapeName}
@@ -667,15 +771,17 @@ export default function OrderAdminClient({
                 <td>
                   {rowEditing && !rowSpecial && opts ? (
                     <select value={sizeIds[i.id] ?? ''} onChange={(e) => setSizeIds({ ...sizeIds, [i.id]: Number(e.target.value) })} style={rowInputStyle}>
+                      {!sizeIds[i.id] && <option value="">Choose size</option>}
                       <UsualOptions options={sizesForShape} usualIds={usualSizeIds(sizesForShape, usualHere.sizeKeys)} recentIds={usualSizeIds(sizesForShape, lastHere.sizeKeys)} render={(s) => <option key={s.id} value={s.id}>{s.sizeMm} mm</option>} />
                     </select>
                   ) : `${i.sizeMm} mm`}
                 </td>
                 <td>
-                  {rowEditing && !rowSpecial && opts && i.categoryId !== 34 ? (
-                    <select value={colorIds[i.id] ?? ''} onChange={(e) => e.target.value === ADD_COLOR ? setAddingColor({ categoryId: i.categoryId, row: i.id }) : setColorIds({ ...colorIds, [i.id]: Number(e.target.value) })} style={rowInputStyle}>
+                  {rowEditing && !rowSpecial && opts && rowCategory !== 34 ? (
+                    <select value={colorIds[i.id] ?? ''} onChange={(e) => e.target.value === ADD_COLOR ? setAddingColor({ categoryId: rowCategory, row: i.id }) : setColorIds({ ...colorIds, [i.id]: Number(e.target.value) })} style={rowInputStyle}>
+                      {!colorIds[i.id] && <option value="">Choose colour</option>}
                       <UsualOptions options={opts.colors} usualIds={usualHere.colorIds} recentIds={lastHere.colorIds} render={(c) => <option key={c.id} value={c.id}>{c.name}</option>} />
-                      <option value={ADD_COLOR}>+ Add a colour…</option>
+                      {rowCategory !== ANY_CATEGORY_ID && <option value={ADD_COLOR}>+ Add a colour…</option>}
                     </select>
                   ) : (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -689,14 +795,14 @@ export default function OrderAdminClient({
                     <label>{isRainbowStrip(i.orderSpecs)?'Strips':i.orderSpecs?.kind==='carat'?'Carats (ct)':i.qtyUnit ? i.qtyUnit[0].toUpperCase() + i.qtyUnit.slice(1) : 'Pieces'}<input
                       type="text"
                       inputMode="numeric"
-                      aria-label={isRainbowStrip(i.orderSpecs)?'Number of strips':i.orderSpecs?.kind==='carat'?'Weight in carats':`Quantity in ${i.qtyUnit || 'pieces'}`} value={quantities[i.id] / quantityFactor(i.orderSpecs)}
+                      aria-label={isRainbowStrip(i.orderSpecs)?'Number of strips':i.orderSpecs?.kind==='carat'?'Weight in carats':`Quantity in ${i.qtyUnit || 'pieces'}`} value={quantities[i.id] ? quantities[i.id] / quantityFactor(i.orderSpecs) : ''} placeholder="Later"
                       onChange={(e) => setQuantities({ ...quantities, [i.id]: (parseInt(e.target.value.replace(/\D/g, ''), 10) || 0) * quantityFactor(i.orderSpecs) })}
                       style={{ maxWidth: 70, ...rowInputStyle }}
                     /></label>
                   ) : (
                     <>
-                      {formatQty(i.quantity, i.qtyUnit)}
-                      {i.tracked && i.requestType !== 'Request Quotation' && (
+                      {i.quantity === 0 ? <em style={{ color: 'var(--gold)' }}>{orderQtyText(0)}</em> : orderQtyText(i.quantity, i.qtyUnit)}
+                      {i.tracked && i.quantity > 0 && i.requestType !== 'Request Quotation' && (
                         <LineFulfilment itemId={i.id} quantity={i.quantity} initialSent={i.sentQty || 0} initialCheck={!!i.needsCheck} unit={i.qtyUnit} compact />
                       )}
                     </>
@@ -759,14 +865,14 @@ export default function OrderAdminClient({
                 <tbody>
                   {rowItems.map(renderRow)}
                   {includeNewLines && newLines.map((l) => {
-                    const opts = categoryOptions[l.categoryId];
+                    const opts = optionsFor(l.categoryId);
                     const sizesForShape = opts?.sizes.filter((s) => s.shapeId === l.shapeId) || [];
                     const usualHere = usualInCategory(usual, l.categoryId);
                     const lastHere = lastOrderInCategory(usual, l.categoryId);
-                    const categoryChoices = <UsualOptions options={orderCategories.map(([id, name]) => ({ id, name }))} usualIds={usualCategoryIds(usual)} recentIds={usual.lastOrder?.categoryIds} render={(c) => <option key={c.id} value={c.id}>{c.name}</option>} />;
+                    const categoryChoices = <UsualOptions options={categoryChoiceList} usualIds={usualCategoryIds(usual)} recentIds={usual.lastOrder?.categoryIds} render={(c) => <option key={c.id} value={c.id}>{c.name}</option>} />;
                     if(specialCategory(l.categoryId)&&opts)return <tr key={l.tempId}><td colSpan={10 + (hasPricing ? 1 : 0)}>
                       <select aria-label="New line category" value={l.categoryId} onChange={e=>updateNewLine(l.tempId,{categoryId:Number(e.target.value),orderSpecs:undefined,shapeId:'',sizeId:'',colorId:'',quantity:''})}>{categoryChoices}</select>
-                      {l.orderSpecs?<p>{specText(l.orderSpecs,Number(l.quantity))} · {l.quantity} pcs <button onClick={()=>updateNewLine(l.tempId,{orderSpecs:undefined})}>Change options</button></p>:<SpecialOrderComposer showRequestType={false} key={l.categoryId} categoryId={l.categoryId} categoryName={orderCategories.find(([id])=>id===l.categoryId)?.[1]||''} shapes={opts.shapes} sizes={opts.sizes} colors={opts.colors} onAdd={line=>updateNewLine(l.tempId,{shapeId:line.shapeId,sizeId:line.sizeId,colorId:line.colorId,quantity:String(line.qty),orderSpecs:line.orderSpecs})}/>}
+                      {l.orderSpecs?<p>{specText(l.orderSpecs,Number(l.quantity))} · {l.quantity} pcs <button onClick={()=>updateNewLine(l.tempId,{orderSpecs:undefined})}>Change options</button></p>:<SpecialOrderComposer showRequestType={false} key={l.categoryId} categoryId={l.categoryId} categoryName={allCategories.find((c)=>c.id===l.categoryId)?.name||orderCategories.find(([id])=>id===l.categoryId)?.[1]||''} shapes={opts.shapes} sizes={opts.sizes} colors={opts.colors} onAdd={line=>updateNewLine(l.tempId,{shapeId:line.shapeId,sizeId:line.sizeId,colorId:line.colorId,quantity:String(line.qty),orderSpecs:line.orderSpecs})}/>}
                       <button type="button" onClick={()=>removeNewLine(l.tempId)}>Remove new line</button>
                     </td></tr>;
                     return (
@@ -789,14 +895,15 @@ export default function OrderAdminClient({
                           <select disabled={l.categoryId === 34} value={l.colorId} onChange={(e) => e.target.value === ADD_COLOR ? setAddingColor({ categoryId: l.categoryId, tempId: l.tempId }) : updateNewLine(l.tempId, { colorId: e.target.value ? Number(e.target.value) : '' })} style={{ fontSize: 12 }}>
                             <option value="">Choose color</option>
                             <UsualOptions options={opts?.colors || []} usualIds={usualHere.colorIds} recentIds={lastHere.colorIds} render={(c) => <option key={c.id} value={c.id}>{c.name}</option>} />
-                            {opts && <option value={ADD_COLOR}>+ Add a colour…</option>}
+                            {opts && l.categoryId !== ANY_CATEGORY_ID && <option value={ADD_COLOR}>+ Add a colour…</option>}
                           </select>
                         </td>
                         <td>
                           <input
                             type="text"
                             inputMode="numeric"
-                            placeholder="Qty"
+                            placeholder="Qty (later)"
+                            aria-label="Quantity, can be left empty and added later"
                             value={l.quantity}
                             onChange={(e) => updateNewLine(l.tempId, { quantity: e.target.value.replace(/\D/g, '') })}
                             style={{ maxWidth: 80, fontSize: 13 }}
@@ -838,7 +945,8 @@ export default function OrderAdminClient({
         })()}
 
         <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button type="button" className="btn-ghost" onClick={addNewLine} disabled={orderCategories.length === 0}>+ Add line</button>
+          <button type="button" className="btn-ghost" onClick={addNewLine}>+ Add line</button>
+          <span style={{ fontSize: 11.5, color: '#756e5c' }}>Category and quantity are optional: leave them for later and edit the line any time.</span>
           {newLines.length > 0 && (
             <>
               <button type="button" className="btn" onClick={saveNewLines} disabled={savingItems}>{savingItems ? 'Saving…' : 'Save new lines'}</button>

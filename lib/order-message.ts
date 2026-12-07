@@ -103,8 +103,8 @@ function categorySections(items: OrderCartItem[]): string[] {
       shape: [item.shapeCode?.trim() || item.shapeName, specText(item.orderSpecs, item.qty)].filter(Boolean).join(' – '),
       size: item.sizeMm,
       color: item.colorName,
-      qty: item.qtyUnit ? `${item.qty} ${item.qtyUnit}` : String(item.qty),
-      amount: item.unitPriceInr != null ? Math.round(item.unitPriceInr * item.qty).toLocaleString('en-IN') : undefined,
+      qty: item.qty === 0 ? 'qty to confirm' : item.qtyUnit ? `${item.qty} ${item.qtyUnit}` : String(item.qty),
+      amount: item.unitPriceInr != null && item.qty > 0 ? Math.round(item.unitPriceInr * item.qty).toLocaleString('en-IN') : undefined,
       note: item.note
     }));
     return ['', `*${category}*`, formatLines(rows)];

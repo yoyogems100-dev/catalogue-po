@@ -1,9 +1,9 @@
 import {supabaseAdmin} from './supabase-admin';
 import {ANY_CATEGORY_ID} from './cart-storage';
-import {specialCategory,validSpecQuantity,type OrderSpecs} from './order-specs';
+import {specialCategory,validLineQuantity,type OrderSpecs} from './order-specs';
 import {parseCategoryQualities,parseShapeQualities,lineQualities,QUALITIES_SETTING_KEY,SHAPE_QUALITIES_SETTING_KEY,type CategoryQualities,type ShapeQualities} from './qualities';
 // Canonicalize only the two scoped category configurations before any order writes.
-export async function validateOrderSpecs<T extends {categoryId:number;shapeId:number;sizeId:number|null;colorId:number|null;qty:number;orderSpecs?:OrderSpecs|null}>(items:T[], database:any=supabaseAdmin):Promise<T[]> {
+export async function validateOrderSpecs<T extends {categoryId:number;shapeId:number;sizeId:number|null;colorId:number|null;qty:number;orderSpecs?:OrderSpecs|null}>(items:T[], database:any=supabaseAdmin, options:{allowQtyLater?:boolean}={}):Promise<T[]> {
  const result:T[]=[];
  // The qualities each category offers, read once and only if a line has one.
  let qualities:CategoryQualities|null=null;
@@ -19,6 +19,7 @@ export async function validateOrderSpecs<T extends {categoryId:number;shapeId:nu
    ]);
    if(size.error||color.error)throw Error('Could not validate the order options. Please retry.');
    if(!size.data||size.data.shape_id!==item.shapeId||!color.data)throw Error('Choose a size that matches the selected shape.');
+   if(!validLineQuantity(null,item.qty,options.allowQtyLater))throw Error('Use whole quantities.');
    result.push(item);continue;
   }
   if(!item || ![item.categoryId,item.shapeId].every(n=>Number.isSafeInteger(n)&&n>0) || (item.sizeId!==null && (!Number.isSafeInteger(item.sizeId)||item.sizeId<=0)))throw Error('Choose valid category, shape and size options.');
@@ -33,7 +34,7 @@ export async function validateOrderSpecs<T extends {categoryId:number;shapeId:nu
    if(!size.data||size.data.shape_id!==item.shapeId||!linkedSize.data||!shape.data||!color.data)throw Error('Moissanite options have changed. Choose an available shape and size with White (DEF).');
   }
   const kind=specialCategory(item.categoryId);
-  if(!validSpecQuantity(item.orderSpecs,item.qty))throw Error('Use whole quantities; rainbow quantities must be complete strips.');
+  if(!validLineQuantity(item.orderSpecs,item.qty,options.allowQtyLater))throw Error('Use whole quantities; rainbow quantities must be complete strips.');
   if(!kind) {
    // A quality grade is the one spec an ordinary category can carry, and only
    // one of the grades that category offers. It stays optional so older

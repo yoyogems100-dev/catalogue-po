@@ -10,7 +10,7 @@ import { getLastOrder } from '@/lib/last-order-server';
 import { getQuantityFields } from '@/lib/quantity-fields-server';
 import { normalizePacketWeights } from '@/lib/packet-weights';
 import type { WeightUnit } from '@/lib/quantity-field';
-import { ANY_CATEGORY_NAME } from '@/lib/cart-storage';
+import { ANY_CATEGORY_ID, ANY_CATEGORY_NAME } from '@/lib/cart-storage';
 import { getStageSets, getCouriers, customerPin } from '@/lib/order-stages-server';
 
 // See app/admin/categories/page.tsx for why this is needed on every admin page.
@@ -29,7 +29,8 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
     { data: history },
     { data: notes },
     { data: suppliers },
-    { data: supplierCategoryLinks }
+    { data: supplierCategoryLinks },
+    { data: allCategories }
   ] = await Promise.all([
     supabaseAdmin
       .from('orders')
@@ -48,7 +49,9 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
       .eq('order_id', orderId)
       .order('created_at', { ascending: true }),
     supabaseAdmin.from('suppliers').select('id,name').order('name'),
-    supabaseAdmin.from('supplier_categories').select('supplier_id,category_id')
+    supabaseAdmin.from('supplier_categories').select('supplier_id,category_id'),
+    // Every category, so a line can be moved to another one (or given one later).
+    supabaseAdmin.from('categories').select('id, name').order('num')
   ]);
 
   if (!order) {
@@ -139,7 +142,8 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
 
   const itemsFormatted = (items || []).map((it: any) => ({
     id: it.id,
-    categoryId: it.category_id,
+    // No category yet ("Stone to confirm") is 0 in the editor.
+    categoryId: it.category_id ?? ANY_CATEGORY_ID,
     categoryName: it.category_id == null ? ANY_CATEGORY_NAME : catMap[it.category_id] || '—',
     shapeId: it.shape_id || null,
     shapeName: shapeMap[it.shape_id] || '—',
@@ -225,6 +229,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
         customerOrderHistory={customerOrderHistory || []}
         items={itemsFormatted}
         categoryOptions={categoryOptions}
+        allCategories={(allCategories || []).map((c: any) => ({ id: c.id, name: c.name }))}
         history={history || []}
         notes={notes || []}
         suppliers={suppliersFormatted}
