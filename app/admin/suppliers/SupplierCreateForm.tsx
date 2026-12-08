@@ -9,7 +9,12 @@ import { categoryIconUrl } from '@/lib/category-icons';
 // page (pushing the button row and everything below it down, and squeezing
 // the category dropdown into a narrow card) -- same <dialog> pattern as the
 // login/Quick Order popups.
-export default function SupplierCreateForm({ categories }: { categories: { id: number; name: string; slug?: string | null }[] }) {
+export default function SupplierCreateForm({ categories, triggerLabel = '+ Add supplier', triggerClassName = 'btn', stay = false, onDone }: {
+  categories: { id: number; name: string; slug?: string | null }[];
+  triggerLabel?: string; triggerClassName?: string;
+  /** Stay on the current page after adding (refresh it) instead of opening the new supplier. */
+  stay?: boolean; onDone?: () => void;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -35,12 +40,13 @@ export default function SupplierCreateForm({ categories }: { categories: { id: n
     const response = await fetch('/api/admin/suppliers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, company, address, phone, categoryIds }) });
     const data = await response.json().catch(() => ({})); setSaving(false);
     if (!response.ok) return setMessage(data.error || 'Could not create supplier.');
+    if (stay) { close(); reset(); router.refresh(); onDone?.(); return; }
     router.push(`/admin/suppliers/${data.id}`);
   }
 
   return (
     <>
-      <button className="btn" type="button" onClick={() => setOpen(true)}>+ Add supplier</button>
+      <button className={triggerClassName} type="button" onClick={() => setOpen(true)}>{triggerLabel}</button>
       {open && (
         <dialog
           ref={dialog}
