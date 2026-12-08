@@ -375,6 +375,16 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
       setPickSizeIdxs(idx >= 0 && !keep.includes(idx) ? [...keep, idx] : keep);
     }
   }
+  // A stone with just one shape, colour or size has it chosen already, so
+  // nobody opens a list to pick the only thing in it (owner, 2026-12-08:
+  // Laser Engraved). A shape with one size gets that size the same way.
+  // Fills only an empty field, so the list stays open for "+ Add".
+  useEffect(() => {
+    if (pickCategoryId === 'all' || !currentOptions) return;
+    if (!pickShapeIds.length && currentOptions.shapes.length === 1) setPickShapeIds([currentOptions.shapes[0].id]);
+    if (!pickColorIds.length && currentOptions.colors.length === 1) setPickColorIds([currentOptions.colors[0].id]);
+    if (!pickSizeIdxs.length && sizeOptions.length === 1 && (pickShapeIds.length > 0 || sizeGroups.length === 1)) setPickSizeIdxs([sizeOptions[0].id]);
+  }, [pickCategoryId, currentOptions, pickShapeIds, pickColorIds, pickSizeIdxs, sizeOptions, sizeGroups]);
   // A category made (or matched) from the Category list: pick it, and for a
   // brand-new one go straight on to adding its shapes.
   async function afterAddCategory(category: Category, created: boolean) {
