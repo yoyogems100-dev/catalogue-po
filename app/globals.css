@@ -4290,3 +4290,6 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .po-cart-card .dispatch-jaipur strong { color: var(--ink, #12233F); }
 .po-cart-card .order-photo-add { color: #fff; border-color: rgba(255,255,255,0.35); }
 .po-cart-card .order-photos-label { color: rgba(255,255,255,0.7); }
+
+/* "+ Add" with no category on the line: which stone to add the size to. */
+.ao-stone-select { display: block; width: 100%; margin-top: 6px; min-height: 40px; padding: 8px 10px; border: 1px solid #d9d4c7; border-radius: 8px; background: #fff; color: #12233F; font: inherit; }

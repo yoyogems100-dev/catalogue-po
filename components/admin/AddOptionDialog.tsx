@@ -21,19 +21,53 @@ type SizeRow = { id: number; shapeId: number; sizeMm: string; linked: boolean };
  * stone from 2.5 for Heart.
  */
 export default function AddOptionDialog({
-  kind: startKind, categoryId, categoryName, typed, categoryShapes, pickedShapeIds, onClose, onAdded
+  kind: startKind, categoryId: fixedCategoryId, categoryName: fixedCategoryName, typed, categoryShapes: fixedShapes, pickedShapeIds,
+  categoryChoices, suggestedCategoryIds, pickedShapes = [], onClose, onAdded
 }: {
   kind: AddKind;
-  categoryId: number;
+  /** The category to add to; null when the order line has no category yet. */
+  categoryId: number | null;
   categoryName: string;
   typed: string;
   /** Shapes already on the category -- the size tab adds to one of these. */
   categoryShapes: Shape[];
   pickedShapeIds: number[];
+  /** No category on the line: the stones to choose from, so a size or colour
+   *  the catalogue lacks can still be added while placing the order. */
+  categoryChoices?: { id: number; name: string }[];
+  /** Stones that carry everything already picked -- listed first. */
+  suggestedCategoryIds?: number[];
+  /** Shapes picked on the line, offered for a size even if the stone lacks them. */
+  pickedShapes?: Shape[];
   onClose: () => void;
   /** After each add, so the builder can reload the lists and pick what was added. */
-  onAdded: (kind: AddKind, id: number, extra?: { shape?: Shape }) => Promise<void> | void;
+  onAdded: (kind: AddKind, id: number, extra?: { shape?: Shape; categoryId?: number }) => Promise<void> | void;
 }) {
+  // With no category given, the dialog asks which stone to add to first.
+  const [chosenCategoryId, setChosenCategoryId] = useState<number | null>(
+    fixedCategoryId ?? (suggestedCategoryIds?.length === 1 ? suggestedCategoryIds[0] : null)
+  );
+  const categoryId = fixedCategoryId ?? chosenCategoryId;
+  const categoryName = fixedCategoryId ? fixedCategoryName : (categoryChoices || []).find((c) => c.id === chosenCategoryId)?.name || 'this stone';
+  const [loadedShapes, setLoadedShapes] = useState<Shape[] | null>(null);
+  useEffect(() => {
+    if (fixedCategoryId || !chosenCategoryId) { setLoadedShapes(null); return; }
+    let live = true;
+    setLoadedShapes(null);
+    fetch(`/api/admin/categories/${chosenCategoryId}/options`).then((r) => r.json()).then((data) => {
+      if (live) setLoadedShapes(Array.isArray(data?.shapes) ? data.shapes : []);
+    }).catch(() => live && setLoadedShapes([]));
+    return () => { live = false; };
+  }, [fixedCategoryId, chosenCategoryId]);
+  const categoryShapes = useMemo(() => {
+    const base = fixedCategoryId ? fixedShapes : (loadedShapes || []);
+    return [...pickedShapes.filter((p) => !base.some((b) => b.id === p.id)), ...base];
+  }, [fixedCategoryId, fixedShapes, loadedShapes, pickedShapes]);
+  const orderedChoices = useMemo(() => {
+    const first = new Set(suggestedCategoryIds || []);
+    const list = categoryChoices || [];
+    return [...list.filter((c) => first.has(c.id)), ...list.filter((c) => !first.has(c.id))];
+  }, [categoryChoices, suggestedCategoryIds]);
   const [kind, setKind] = useState<AddKind>(startKind);
   const [query, setQuery] = useState(typed);
   const [shapes, setShapes] = useState<Shape[] | null>(null);
@@ -42,6 +76,11 @@ export default function AddOptionDialog({
   const [extraShapes, setExtraShapes] = useState<Shape[]>([]);
   const allShapes = useMemo(() => [...categoryShapes, ...extraShapes.filter((s) => !categoryShapes.some((c) => c.id === s.id))], [categoryShapes, extraShapes]);
   const [sizeShapeId, setSizeShapeId] = useState<number | null>(pickedShapeIds[0] ?? categoryShapes[0]?.id ?? null);
+  useEffect(() => {
+    if (sizeShapeId == null && categoryShapes[0]) setSizeShapeId(categoryShapes[0].id);
+  }, [sizeShapeId, categoryShapes]);
+  // Another stone chosen: its lists load afresh.
+  useEffect(() => { if (!fixedCategoryId) { setShapes(null); setColors(null); setSizes(null); setExtraShapes([]); } }, [fixedCategoryId, chosenCategoryId]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [done, setDone] = useState<string[]>([]);
@@ -60,6 +99,7 @@ export default function AddOptionDialog({
   // What can be added: loaded once per tab (and per shape for sizes).
   useEffect(() => {
     setError('');
+    if (!categoryId) return;
     const url = kind === 'size'
       ? (sizeShapeId ? `/api/admin/categories/${categoryId}/add-option?kind=size&shapeIds=${sizeShapeId}` : null)
       : `/api/admin/categories/${categoryId}/add-option?kind=${kind}`;
@@ -76,9 +116,10 @@ export default function AddOptionDialog({
       else setSizes(data.sizes || []);
     }).catch(() => live && setError('Could not load the list. Check your connection and try again.'));
     return () => { live = false; };
-  }, [kind, categoryId, sizeShapeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, categoryId, sizeShapeId, shapes === null, colors === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function add(body: Record<string, unknown>, label: string) {
+    if (!categoryId) { setError('Choose which stone to add it to.'); return null; }
     setBusy(label);
     setError('');
     const res = await fetch(`/api/admin/categories/${categoryId}/add-option`, {
@@ -95,7 +136,7 @@ export default function AddOptionDialog({
     if (!data) return;
     setShapes((list) => (list || []).filter((s) => s.id !== shape.id));
     setExtraShapes((list) => [...list, shape]);
-    await onAdded('shape', shape.id, { shape });
+    await onAdded('shape', shape.id, { shape, categoryId: categoryId! });
     setBusy(null);
     // A shape is only orderable with sizes, so go straight on to its sizes.
     setSizeShapeId(shape.id);
@@ -107,7 +148,7 @@ export default function AddOptionDialog({
     const data = await add({ kind: 'color', id: color.id }, color.name);
     if (!data) return;
     setColors((list) => (list || []).filter((c) => c.id !== color.id));
-    await onAdded('color', color.id);
+    await onAdded('color', color.id, { categoryId: categoryId! });
     setBusy(null);
   }
 
@@ -119,7 +160,7 @@ export default function AddOptionDialog({
     // A shared colour of the same name was linked rather than made twice.
     if (data.created === false) setDone((d) => [...d.slice(0, -1), `${data.name || name} (already in the catalogue, now in ${categoryName})`]);
     setColors((list) => (list || []).filter((c) => c.id !== data.id));
-    await onAdded('color', data.id);
+    await onAdded('color', data.id, { categoryId: categoryId! });
     setBusy(null);
     setNewColorName('');
     setNewColorOpen(false);
@@ -135,7 +176,7 @@ export default function AddOptionDialog({
       const rest = (list || []).filter((s) => s.id !== data.id);
       return [...rest, { id: data.id, shapeId: sizeShapeId, sizeMm, linked: true }];
     });
-    await onAdded('size', data.id, { shape });
+    await onAdded('size', data.id, { shape, categoryId: categoryId! });
     setBusy(null);
     setQuery('');
   }
@@ -170,10 +211,23 @@ export default function AddOptionDialog({
     <div className="pl-backdrop" onClick={onClose}>
       <div className="pl-dialog ao-dialog" role="dialog" aria-modal="true" aria-labelledby="ao-title" onClick={(e) => e.stopPropagation()}>
         <header className="pl-head">
-          <h2 id="ao-title">Add to {categoryName}</h2>
+          <h2 id="ao-title">{categoryId ? `Add to ${categoryName}` : 'Add a size, shape or colour'}</h2>
           <button type="button" className="pl-close" aria-label="Close" onClick={onClose}>×</button>
         </header>
         <div className="pl-body">
+          {!fixedCategoryId && (
+            <div className="ao-shape-pick">
+              <label className="po-label" htmlFor="ao-stone">Add to which stone?</label>
+              <select id="ao-stone" className="ao-stone-select" value={chosenCategoryId ?? ''} onChange={(e) => setChosenCategoryId(Number(e.target.value) || null)}>
+                <option value="">Choose a stone…</option>
+                {orderedChoices.map((c, i) => (
+                  <option key={c.id} value={c.id}>{c.name}{suggestedCategoryIds?.length && i < suggestedCategoryIds.length && suggestedCategoryIds.includes(c.id) ? ' · matches your picks' : ''}</option>
+                ))}
+              </select>
+              {!chosenCategoryId && <p className="pl-hint">The new size is kept on that stone, so it shows next time too. The order line itself can stay &ldquo;stone to confirm&rdquo;.</p>}
+            </div>
+          )}
+          {categoryId && <>
           <div className="po-type-toggle ao-tabs" role="tablist" aria-label="What to add">
             {tabs.map((t) => (
               <button key={t.kind} type="button" role="tab" aria-selected={kind === t.kind} className={kind === t.kind ? 'active' : ''} onClick={() => { if (t.kind !== kind) setQuery(''); setKind(t.kind); setError(''); }}>{t.label}</button>
@@ -184,7 +238,7 @@ export default function AddOptionDialog({
             <div className="ao-shape-pick">
               <span className="po-label">Size for which shape?</span>
               {allShapes.length === 0 ? (
-                <p className="pl-hint">This category has no shapes yet. Add a shape first.</p>
+                <p className="pl-hint">{!fixedCategoryId && loadedShapes === null ? 'Loading shapes…' : `${categoryName} has no shapes yet. Add a shape first.`}</p>
               ) : (
                 <div className="ao-chips" role="radiogroup" aria-label="Shape">
                   {allShapes.map((s) => (
@@ -293,9 +347,10 @@ export default function AddOptionDialog({
               </>
             )
           )}
+          </>}
         </div>
         <footer className="pl-foot">
-          <span className="ao-foot-note">Adds to {categoryName} for every buyer. Nothing is removed.</span>
+          <span className="ao-foot-note">{categoryId ? `Adds to ${categoryName} for every buyer. Nothing is removed.` : 'Nothing is removed.'}</span>
           <button type="button" className="btn-ghost" onClick={onClose}>Done</button>
         </footer>
       </div>
