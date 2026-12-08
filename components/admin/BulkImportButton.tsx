@@ -9,10 +9,11 @@ const STATUS_LABEL: Record<string, string> = {
   valid: 'Ready',
   missing_name: 'Missing name -- will be skipped',
   missing_required: 'Missing name and company -- will be skipped',
-  unmatched_category: 'Unknown category name(s)'
+  unmatched_category: 'Unknown category name(s)',
+  exists: 'Already in your list -- will be skipped'
 };
 
-export default function BulkImportButton({ entity, label }: { entity: 'suppliers' | 'customers'; label: string }) {
+export default function BulkImportButton({ entity, label, className = 'btn-ghost' }: { entity: 'suppliers' | 'customers'; label: string; className?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -42,7 +43,8 @@ export default function BulkImportButton({ entity, label }: { entity: 'suppliers
     if (!rows) return;
     setImporting(true); setError('');
     const blockingStatus = entity === 'suppliers' ? 'missing_name' : 'missing_required';
-    const importable = rows.filter((row) => row.status !== blockingStatus).map((row) => row.data);
+    const importable = rows.filter((row) => row.status !== blockingStatus && row.status !== 'exists').map((row) => row.data);
+    if (!importable.length) { setResult({ created: 0, skipped: rows.length }); setRows(null); setImporting(false); return; }
     try {
       const response = await fetch(`/api/admin/${entity}/import`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: importable })
@@ -64,7 +66,7 @@ export default function BulkImportButton({ entity, label }: { entity: 'suppliers
     if (inputRef.current) inputRef.current.value = '';
   }
 
-  if (!open) return <button type="button" className="btn-ghost" onClick={() => setOpen(true)}>{label}</button>;
+  if (!open) return <button type="button" className={className} onClick={() => setOpen(true)}>{label}</button>;
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(18,35,63,0.45)', zIndex: 49, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '8vh' }} onClick={(e) => { if (e.target === e.currentTarget && !previewing && !importing) reset(); }}>

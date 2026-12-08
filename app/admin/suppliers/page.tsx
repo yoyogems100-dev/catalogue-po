@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import Form from 'next/form';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import SupplierCreateForm from './SupplierCreateForm';
 import DebouncedSearchField from '@/components/admin/DebouncedSearchField';
 import CategoryFilterField from '@/components/admin/CategoryFilterField';
 import CategoryChips from '@/components/admin/CategoryChips';
-import BulkImportButton from '@/components/admin/BulkImportButton';
 import DeleteRowButton from '@/components/admin/DeleteRowButton';
+import AddSuppliersMenu from './AddSuppliersMenu';
+import { trackingDemo } from '@/lib/china-tracking-demo';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,7 +69,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   }
 
   return <>
-    <div className="admin-page-head"><div><h1>Suppliers</h1><p>Supplier coverage, contacts and the latest buying rates.</p></div><div className="admin-head-actions"><BulkImportButton entity="suppliers" label="Import from Excel" /><a className="btn-ghost" href={`/api/admin/suppliers/export${exportParams.size ? `?${exportParams}` : ''}`}>Export to Excel</a><SupplierCreateForm categories={allCategories || []} /></div></div>
+    <div className="admin-page-head"><div><h1>Suppliers</h1><p>Supplier coverage, contacts and the latest buying rates.</p></div><div className="admin-head-actions"><a className="btn-ghost" href={`/api/admin/suppliers/export${exportParams.size ? `?${exportParams}` : ''}`}>Export to Excel</a><AddSuppliersMenu categories={allCategories || []} label="+ Add suppliers" demo={trackingDemo()} /></div></div>
     <Form action="" replace scroll={false} className="admin-directory-search" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
       <label className="admin-directory-search-field">Search<DebouncedSearchField name="q" defaultValue={q} placeholder="Search name, company or contact" /></label>
       <CategoryFilterField categories={allCategories || []} defaultCategoryIds={categoryIds} />
@@ -88,7 +88,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
       const bestPrice = bestPriceBySupplier.get(supplier.id);
       return <Link href={`/admin/suppliers/${supplier.id}`} className="card admin-supplier-card" key={supplier.id}>
         <DeleteRowButton endpoint={`/api/admin/suppliers/${supplier.id}`} label={`Move ${supplier.name} to bin`} confirmText={`Move ${supplier.name} to the bin? You can restore it later from Admin → Bin.`} />
-        <strong>{supplier.name}</strong>
+        <strong>{supplier.name}{supplier.country ? ` · ${supplier.country}` : ''}{supplier.active === false ? ' · closed in Tally' : ''}</strong>
         <span>{supplier.company || 'No company'} · {supplier.contact_name || 'No contact person'} · {supplier.phone || 'No phone'}</span>
         {singleCategoryId && <span style={{ fontWeight: 600, color: bestPrice !== undefined ? 'var(--gold)' : '#756e5c' }}>{bestPrice !== undefined ? `From ₹${bestPrice}` : 'No rate on file'}</span>}
         <CategoryChips names={names} />

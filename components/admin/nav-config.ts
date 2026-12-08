@@ -67,7 +67,8 @@ export const WORKSPACES: Workspace[] = [
           { href: '/admin/orders', label: 'Orders', detail: 'Orders: prices, status, payment, PDFs.' },
           { href: '/admin/orders/drafts', label: 'Draft orders', detail: 'Orders saved half-way with “Save as draft”: continue or delete them.' },
           { href: '/admin/orders/stages', label: 'Stages & messages', detail: 'Name the order stages and set the WhatsApp message for each.' },
-          { href: '/admin/pending', label: 'Pending lines', detail: 'Everything still to send, buyer by buyer. Mark what went out.' }
+          { href: '/admin/pending', label: 'Pending lines', detail: 'Everything still to send, buyer by buyer. Mark what went out.' },
+          { href: '/admin/tracking', label: 'China orders & dispatch', detail: 'What you ordered in China, shipments on the way, and which buyer orders each one fills.' }
         ]
       },
       // The catalogue masters each get their own entry. Tags & specifications

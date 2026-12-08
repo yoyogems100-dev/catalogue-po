@@ -3,6 +3,7 @@ import { isAdminAuthed } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { parseWorkbookRows } from '@/lib/xlsx-import';
 import { catalogueChanged } from '@/lib/catalogue-cache';
+import { supplierKey } from '@/lib/china-tracking';
 
 const ALIASES: Record<string, string> = {
   name: 'name', 'supplier name': 'name',
@@ -31,7 +32,13 @@ export async function POST(request: NextRequest) {
   }
   if (!parsedRows.length) return NextResponse.json({ error: 'No data rows found in the first sheet.' }, { status: 400 });
 
-  const { data: categories } = await supabaseAdmin.from('categories').select('id,name');
+  const [{ data: categories }, { data: existing }] = await Promise.all([
+    supabaseAdmin.from('categories').select('id,name'),
+    supabaseAdmin.from('suppliers').select('*').is('deleted_at', null)
+  ]);
+  // Union only: a supplier already on file (by name, or by its Tally name) is skipped, never duplicated.
+  const known = new Set((existing || []).flatMap((s: any) => [s.name, s.tally_name]).filter(Boolean).map(supplierKey));
+  const seen = new Set<string>();
   const categoryByName = new Map((categories || []).map((c: any) => [c.name.toLowerCase(), c.id]));
 
   const rows = parsedRows.map((row) => {
@@ -43,9 +50,12 @@ export async function POST(request: NextRequest) {
       const id = categoryByName.get(catName.toLowerCase());
       if (id) categoryIds.push(id); else unmatchedCategories.push(catName);
     });
+    const key = supplierKey(name);
+    const duplicate = Boolean(name) && (known.has(key) || seen.has(key));
+    if (name) seen.add(key);
     return {
       data: { name, company: row.company || '', contactName: row.contactName || '', phone: row.phone || '', email: row.email || '', address: row.address || '', notes: row.notes || '', categoryIds },
-      status: !name ? 'missing_name' as const : unmatchedCategories.length ? 'unmatched_category' as const : 'valid' as const,
+      status: !name ? 'missing_name' as const : duplicate ? 'exists' as const : unmatchedCategories.length ? 'unmatched_category' as const : 'valid' as const,
       unmatchedCategories
     };
   });
