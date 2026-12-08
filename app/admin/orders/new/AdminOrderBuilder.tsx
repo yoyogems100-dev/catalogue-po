@@ -352,15 +352,20 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
 
   // After "+ Add": reload the category's lists and pick what was just added,
   // keeping the sizes already picked (their place in the list may move).
-  async function afterAdd(kind: AddKind, id: number, extra?: { shape?: { id: number } }) {
-    if (pickCategoryId === 'all') return;
-    const categoryId = pickCategoryId;
+  // With no category the whole-catalogue lists reload instead, and the stone
+  // the option went to has its own lists fetched afresh when next chosen.
+  async function afterAdd(kind: AddKind, id: number, extra?: { shape?: { id: number }; categoryId?: number }) {
+    const categoryId = pickCategoryId === 'all' ? ANY_CATEGORY_ID : pickCategoryId;
     const res = await fetch(`/api/admin/categories/${categoryId}/options`);
     const data: Options | null = await res.json().catch(() => null);
     if (!data || !Array.isArray(data.sizes)) return;
     const pickedKeys = pickSizeIdxs.map((i) => sizeGroups[i]?.key).filter(Boolean);
     const groups = sizeGroupsOf(data.sizes);
-    setOptionsCache((prev) => ({ ...prev, [categoryId]: data }));
+    setOptionsCache((prev) => {
+      const next = { ...prev, [categoryId]: data };
+      if (extra?.categoryId && extra.categoryId !== categoryId) delete next[extra.categoryId];
+      return next;
+    });
     const keep = groups.map((g, i) => (pickedKeys.includes(g.key) ? i : -1)).filter((i) => i >= 0);
     if (kind === 'shape') {
       setPickShapeIds((cur) => (cur.includes(id) ? cur : [...cur, id]));
@@ -393,7 +398,9 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
     await handleCategoryChange(category.id);
     if (created) setAdding({ kind: 'shape', typed: '' });
   }
-  const addNew = (kind: AddKind) => (pickCategoryId === 'all' ? undefined : (typed: string) => setAdding({ kind, typed }));
+  // Offered with or without a category: with none, the dialog asks which
+  // stone the new size, shape or colour belongs to (owner, 2026-12-08).
+  const addNew = (kind: AddKind) => (typed: string) => setAdding({ kind, typed });
 
   // Picks made before (or without) a category carry over to the one chosen,
   // where that stone has them; the rest clear.
@@ -704,14 +711,17 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         {addingCategory !== null && (
           <AddCategoryDialog typed={addingCategory} existing={allCategories} onClose={() => setAddingCategory(null)} onAdded={afterAddCategory} />
         )}
-        {adding && pickCategoryId !== 'all' && (
+        {adding && (
           <AddOptionDialog
             kind={adding.kind}
             typed={adding.typed}
-            categoryId={pickCategoryId}
+            categoryId={pickCategoryId === 'all' ? null : pickCategoryId}
             categoryName={allCategories.find((c) => c.id === pickCategoryId)?.name || 'this category'}
-            categoryShapes={currentOptions?.shapes || []}
+            categoryShapes={pickCategoryId === 'all' ? [] : currentOptions?.shapes || []}
             pickedShapeIds={pickShapeIds}
+            categoryChoices={allCategories}
+            suggestedCategoryIds={matchingCategoryIds ? [...matchingCategoryIds] : undefined}
+            pickedShapes={pickCategoryId === 'all' ? (currentOptions?.shapes || []).filter((s) => pickShapeIds.includes(s.id)) : undefined}
             onClose={() => setAdding(null)}
             onAdded={afterAdd}
           />
