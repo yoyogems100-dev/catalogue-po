@@ -123,9 +123,11 @@ export default function POSelector({
     const white = swiss ? allColors.filter((c) => c.name === 'White') : [];
     return white.length ? white : allColors;
   }, [swiss, allColors]);
-  // Picked once and shown read-only: Moissanite's White (DEF), Swiss's White.
-  const colorLocked = categoryId === 34 || (swiss && colors.length === 1);
-  const shapeLocked = swiss && shapes.length === 1;
+  // Picked once and shown read-only: Moissanite's White (DEF), and any stone
+  // that comes in just one colour or one shape (Swiss's White Round, Laser
+  // Engraved) -- there is nothing to choose (owner, 2026-12-08).
+  const colorLocked = categoryId === 34 || colors.length === 1;
+  const shapeLocked = shapes.length === 1;
   const [cart, setCart] = useState<CartItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
   // The server renders this category's price list, so its own lines are priced
@@ -986,7 +988,7 @@ export default function POSelector({
               recentIds={usual.recent.sizeIdxs}
               // A shape that comes in just one size shows that size, already
               // chosen and read-only -- there is nothing to pick.
-              locked={pickShapeIds.length > 0 && sizeOptions.length === 1}
+              locked={(pickShapeIds.length > 0 || sizeGroups.length === 1) && sizeOptions.length === 1}
               placeholder={
                 sizeOptions.length === 0
                   ? 'No size matches these picks'
