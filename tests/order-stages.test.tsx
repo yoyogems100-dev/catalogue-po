@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import OrderStepper from '../components/OrderStepper';
 import {
-  DEFAULT_ORDER_STAGES, milestoneLabel, renderStageMessage, resolveOrderStages, statusChoices, stageUsesPin, visibleMilestones
+  DEFAULT_ORDER_STAGES, isOrderStatus, milestoneLabel, renderStageMessage, resolveOrderStages, statusChoices, stageUsesPin, visibleMilestones
 } from '../lib/order-milestones';
 
 test('default stages follow the owner list, Delivered starts hidden', () => {
@@ -118,4 +118,11 @@ test('Jaipur order placed message names the courier in the first line', async ()
   // Brackets without a placeholder are left alone.
   const custom = [{ ...DEFAULT_JAIPUR_STAGES[0], message: 'Order #{order} [urgent]' }];
   assert.equal(renderStageMessage(custom, 'placed', { order: 1 }), 'Order #1 [urgent]');
+});
+
+test('admin can save Cancelled as well as every step; nothing else', () => {
+  for (const key of ['placed', 'confirmed', 'sourcing', 'quality_check', 'packed', 'shipped', 'delivered', 'cancelled']) {
+    assert.equal(isOrderStatus(key), true, key);
+  }
+  for (const bad of ['', 'Cancelled', 'unknown', null, undefined, 3]) assert.equal(isOrderStatus(bad), false, String(bad));
 });
