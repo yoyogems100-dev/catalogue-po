@@ -141,6 +141,11 @@ export function statusChoices(stages: OrderStage[], current?: string) {
   return stages.filter((s) => !s.hidden || s.key === current);
 }
 
+/** Any status admin may save: the seven steps plus Cancelled. */
+export function isOrderStatus(value: unknown): value is string {
+  return typeof value === 'string' && ORDER_STATUS_OPTIONS.some((m) => m.key === value);
+}
+
 export function milestoneIndex(status: string) {
   return ORDER_MILESTONES.findIndex((m) => m.key === status);
 }

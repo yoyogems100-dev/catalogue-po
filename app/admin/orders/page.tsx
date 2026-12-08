@@ -3,6 +3,7 @@ import { ORDER_STATUS_OPTIONS, statusChoices, stagesFor } from '@/lib/order-mile
 import { getStageSets, jaipurOrderIds } from '@/lib/order-stages-server';
 import { getUsedPlaces } from '@/lib/customer-places-server';
 import OrderRowStatus from '@/components/admin/OrderRowStatus';
+import { OrderSelection, OrderSelectBox, OrderSelectAll } from '@/components/admin/OrderBulkStatus';
 import DeleteRowButton from '@/components/admin/DeleteRowButton';
 import Link from 'next/link';
 import Form from 'next/form';
@@ -154,7 +155,10 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
       <section id={anchorId} style={{ marginBottom: 28 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
           <h2 style={{ fontSize: 15, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: 0.5, margin: 0 }}>{title}{filtersActive && <span style={{ color: '#756e5c', textTransform: 'none', letterSpacing: 0, fontSize: 12.5 }}> ({count} matching)</span>}</h2>
-          {headerExtra}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <OrderSelectAll orderIds={orders.map((o: any) => o.id)} />
+            {headerExtra}
+          </span>
         </div>
         {/* Card grid is the mobile layout (table is display:none under 700px,
             see globals.css) -- kept in sync here in one component instead of
@@ -167,7 +171,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
               <article key={o.id} className="card admin-order-card">
                 <Link href={`/admin/orders/${o.id}`} className="admin-order-card-hit" aria-label={`Open order ${o.id}`} />
                 <DeleteRowButton endpoint={`/api/admin/orders/${o.id}`} label={`Move order ${o.id} to bin`} confirmText={`Move order #${o.id} to the bin? You can restore it later from Admin → Bin.`} />
-                <h2>Order #{o.id}</h2>
+                <h2><OrderSelectBox orderId={o.id} />Order #{o.id}</h2>
                 <p>
                   {cust ? <Link className="admin-card-customer-link" href={`/admin/customers/${cust.id}`}><CustomerNameDisplay name={cust.name} company={cust.company} /></Link> : (o.contact_name || 'No contact name')}
                 </p>
@@ -189,7 +193,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
         <div className="admin-orders-table-wrap" tabIndex={0} role="region" aria-label={`${title} table`}>
           <table>
             <thead>
-              <tr><th>#</th><th>Customer</th><th>Date</th><th>Category</th><th>Lines</th><th>Value</th><th>Payment</th><th>Status</th><th></th></tr>
+              <tr><th aria-label="Select"></th><th>#</th><th>Customer</th><th>Date</th><th>Category</th><th>Lines</th><th>Value</th><th>Payment</th><th>Status</th><th></th></tr>
             </thead>
             <tbody>
               {orders.map((o: any) => {
@@ -197,6 +201,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
                 const s = stats[o.id] || emptyStats;
                 return (
                   <tr key={o.id}>
+                    <td style={{ width: 1 }}><OrderSelectBox orderId={o.id} /></td>
                     <td>{o.id}</td>
                     <td>
                       {cust ? <Link className="admin-table-link" href={`/admin/customers/${cust.id}`}><CustomerNameDisplay name={cust.name} company={cust.company} /></Link> : (o.contact_name || '—')}
@@ -215,7 +220,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
                 );
               })}
               {orders.length === 0 && (
-                <tr><td colSpan={9} style={{ textAlign: 'center', color: '#756e5c', padding: 30 }}>{emptyText}</td></tr>
+                <tr><td colSpan={10} style={{ textAlign: 'center', color: '#756e5c', padding: 30 }}>{emptyText}</td></tr>
               )}
             </tbody>
           </table>
@@ -229,7 +234,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
   }
 
   return (
-    <>
+    <OrderSelection stages={stages}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 4 }}>
         <h1>Orders</h1>
         <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
@@ -295,6 +300,6 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
       />
       {/* Older quotation requests only -- new orders are all purchases. */}
       {(rqCount || 0) > 0 && <OrdersTable orders={rqOrders || []} count={rqCount || 0} currentPage={rqPage} pageParam="rqPage" title="Request quotations" emptyText="No quotation requests match this filter." anchorId="request-quotations" />}
-    </>
+    </OrderSelection>
   );
 }
