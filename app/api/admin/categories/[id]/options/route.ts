@@ -5,6 +5,8 @@ import { getCategoryPricing } from '@/lib/pricing';
 import { fetchAdminColorCodes } from '@/lib/color-admin-codes';
 import { fittingSizes } from '@/lib/shape-size-fit';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
+import { offersAllShapeSizes } from '@/lib/link-order-sizes';
+import { sameSizeKey } from '@/lib/size-label';
 
 // Returns the shapes/colors/sizes linked to a category -- used by the admin
 // "create order" builder to populate pickers as each category is added,
@@ -43,6 +45,22 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
 
   const [pricing, codes] = await Promise.all([getCategoryPricing(categoryId, supabaseAdmin), fetchAdminColorCodes(supabaseAdmin, colorIds)]);
 
+  // ?allSizes=1 (the admin order pickers): every size the stone's shapes have,
+  // not only the linked ones -- a size someone forgot to link is still
+  // orderable, and is linked when the order is saved (lib/link-order-sizes).
+  const linkedSizes = fittingSizes(sizes || [], shapes || []);
+  let otherSizes: any[] = [];
+  if (req.nextUrl.searchParams.get('allSizes') === '1' && offersAllShapeSizes(categoryId) && shapeIds.length) {
+    const master = await fetchAllRows<any>((f, t) => supabaseAdmin.from('shape_sizes').select('id, shape_id, size_mm', { count: 'exact' }).in('shape_id', shapeIds).order('id').range(f, t));
+    const have = new Set(linkedSizes.map((s: any) => `${s.shape_id}:${sameSizeKey(s.size_mm)}`));
+    for (const s of fittingSizes(master.data || [], shapes || [])) {
+      const key = `${s.shape_id}:${sameSizeKey(s.size_mm)}`;
+      if (have.has(key)) continue;
+      have.add(key);
+      otherSizes.push(s);
+    }
+  }
+
   return NextResponse.json({
     // Icons and reference photos are included so the admin builder's pickers
     // can look like the customer-facing ones instead of bare native selects.
@@ -53,7 +71,11 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     // adminCode: the owner's own code, shown after the name in admin only.
     colors: (colors || []).map((c: any) => ({ id: c.id, name: c.name, hex: c.hex_value, refPhotoUrl: c.ref_photo_url, adminCode: codes[c.id] || null })),
     // A 6x9 linked under Square or 3x4 under Round is left out (lib/shape-size-fit).
-    sizes: fittingSizes(sizes || [], shapes || []).map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm })),
+    sizes: [
+      ...linkedSizes.map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm })),
+      // notLinked: shown in admin, linked to this stone once ordered.
+      ...otherSizes.map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm, notLinked: true }))
+    ],
     tags: (tags || []).map((t: any) => ({ id: t.id, name: t.name })),
     pricing
   });
