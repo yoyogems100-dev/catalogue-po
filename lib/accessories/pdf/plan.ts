@@ -201,7 +201,8 @@ export function picturesOf(plan: Plan) {
   const covers = new Set<string>(), thumbs = new Set<string>(), swatches = new Set<string>();
   for (const id of plan.order) {
     const r = plan.rangeOf.get(id)!;
-    if (coverOf(r)) covers.add(coverOf(r));
+    const cv = coverOf(r, plan.byCat.get(id));
+    if (cv) covers.add(cv);
     for (const s of plan.byCat.get(id)!) { if (s.thumb) thumbs.add(s.thumb); if (s.swatch) swatches.add(s.swatch); }
   }
   return { covers: [...covers], thumbs: [...thumbs], swatches: [...swatches] };
@@ -210,7 +211,11 @@ export function picturesOf(plan: Plan) {
 // Two categories print a real group shot instead of the page's card picture
 // (white-balanced only; chosen for the first PDF catalogue).
 const COVER_OVERRIDE: Record<string, string> = { y95: '/po/pdf/cover-y95.jpg', y16: '/po/pdf/cover-y16.jpg' };
-export const coverOf = (r: EffectiveRange) => COVER_OVERRIDE[r.id] || r.cover || '';
+// These categories' site cover is a group shot of several pieces, which shrinks to specks in
+// the PDF's small cover box. The PDF shows the first style's own photo instead, like the rest.
+const GROUP_COVERS = new Set(['mesh', 'cord', 'y94', 'y67', 'y12m', 'y31g', 'y31b', 'y87', 'y80', 'y74', 'y81', 'y40', 'y35', 'y62', 'y12r', 'y89', 'y88', 'y93', 'y68', 'y26']);
+export const coverOf = (r: EffectiveRange, styles?: EffectiveStyle[]) =>
+  COVER_OVERRIDE[r.id] || (GROUP_COVERS.has(r.id) && styles?.[0]?.thumb) || r.cover || '';
 
 export const waLink = (num: string, text?: string) => `https://wa.me/${num}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 export const prettyPhone = (num: string) => (/^91\d{10}$/.test(num) ? `+91 ${num.slice(2, 7)} ${num.slice(7)}` : `+${num}`);

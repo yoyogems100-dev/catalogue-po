@@ -16,8 +16,10 @@ const DEFAULT_SUB = 'Cords, braids, leather, charms and chains';
 type Quality = 'standard' | 'small';
 // Longest side in px and JPEG quality, per picture kind.
 const SIZES: Record<Quality, { thumb: number; cover: number; swatch: number; q: number }> = {
-  standard: { thumb: 520, cover: 700, swatch: 400, q: 0.74 },
-  small: { thumb: 340, cover: 460, swatch: 300, q: 0.66 }
+  // A photo tile prints ~100pt wide: 400px still looks sharp zoomed in on a phone, and keeps
+  // the whole catalogue small enough to send on WhatsApp (45 MB at 520px).
+  standard: { thumb: 400, cover: 560, swatch: 260, q: 0.72 },
+  small: { thumb: 300, cover: 420, swatch: 200, q: 0.66 }
 };
 
 const cache = new Map<string, Promise<string>>();

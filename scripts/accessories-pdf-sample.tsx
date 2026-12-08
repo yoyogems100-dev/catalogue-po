@@ -34,7 +34,7 @@ function convertAll(jobs: [string, number, number][]) {
   const opt = { title: 'Bracelets & Necklaces', subtitle: 'Cords, braids, leather, charms and chains', preparedFor: '', index: true, finder: true, howToOrder: true, whatsapp: DEFAULT_WHATSAPP, edition: 'November 2026 edition' };
   const plan = planCatalogue(sections, styles, opt);
   const pics = picturesOf(plan);
-  const img: Record<string, string> = convertAll([...pics.covers.map((u) => [u, 700, 72]), ...pics.thumbs.map((u) => [u, 520, 72]), ...pics.swatches.map((u) => [u, 400, 80])] as [string, number, number][]);
+  const img: Record<string, string> = convertAll([...pics.covers.map((u) => [u, 560, 72]), ...pics.thumbs.map((u) => [u, 400, 72]), ...pics.swatches.map((u) => [u, 260, 76])] as [string, number, number][]);
   img.logo = `data:image/png;base64,${fs.readFileSync(path.join(root, 'public/po/accessories/brand/logo-white.png')).toString('base64')}`;
   console.log(`${plan.order.length} categories, ${plan.styleCount} styles, ${plan.total} pages`);
   console.time('render');
