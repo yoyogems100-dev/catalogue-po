@@ -107,6 +107,7 @@ export default function OrderAdminClient({
   history,
   notes,
   suppliers,
+  tallySuppliers = [],
   packetWeights = null,
   weightUnitOf = {}
 }: {
@@ -142,6 +143,8 @@ export default function OrderAdminClient({
   history: HistoryEntry[];
   notes: Note[];
   suppliers: { id: number; name: string; categoryIds: number[] }[];
+  /** Creditor ledgers from the last Tally upload not saved as suppliers yet; saved on first pick. */
+  tallySuppliers?: { name: string; country: string | null }[];
   packetWeights?: PacketWeightsValue | null;
   weightUnitOf?: Record<number, WeightUnit>;
 }) {
@@ -251,6 +254,31 @@ export default function OrderAdminClient({
     Object.fromEntries(items.map((i) => [i.id, i.unitPrice != null ? String(i.unitPrice) : '']))
   );
   const [costPrices, setCostPrices] = useState<Record<number, string>>(Object.fromEntries(items.map((i) => [i.id, i.costPrice != null ? String(i.costPrice) : ''])));
+  // Suppliers added from a line's picker join this list straight away, so the
+  // pick shows by name before the page refreshes.
+  const [addedSuppliers, setAddedSuppliers] = useState<{ id: number; name: string }[]>([]);
+  const supplierList = [...suppliers, ...addedSuppliers.filter((a) => !suppliers.some((s) => s.id === a.id)).map((a) => ({ ...a, categoryIds: [] as number[] }))];
+  const savedSupplierNames = new Set(supplierList.map((s) => s.name.toLowerCase()));
+  const tallyChoices = tallySuppliers.filter((t) => !savedSupplierNames.has(t.name.toLowerCase()));
+  const [addingSupplier, setAddingSupplier] = useState(false);
+  // Saves a supplier by name (a Tally ledger, or a new name typed in the
+  // search box) and assigns it to the line. The server returns the existing
+  // supplier when the name is already saved, so nothing is duplicated.
+  async function pickNewSupplier(itemId: number, typed: string) {
+    const name = (typed || window.prompt('New supplier name') || '').trim();
+    if (!name || addingSupplier) return;
+    setAddingSupplier(true);
+    try {
+      const res = await fetch('/api/admin/suppliers/quick-add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.id) { setToast(d.error || 'Could not add the supplier.'); return; }
+      setAddedSuppliers((list) => list.some((a) => a.id === d.id) ? list : [...list, { id: d.id, name: d.name }]);
+      setSupplierIds((ids) => ({ ...ids, [itemId]: d.id }));
+      setToast(d.existing ? `${d.name} picked.` : `${d.name} added as a supplier${d.fromTally ? ' from Tally' : ''}. Save the line to keep it.`);
+    } finally {
+      setAddingSupplier(false);
+    }
+  }
   const [supplierIds, setSupplierIds] = useState<Record<number, number | ''>>(Object.fromEntries(items.map((i) => [i.id, i.supplierId || ''])));
   useEffect(() => {
     setPrices(Object.fromEntries(items.map((i) => [i.id, i.unitPrice != null ? String(i.unitPrice) : ''])));
@@ -813,13 +841,24 @@ export default function OrderAdminClient({
                 <td>
                   {rowEditing ? (
                     <IconSelect
-                      options={suppliers.filter((supplier) => supplier.categoryIds.length === 0 || supplier.categoryIds.includes(i.categoryId)).map((s) => ({ id: s.id, name: s.name }))}
+                      // Saved suppliers first, then Tally ledgers not saved yet
+                      // (negative ids: picking one saves it, then assigns it).
+                      options={[
+                        ...supplierList.filter((supplier) => supplier.categoryIds.length === 0 || supplier.categoryIds.includes(i.categoryId)).map((s) => ({ id: s.id, name: s.name })),
+                        ...tallyChoices.map((t, n) => ({ id: -(n + 1), name: `${t.name} · Tally${t.country ? ` (${t.country})` : ''}` }))
+                      ]}
                       value={supplierIds[i.id] || 'all'}
-                      onChange={(v) => setSupplierIds({ ...supplierIds, [i.id]: v === 'all' ? '' : v })}
+                      onChange={(v) => {
+                        if (typeof v === 'number' && v < 0) { const t = tallyChoices[-v - 1]; if (t) void pickNewSupplier(i.id, t.name); return; }
+                        setSupplierIds({ ...supplierIds, [i.id]: v === 'all' ? '' : v });
+                      }}
                       allLabel="Not assigned"
+                      searchable
+                      onAddNew={(typed) => void pickNewSupplier(i.id, typed)}
+                      addNewNoun="supplier"
                     />
                   ) : (
-                    suppliers.find((s) => s.id === supplierIds[i.id])?.name || 'Not assigned'
+                    supplierList.find((s) => s.id === supplierIds[i.id])?.name || 'Not assigned'
                   )}
                 </td>
                 <td>
