@@ -1,4 +1,5 @@
 import { validateOrderSpecs } from '@/lib/validate-order-specs';
+import { linkOrderSizes } from '@/lib/link-order-sizes';
 import { validLineQuantity } from '@/lib/order-specs';
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthed } from '@/lib/auth';
@@ -24,7 +25,10 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
   let validRawNewItems:any[];
   let patches:{id:number;patch:Record<string,any>}[]=[];
   try {
-    validRawNewItems=await validateOrderSpecs((Array.isArray(body.newItems)?body.newItems:[]).map((n:any)=>({...n,qty:n.quantity})),undefined,allowQtyLater);
+    const rawNew=(Array.isArray(body.newItems)?body.newItems:[]).map((n:any)=>({...n,qty:n.quantity}));
+    // A size picked from the shape's full list is linked to the stone first.
+    await linkOrderSizes(rawNew,supabaseAdmin);
+    validRawNewItems=await validateOrderSpecs(rawNew,undefined,allowQtyLater);
     const existing=await supabaseAdmin.from('order_items').select('*').eq('order_id',orderId);
     if(existing.error)throw Error('Could not load order lines.');
     for(const u of updates){
@@ -46,6 +50,7 @@ export async function POST(req: NextRequest, { params: paramsPromise }: { params
       const optionsChanged=categoryChanged||next.shapeId!==item.shape_id||next.sizeId!==item.shape_size_id||next.colorId!==item.color_id;
       if(optionsChanged){
         if(!next.shapeId)throw Error('Choose a shape for this line.');
+        await linkOrderSizes([next],supabaseAdmin);
         await validateOrderSpecs([next],undefined,allowQtyLater);
       } else if(!validLineQuantity(item.order_specs,quantity,true)) throw Error('Enter whole quantities; rainbow quantities must be complete strips.');
       const patch:Record<string,any>={quantity};

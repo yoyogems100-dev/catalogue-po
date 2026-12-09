@@ -187,13 +187,15 @@ export default function OrderAdminClient({
   // "Stone to confirm" (the whole catalogue), read when first needed.
   const [loadedOptions, setLoadedOptions] = useState<Record<number, CategoryOption>>({});
   const [loadingOptionIds, setLoadingOptionIds] = useState<number[]>([]);
-  const optionsFor = (categoryId: number): CategoryOption | undefined => categoryOptions[categoryId] ?? loadedOptions[categoryId];
+  // The full list read here (every size of each shape, ?allSizes=1) wins over
+  // the page's linked-only list once it has loaded.
+  const optionsFor = (categoryId: number): CategoryOption | undefined => loadedOptions[categoryId] ?? categoryOptions[categoryId];
   async function loadOptions(categoryId: number, fresh = false): Promise<CategoryOption | undefined> {
-    const have = fresh ? undefined : optionsFor(categoryId);
+    const have = fresh ? undefined : loadedOptions[categoryId];
     if (have) return have;
     setLoadingOptionIds((cur) => [...cur, categoryId]);
     try {
-      const res = await fetch(`/api/admin/categories/${categoryId}/options`);
+      const res = await fetch(`/api/admin/categories/${categoryId}/options?allSizes=1`);
       const data = res.ok ? await res.json().catch(() => null) : null;
       if (!data || !Array.isArray(data.sizes)) { setToast('Could not load the shapes and colours. Please retry.'); return undefined; }
       const opts: CategoryOption = {
@@ -221,7 +223,7 @@ export default function OrderAdminClient({
   }
   function startRowEdit(item: Item) {
     setEditingRowIds((cur) => new Set(cur).add(item.id));
-    if (!optionsFor(item.categoryId)) void loadOptions(item.categoryId);
+    if (!loadedOptions[item.categoryId]) void loadOptions(item.categoryId);
   }
   const [savingItems, setSavingItems] = useState(false);
   const [savingRowId, setSavingRowId] = useState<number | null>(null);
@@ -433,7 +435,7 @@ export default function OrderAdminClient({
   function addNewLine() {
     // The order's first category, or no category when it has none yet.
     const categoryId = orderCategories[0]?.[0] ?? ANY_CATEGORY_ID;
-    if (!optionsFor(categoryId)) void loadOptions(categoryId);
+    if (!loadedOptions[categoryId]) void loadOptions(categoryId);
     setNewLines([
       ...newLines,
       { tempId: `${Date.now()}-${Math.random().toString(16).slice(2)}`, categoryId, shapeId: '', sizeId: '', colorId: categoryId === 34 ? optionsFor(34)?.colors[0]?.id || '' : '', quantity: '' }
@@ -441,7 +443,7 @@ export default function OrderAdminClient({
   }
 
   function updateNewLine(tempId: string, patch: Partial<NewLine>) {
-    if (patch.categoryId !== undefined && !optionsFor(patch.categoryId)) {
+    if (patch.categoryId !== undefined && !loadedOptions[patch.categoryId]) {
       void loadOptions(patch.categoryId).then((opts) => {
         if (patch.categoryId === 34 && opts) setNewLines((cur) => cur.map((l) => (l.tempId === tempId && l.categoryId === 34 ? { ...l, colorId: opts.colors[0]?.id || '' } : l)));
       });

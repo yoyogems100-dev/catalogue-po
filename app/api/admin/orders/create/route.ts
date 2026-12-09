@@ -1,4 +1,5 @@
 import { validateOrderSpecs } from '@/lib/validate-order-specs';
+import { linkOrderSizes } from '@/lib/link-order-sizes';
 import { normalizePhone } from '@/lib/phone';
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthed } from '@/lib/auth';
@@ -42,6 +43,8 @@ export async function POST(req: NextRequest) {
   if ('error' in orderDate) return NextResponse.json({ error: orderDate.error }, { status: 400 });
   const placedAt = orderDate.at;
 
+  // A size picked from the shape's full list is linked to the stone first.
+  try { await linkOrderSizes(cart as any, supabaseAdmin); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Could not add the size to this stone.' }, { status: 400 }); }
   try { cart = await validateOrderSpecs(cart, undefined, { allowQtyLater: true }); } catch(error) { return NextResponse.json({error:error instanceof Error?error.message:'Invalid order options'},{status:400}); }
   let customerId: number | null = null;
   let contactName: string | null = null;

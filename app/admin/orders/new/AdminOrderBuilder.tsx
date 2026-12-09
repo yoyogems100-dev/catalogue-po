@@ -356,7 +356,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   // the option went to has its own lists fetched afresh when next chosen.
   async function afterAdd(kind: AddKind, id: number, extra?: { shape?: { id: number }; categoryId?: number }) {
     const categoryId = pickCategoryId === 'all' ? ANY_CATEGORY_ID : pickCategoryId;
-    const res = await fetch(`/api/admin/categories/${categoryId}/options`);
+    const res = await fetch(`/api/admin/categories/${categoryId}/options?allSizes=1`);
     const data: Options | null = await res.json().catch(() => null);
     if (!data || !Array.isArray(data.sizes)) return;
     const pickedKeys = pickSizeIdxs.map((i) => sizeGroups[i]?.key).filter(Boolean);
@@ -416,7 +416,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
       setPickColorIds([]);
       if (categoryId === 'all') return; // loaded by the effect above
       setLoadingOptions(true);
-      const res = await fetch(`/api/admin/categories/${categoryId}/options`).catch(() => null);
+      const res = await fetch(`/api/admin/categories/${categoryId}/options?allSizes=1`).catch(() => null);
       data = res ? await res.json().catch(() => null) : null;
       setLoadingOptions(false);
       if (!data || !Array.isArray(data.sizes)) return;
