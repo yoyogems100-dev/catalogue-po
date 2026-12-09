@@ -124,7 +124,10 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
     .map((s) => ({ ...s, cats: s.cats.filter((c) => byCat.get(c.id)?.length) }))
     .filter((s) => s.cats.length);
   const rangeOf = new Map(sections.flatMap((s) => s.cats.map((c) => [c.id, c] as const)));
-  const nrows = (cid: string) => Math.ceil(byCat.get(cid)!.length / COLS);
+  // Tiles to print: a one-style range adds its extra views (lock, design close-ups) after it.
+  const tiles = new Map([...byCat].map(([id, l]) => [id, l.length === 1 && l[0].pdfMore?.length
+    ? [l[0], ...l[0].pdfMore.map((m) => ({ ...l[0], pdfThumb: m.thumb, name: m.label, swatch: '' }))] : l]));
+  const nrows = (cid: string) => Math.ceil(tiles.get(cid)!.length / COLS);
   const rowsFit = (T: number) => { const room = T - HB - PAD - TILE_H - BOT; return room < 0 ? 0 : Math.floor(room / RH) + 1; };
   const CONT_ROWS = Math.floor((CONT_TOP - TILE_H - BOT) / RH) + 1;
 
@@ -153,16 +156,16 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
       queue.shift(); final.push(cid);
       // A category of 1-2 styles shares its header row with the next small one in the section,
       // side by side, instead of each taking a full-width band over a mostly empty row.
-      const mate = byCat.get(cid)!.length <= SMALL ? queue.find((q) => byCat.get(q)!.length <= SMALL) : undefined;
+      const mate = tiles.get(cid)!.length <= SMALL ? queue.find((q) => tiles.get(q)!.length <= SMALL) : undefined;
       if (mate) {
         queue.splice(queue.indexOf(mate), 1); final.push(mate);
         const ytop = T - HB - PAD;
         page.ops.push({ kind: 'head', cat: cid, T, half: 0 }, { kind: 'head', cat: mate, T, half: 1 },
-          { kind: 'tiles', cat: cid, styles: byCat.get(cid)!, ytop }, { kind: 'tiles', cat: mate, styles: byCat.get(mate)!, ytop, x0: HALF_X });
+          { kind: 'tiles', cat: cid, styles: tiles.get(cid)!, ytop }, { kind: 'tiles', cat: mate, styles: tiles.get(mate)!, ytop, x0: HALF_X });
         T = ytop - TILE_H - GAP;
         continue;
       }
-      const ps = byCat.get(cid)!; const k = Math.min(rowsFit(T), nrows(cid)) * COLS;
+      const ps = tiles.get(cid)!; const k = Math.min(rowsFit(T), nrows(cid)) * COLS;
       page.ops.push({ kind: 'head', cat: cid, T });
       const ytop = T - HB - PAD;
       page.ops.push({ kind: 'tiles', cat: cid, styles: ps.slice(0, k), ytop });
@@ -224,7 +227,7 @@ export function picturesOf(plan: Plan) {
     const r = plan.rangeOf.get(id)!;
     const cv = coverOf(r, plan.byCat.get(id));
     if (cv) covers.add(cv);
-    for (const s of plan.byCat.get(id)!) { const t = s.pdfThumb || s.thumb; if (t) thumbs.add(t); if (s.swatch) swatches.add(s.swatch); }
+    for (const s of plan.byCat.get(id)!) { const t = s.pdfThumb || s.thumb; if (t) thumbs.add(t); if (s.swatch) swatches.add(s.swatch); for (const m of s.pdfMore || []) thumbs.add(m.thumb); }
   }
   return { covers: [...covers], thumbs: [...thumbs], swatches: [...swatches] };
 }
