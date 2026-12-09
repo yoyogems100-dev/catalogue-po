@@ -18,7 +18,7 @@ import { getStageSets, getCouriers, customerPin } from '@/lib/order-stages-serve
 // See app/admin/categories/page.tsx for why this is needed on every admin page.
 export const dynamic = 'force-dynamic';
 
-export default async function AdminOrderDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+export default async function AdminOrderDetailPage({ params: paramsPromise, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
   const params = await paramsPromise;
   const orderId = Number(params.id);
 
@@ -247,6 +247,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
         notes={notes || []}
         suppliers={suppliersFormatted}
         tallySuppliers={tallyOnlySuppliers}
+        startEditing={(await searchParams).edit === '1'}
         packetWeights={packetWeights}
         weightUnitOf={weightUnitOf}
       />

@@ -1803,6 +1803,15 @@ body:has(.po-summary-bar) .po-toast { bottom: calc(84px + env(safe-area-inset-bo
 .admin-order-supplier-all > span { font-weight: 500; color: var(--navy); }
 .admin-order-supplier-all > .icon-select { width: 240px; max-width: 100%; }
 .admin-order-supplier-all > small { flex-basis: 100%; font-size: 11px; color: #756e5c; }
+.admin-order-edit-all { margin-bottom: 10px; }
+/* One save for every open line; stays in reach while scrolling a long order. */
+.admin-order-save-bar {
+  position: sticky; bottom: 10px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  margin-top: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--gold); border-radius: 8px;
+  box-shadow: 0 8px 22px rgba(18,35,63,0.14); font-size: 12.5px;
+}
+.admin-order-save-bar > span { flex: 1 1 auto; font-weight: 500; color: var(--navy); }
+.admin-card-edit-link { align-self: flex-start; margin-top: 8px; }
 .admin-order-lines-table table { min-width: 1180px; }
 /* At phone width this 1180px table lives in a ~343px window, so entering a
    selling price means scrolling right until every column identifying the line

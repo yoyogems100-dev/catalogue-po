@@ -108,6 +108,7 @@ export default function OrderAdminClient({
   notes,
   suppliers,
   tallySuppliers = [],
+  startEditing = false,
   packetWeights = null,
   weightUnitOf = {}
 }: {
@@ -145,6 +146,8 @@ export default function OrderAdminClient({
   suppliers: { id: number; name: string; categoryIds: number[] }[];
   /** Creditor ledgers from the last Tally upload not saved as suppliers yet; saved on first pick. */
   tallySuppliers?: { name: string; country: string | null }[];
+  /** Open with every line in edit mode (the "Edit order" links use ?edit=1). */
+  startEditing?: boolean;
   packetWeights?: PacketWeightsValue | null;
   weightUnitOf?: Record<number, WeightUnit>;
 }) {
@@ -228,7 +231,6 @@ export default function OrderAdminClient({
     setEditingRowIds((cur) => new Set(cur).add(item.id));
     if (!loadedOptions[item.categoryId]) void loadOptions(item.categoryId);
   }
-  const [savingItems, setSavingItems] = useState(false);
   const [savingRowId, setSavingRowId] = useState<number | null>(null);
   const [removingRowId, setRemovingRowId] = useState<number | null>(null);
 
@@ -303,6 +305,14 @@ export default function OrderAdminClient({
       id = choice === 'all' ? null : choice;
       name = id ? supplierList.find((s) => s.id === id)?.name || 'this supplier' : '';
     }
+    // While lines are being edited, apply to every line here and let
+    // "Save changes" save it with the rest (a save now would refresh the page
+    // and drop the other unsaved edits).
+    if (editingRowIds.size > 0 || newLines.length > 0) {
+      setSupplierIds(Object.fromEntries(items.map((i) => [i.id, id || ''])));
+      setToast(id ? `${name} applied to all ${items.length} lines. Press Save changes to keep it.` : 'Supplier cleared on all lines. Press Save changes to keep it.');
+      return;
+    }
     if (id === orderSupplierId) return;
     const differing = items.filter((i) => i.supplierId && i.supplierId !== id).length;
     if (differing && !(await confirmAction(id ? `Use ${name} for all ${items.length} lines? ${differing} line${differing === 1 ? ' has' : 's have'} a different supplier now.` : `Remove the supplier from all ${items.length} lines?`, { label: id ? 'Use for all lines' : 'Remove' }))) return;
@@ -321,12 +331,102 @@ export default function OrderAdminClient({
     }
   }
   const [supplierIds, setSupplierIds] = useState<Record<number, number | ''>>(Object.fromEntries(items.map((i) => [i.id, i.supplierId || ''])));
+  // The whole-order supplier as it stands with unsaved edits.
+  const localLineSuppliers = [...new Set(items.map((i) => supplierIds[i.id] || 0))];
+  const localOrderSupplierId = localLineSuppliers.length === 1 && localLineSuppliers[0] ? localLineSuppliers[0] : null;
   useEffect(() => {
     setPrices(Object.fromEntries(items.map((i) => [i.id, i.unitPrice != null ? String(i.unitPrice) : ''])));
     setCostPrices(Object.fromEntries(items.map((i) => [i.id, i.costPrice != null ? String(i.costPrice) : ''])));
     setSupplierIds(Object.fromEntries(items.map((i) => [i.id, i.supplierId || ''])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
+
+  // ---- The whole order editable at once ----
+  const editingAll = items.length > 0 && items.every((i) => editingRowIds.has(i.id));
+  const hasOpenEdits = editingRowIds.size > 0 || newLines.length > 0;
+  const [savingAll, setSavingAll] = useState(false);
+  function startEditAll() {
+    setEditingRowIds(new Set(items.map((i) => i.id)));
+    for (const cid of new Set(items.map((i) => i.categoryId))) if (!loadedOptions[cid]) void loadOptions(cid);
+  }
+  // Declared after the effects that reset the editors when `items` changes,
+  // so ?edit=1 still opens with every line editable.
+  useEffect(() => {
+    if (startEditing) startEditAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  function cancelAllEdits() {
+    setQuantities(Object.fromEntries(items.map((i) => [i.id, i.quantity])));
+    setShapeIds(Object.fromEntries(items.filter((i) => i.shapeId).map((i) => [i.id, i.shapeId as number])));
+    setSizeIds(Object.fromEntries(items.filter((i) => i.sizeId).map((i) => [i.id, i.sizeId as number])));
+    setColorIds(Object.fromEntries(items.filter((i) => i.colorId).map((i) => [i.id, i.colorId as number])));
+    setPrices(Object.fromEntries(items.map((i) => [i.id, i.unitPrice != null ? String(i.unitPrice) : ''])));
+    setCostPrices(Object.fromEntries(items.map((i) => [i.id, i.costPrice != null ? String(i.costPrice) : ''])));
+    setSupplierIds(Object.fromEntries(items.map((i) => [i.id, i.supplierId || ''])));
+    setRowCategoryIds({});
+    setNewLines([]);
+    setEditingRowIds(new Set());
+  }
+  // One save for everything changed: line details (/edit, one call) and
+  // supplier/CP/SP (/prices, one call, only for lines that changed). Supplier
+  // and CP never go into a customer-visible note.
+  async function saveAllChanges() {
+    const updates: Record<string, unknown>[] = [];
+    const priceRows: { itemId: number; unitPrice: string; costPrice: string; supplierId: number | null }[] = [];
+    for (const item of items) {
+      if (editingRowIds.has(item.id)) {
+        const rowCategory = rowCategoryIds[item.id] ?? item.categoryId;
+        const categoryChanged = rowCategory !== item.categoryId;
+        const quantityChanged = quantities[item.id] !== item.quantity;
+        const shapeChanged = shapeIds[item.id] !== (item.shapeId ?? undefined);
+        const sizeChanged = sizeIds[item.id] !== (item.sizeId ?? undefined);
+        const colorChanged = colorIds[item.id] !== (item.colorId ?? undefined);
+        if ((categoryChanged || shapeChanged || sizeChanged || colorChanged) && (!shapeIds[item.id] || !sizeIds[item.id] || (!colorIds[item.id] && !(item.orderSpecs?.kind === 'rainbow' && !categoryChanged)))) {
+          setToast(`Choose the shape, size and colour for ${item.categoryName} ${item.shapeName} before saving.`);
+          return;
+        }
+        if (categoryChanged || quantityChanged || shapeChanged || sizeChanged || colorChanged) {
+          updates.push({
+            id: item.id,
+            quantity: quantities[item.id],
+            ...(categoryChanged ? { categoryId: rowCategory } : {}),
+            ...(shapeChanged ? { shapeId: shapeIds[item.id] } : {}),
+            ...(sizeChanged ? { sizeId: sizeIds[item.id] } : {}),
+            ...(colorChanged ? { colorId: colorIds[item.id] } : {})
+          });
+        }
+      }
+      const sp = (prices[item.id] ?? '').trim(), cp = (costPrices[item.id] ?? '').trim();
+      const supplier = supplierIds[item.id] || null;
+      if (sp !== (item.unitPrice != null ? String(item.unitPrice) : '') || cp !== (item.costPrice != null ? String(item.costPrice) : '') || supplier !== (item.supplierId || null)) {
+        priceRows.push({ itemId: item.id, unitPrice: sp, costPrice: cp, supplierId: supplier });
+      }
+    }
+    const newItems = newLines
+      .filter((l) => l.shapeId && l.sizeId && (l.colorId || l.orderSpecs?.kind === 'rainbow'))
+      .map((l) => ({ orderSpecs: l.orderSpecs, categoryId: l.categoryId, shapeId: l.shapeId, sizeId: l.sizeId, colorId: l.colorId, quantity: parseInt(l.quantity, 10) || 0 }));
+    if (newItems.length !== newLines.length) { setToast('Choose a shape, size and colour for each new line, or remove the unfinished line.'); return; }
+    if (!updates.length && !priceRows.length && !newItems.length) { cancelAllEdits(); setToast('No changes to save.'); return; }
+    setSavingAll(true);
+    try {
+      if (updates.length || newItems.length) {
+        const res = await fetch(`/api/admin/orders/${orderId}/edit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ updates, removedIds: [], newItems }) });
+        if (!res.ok) { const d = await res.json().catch(() => ({})); setToast(d.error || 'Line changes could not be saved. Nothing else was saved.'); return; }
+      }
+      if (priceRows.length) {
+        const res = await fetch(`/api/admin/orders/${orderId}/prices`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prices: priceRows }) });
+        if (!res.ok) { const d = await res.json().catch(() => ({})); setToast(d.error || 'Supplier, CP or SP could not be saved. Please review and retry.'); router.refresh(); return; }
+      }
+      const changed = new Set([...updates.map((u) => u.id as number), ...priceRows.map((p) => p.itemId)]).size + newItems.length;
+      setJustUpdated(true);
+      setToast(`Order saved: ${changed} line${changed === 1 ? '' : 's'} changed. Generate a fresh PDF to include the changes.`);
+      router.refresh();
+    } catch {
+      setToast('Connection failed. Please check the saved order before retrying.');
+    } finally {
+      setSavingAll(false);
+    }
+  }
   const [currentPdfUrl, setCurrentPdfUrl] = useState(pdfUrl);
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const [pdfPreview, setPdfPreview] = useState<PdfPreviewFile | null>(null);
@@ -522,26 +622,6 @@ export default function OrderAdminClient({
 
   function removeNewLine(tempId: string) {
     setNewLines(newLines.filter((l) => l.tempId !== tempId));
-  }
-
-  async function saveNewLines() {
-    const validNewItems = newLines
-      .filter((l) => l.shapeId && l.sizeId && (l.colorId || l.orderSpecs?.kind==='rainbow'))
-      // An empty quantity is saved as "Qty to confirm", to fill in later.
-      .map((l) => ({ orderSpecs:l.orderSpecs, categoryId: l.categoryId, shapeId: l.shapeId, sizeId: l.sizeId, colorId: l.colorId, quantity: parseInt(l.quantity, 10) || 0 }));
-
-    if (validNewItems.length !== newLines.length) { setToast('Choose a shape, size and colour for each new line, or remove the unfinished line. Category and quantity can wait.'); return; }
-    setSavingItems(true);
-    try {
-    const res = await fetch(`/api/admin/orders/${orderId}/edit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ updates: [], removedIds: [], newItems: validNewItems })
-    });
-    if (res.ok) { setNewLines([]); setJustUpdated(true); router.refresh(); }
-    else { const d = await res.json().catch(() => ({})); setToast(d.error || 'Failed to save new lines.'); }
-    } catch { setToast('Connection failed. Please check the saved order before retrying.'); }
-    finally { setSavingItems(false); }
   }
 
   // One row's full edit -- shape/size/color/quantity (order_items core fields,
@@ -788,7 +868,10 @@ export default function OrderAdminClient({
 
       <section style={{ marginBottom: 24 }}>
         <h3 style={{ fontSize: 14, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>Line items</h3>
-        <p style={{ fontSize: 11.5, color: '#756e5c', marginBottom: 8 }}>Supplier and cost price (CP) stay internal. Selling price (SP) is the customer price used in the PDF.</p>
+        <p style={{ fontSize: 11.5, color: '#756e5c', marginBottom: 8 }}>Supplier and cost price (CP) stay internal: never shown to the customer, in the PDF or in their order history. Selling price (SP) is the customer price used in the PDF.</p>
+        {items.length > 0 && !editingAll && (
+          <button type="button" className="btn admin-order-edit-all" onClick={startEditAll}>Edit order</button>
+        )}
         {items.length > 1 && (
           <div className="admin-order-supplier-all">
             <span>Supplier for the whole order</span>
@@ -797,14 +880,14 @@ export default function OrderAdminClient({
                 ...supplierList.map((s) => ({ id: s.id, name: s.name })),
                 ...tallyChoices.map((t, n) => ({ id: -(n + 1), name: `${t.name} · Tally${t.country ? ` (${t.country})` : ''}` }))
               ]}
-              value={orderSupplierId || 'all'}
+              value={(hasOpenEdits ? localOrderSupplierId : orderSupplierId) || 'all'}
               onChange={(v) => void setOrderSupplier(v)}
-              allLabel={savingOrderSupplier ? 'Saving…' : savedLineSuppliers.length > 1 ? 'Different per line' : 'Not assigned'}
+              allLabel={savingOrderSupplier ? 'Saving…' : (hasOpenEdits ? localLineSuppliers.length : savedLineSuppliers.length) > 1 ? 'Different per line' : 'Not assigned'}
               searchable
               onAddNew={(typed) => void setOrderSupplier({ typed })}
               addNewNoun="supplier"
             />
-            <small>Sets every line at once. A line can still be changed on its own.</small>
+            <small>{hasOpenEdits ? 'Applies to every line; saved with Save changes.' : 'Sets every line at once. A line can still be changed on its own.'}</small>
           </div>
         )}
         {orderCategories.length > 1 && (
@@ -830,7 +913,9 @@ export default function OrderAdminClient({
             return (
               <tr key={i.id}>
                 <td>
-                  <button
+                  {/* Several lines open: one "Save changes" for all of them (a
+                      single-line save would refresh and drop the others). */}
+                  {rowEditing && (editingRowIds.size > 1 || newLines.length > 0) ? null : <button
                     type="button"
                     className="btn-ghost"
                     aria-label={rowEditing ? `Save ${i.shapeName} ${i.sizeMm}mm ${i.colorName}` : `Edit ${i.shapeName} ${i.sizeMm}mm ${i.colorName}`}
@@ -839,7 +924,7 @@ export default function OrderAdminClient({
                     onClick={() => rowEditing ? saveRow(i) : startRowEdit(i)}
                   >
                     {savingRowId === i.id ? '…' : rowEditing ? '💾' : '✏️'}
-                  </button>
+                  </button>}
                 </td>
                 <td>
                   {rowEditing ? (
@@ -1045,15 +1130,17 @@ export default function OrderAdminClient({
           );
         })()}
 
+        {hasOpenEdits && (
+          <div className="admin-order-save-bar" role="region" aria-label="Unsaved order changes">
+            <span>{editingAll ? 'Editing the whole order' : `Editing ${editingRowIds.size + newLines.length} line${editingRowIds.size + newLines.length === 1 ? '' : 's'}`}</span>
+            <button type="button" className="btn" onClick={saveAllChanges} disabled={savingAll}>{savingAll ? 'Saving…' : 'Save changes'}</button>
+            <button type="button" className="btn-ghost" onClick={cancelAllEdits} disabled={savingAll}>Cancel</button>
+          </div>
+        )}
+
         <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <button type="button" className="btn-ghost" onClick={addNewLine}>+ Add line</button>
           <span style={{ fontSize: 11.5, color: '#756e5c' }}>Category and quantity are optional: leave them for later and edit the line any time.</span>
-          {newLines.length > 0 && (
-            <>
-              <button type="button" className="btn" onClick={saveNewLines} disabled={savingItems}>{savingItems ? 'Saving…' : 'Save new lines'}</button>
-              <button type="button" className="btn-ghost" onClick={() => setNewLines([])}>Cancel</button>
-            </>
-          )}
         </div>
 
         <PacketWeights
