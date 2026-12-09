@@ -185,6 +185,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
                 </dl>
                 {!!s.unpricedQuotes && <p>{s.unpricedQuotes} quotation lines need pricing</p>}
                 <span className="admin-card-open-label">Open order →</span>
+                <Link href={`/admin/orders/${o.id}?edit=1`} className="btn-ghost admin-card-edit-link" aria-label={`Edit order ${o.id}`}>Edit order</Link>
               </article>
             );
           })}
@@ -214,6 +215,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
                     <td><OrderRowStatus orderId={o.id} status={o.status} stages={stagesFor(stageSets, fromJaipur.has(o.id))} isQuotation={o.request_type === 'Request Quotation' || o.request_type === 'Mixed'} customerName={cust?.name || o.contact_name || null} customerPhone={cust?.phone || null} /></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <Link href={`/admin/orders/${o.id}`} aria-label={`Manage order ${o.id}`} className="btn-ghost" style={{ display: 'inline-block' }}>Manage &rarr;</Link>
+                      <Link href={`/admin/orders/${o.id}?edit=1`} aria-label={`Edit order ${o.id}`} className="btn-ghost" style={{ display: 'inline-block', marginLeft: 6 }}>Edit</Link>
                       <DeleteRowButton endpoint={`/api/admin/orders/${o.id}`} label={`Move order ${o.id} to bin`} confirmText={`Move order #${o.id} to the bin? You can restore it later from Admin → Bin.`} />
                     </td>
                   </tr>

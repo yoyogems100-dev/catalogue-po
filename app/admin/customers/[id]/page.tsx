@@ -103,7 +103,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
                     is a real button, and nesting it inside that whole-card
                     link would make clicking it also navigate away. */}
                 <CategoryChips names={summary?.categoryNames || []} />
-                <div className="admin-record-actions"><Link className="btn-ghost" href={`/admin/orders/${order.id}`}>View order</Link><Link className="btn-ghost" href={`/admin/orders/new?customer=${customer.id}&from=${order.id}`}>Repeat order</Link></div>
+                <div className="admin-record-actions"><Link className="btn-ghost" href={`/admin/orders/${order.id}`}>View order</Link><Link className="btn-ghost" href={`/admin/orders/${order.id}?edit=1`}>Edit order</Link><Link className="btn-ghost" href={`/admin/orders/new?customer=${customer.id}&from=${order.id}`}>Repeat order</Link></div>
               </article>
             );
           })}
