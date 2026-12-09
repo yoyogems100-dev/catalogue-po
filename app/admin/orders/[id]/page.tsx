@@ -1,4 +1,6 @@
 import { hasFulfilmentColumns, sentOf } from '@/lib/line-fulfilment';
+import { supplierKey } from '@/lib/china-tracking';
+import { tallySuppliers } from '@/lib/tally/suppliers';
 import { adminColorLabel, fetchAdminColorCodes } from '@/lib/color-admin-codes';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
@@ -19,6 +21,9 @@ export const dynamic = 'force-dynamic';
 export default async function AdminOrderDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
   const orderId = Number(params.id);
+
+  // Read alongside the queries below; only used for the supplier picker.
+  const tallyPromise = tallySuppliers();
 
   // Everything that needs only the order id is read in one parallel round
   // trip; the customer and the item lookups follow in a second. This page
@@ -48,7 +53,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
       .select('id, author_type, message, internal_only, created_at')
       .eq('order_id', orderId)
       .order('created_at', { ascending: true }),
-    supabaseAdmin.from('suppliers').select('id,name').order('name'),
+    supabaseAdmin.from('suppliers').select('id,name,tally_name').order('name'),
     supabaseAdmin.from('supplier_categories').select('supplier_id,category_id'),
     // Every category, so a line can be moved to another one (or given one later).
     supabaseAdmin.from('categories').select('id, name').order('num')
@@ -136,9 +141,17 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
   );
 
   const suppliersFormatted = (suppliers || []).map((supplier: any) => ({
-    ...supplier,
+    id: supplier.id,
+    name: supplier.name,
     categoryIds: (supplierCategoryLinks || []).filter((link: any) => link.supplier_id === supplier.id).map((link: any) => link.category_id),
   }));
+
+  // Creditor ledgers from the last Tally upload that aren't saved as suppliers
+  // yet: listed in each line's supplier picker and saved on first pick.
+  const savedKeys = new Set((suppliers || []).flatMap((s: any) => [s.name, s.tally_name]).filter(Boolean).map(supplierKey));
+  const tallyOnlySuppliers = (await tallyPromise)
+    .filter((t) => t.active && !savedKeys.has(supplierKey(t.name)) && !savedKeys.has(supplierKey(t.tally_name)))
+    .map((t) => ({ name: t.name, country: t.country }));
 
   const itemsFormatted = (items || []).map((it: any) => ({
     id: it.id,
@@ -233,6 +246,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise }: { 
         history={history || []}
         notes={notes || []}
         suppliers={suppliersFormatted}
+        tallySuppliers={tallyOnlySuppliers}
         packetWeights={packetWeights}
         weightUnitOf={weightUnitOf}
       />

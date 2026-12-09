@@ -473,7 +473,7 @@ export default function IconSelect(props: Props) {
               );
             })}
 
-            {filtered.length === 0 && <div className="icon-select-empty">No matches{props.onAddNew && search.trim() ? ` for “${search.trim()}”${props.addNewNoun === 'category' ? '' : ' in this category'}` : ''}.</div>}
+            {filtered.length === 0 && <div className="icon-select-empty">No matches{props.onAddNew && search.trim() ? ` for “${search.trim()}”${props.addNewNoun === 'category' || props.addNewNoun === 'supplier' ? '' : ' in this category'}` : ''}.</div>}
           </div>
           {props.onAddNew && (
             <button
