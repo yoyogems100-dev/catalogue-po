@@ -223,7 +223,7 @@ export function picturesOf(plan: Plan) {
     const r = plan.rangeOf.get(id)!;
     const cv = coverOf(r, plan.byCat.get(id));
     if (cv) covers.add(cv);
-    for (const s of plan.byCat.get(id)!) { if (s.thumb) thumbs.add(s.thumb); if (s.swatch) swatches.add(s.swatch); }
+    for (const s of plan.byCat.get(id)!) { const t = s.pdfThumb || s.thumb; if (t) thumbs.add(t); if (s.swatch) swatches.add(s.swatch); }
   }
   return { covers: [...covers], thumbs: [...thumbs], swatches: [...swatches] };
 }
