@@ -1194,6 +1194,7 @@ export default function OrderAdminClient({
           ))}
         </div>
       </section>
+      {hasOpenEdits && <div className="admin-order-save-bar-space" aria-hidden="true" />}
     </div>
   );
 }
