@@ -219,7 +219,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
             </React.Fragment>
           );
         })}
-        <T x={MX} y={tipY} s={`Tap any line to jump to it  ·  Search a colour, name or style code with Ctrl+F (Cmd+F on a Mac, or the search icon on a phone)  ·  Tap a photo to order on WhatsApp`} size={7.4} color={UMBER} width={W - 2 * MX} />
+        <T x={MX} y={tipY} s={`Tap any line to jump to it  ·  Search a colour, name or style code with Ctrl+F (Cmd+F on a Mac, or the search icon on a phone)  ·  Tap the green WhatsApp button by a category to order from it`} size={7.4} color={UMBER} width={W - 2 * MX} />
       </>
     );
   };
@@ -335,8 +335,6 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
 
   // ================= CATEGORY PAGES =================
   function Tile({ p, x, ytop }: { p: EffectiveStyle; x: number; ytop: number }) {
-    const r = plan.rangeOf.get(p.cat)!;
-    const order = waLink(opt.whatsapp, `Hi, I'd like to order ${p.sku} ${p.name} (${code(r.id)} ${r.name}).`);
     const sy = ytop - IMG - 4 - 11, ny = sy - 12;
     const words = [...p.colours, ...[...fams(p)].map((f) => FNAME[f]), p.style].join(' ');
     return (
@@ -344,7 +342,6 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
         <Box x={x} y={ytop - IMG} w={TW} h={IMG} style={{ backgroundColor: '#FFFFFF', borderWidth: 0.5, borderColor: IG, borderRadius: 4 }} />
         <Pic src={img[p.pdfThumb || p.thumb || '']} x={x} y={ytop - IMG} w={TW} h={IMG} pad={3} />
         {img[p.swatch || ''] ? <Image src={img[p.swatch!]} style={{ position: 'absolute', left: x, top: H - sy - 11, width: TW, height: 11, objectFit: 'fill', borderRadius: 5.5 }} /> : null}
-        <Hot href={order} x0={x} y0={sy} x1={x + TW} y1={ytop} />
         <View style={{ position: 'absolute', left: x, top: H - ny - ASC * 9.8, width: TW }}>
           <Text style={{ ...FONT.J5, fontSize: 9.8, color: INK, lineHeight: 1.14, maxLines: 2, textOverflow: 'ellipsis' }}>{p.name}</Text>
           <View style={{ flexDirection: 'row', marginTop: 1 }}>
@@ -360,9 +357,25 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
 
   // Header for one of two small categories side by side: same lines as Head, half the width, no cover photo
   // (its one or two photos sit right below).
+  // One WhatsApp button per category: sends the category code (customers add the style codes they want).
+  const WA_PATH = 'M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.87 9.87 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 18.15h-.01a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.11.82.83-3.04-.2-.31a8.22 8.22 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24a8.18 8.18 0 0 1 5.82 2.42 8.18 8.18 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.16.24-.64.8-.79.97-.14.16-.29.18-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43l-.47-.01c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.21.89 2.39 1.01 2.55.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.47-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.17-.47-.29Z';
+  function WaButton({ cid }: { cid: string }) {
+    const msg = `Hi, I'd like to order from ${code(cid)} ${name(cid)}. Style codes: `;
+    return (
+      <Link src={waLink(opt.whatsapp, msg)} style={{ textDecoration: 'none', position: 'absolute', right: 0, bottom: -1.5 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1FA855', borderRadius: 8, width: 86, height: 15 }}>
+          <Svg viewBox="0 0 24 24" style={{ width: 10, height: 10 }}><Path d={WA_PATH} fill="#FFFFFF" /></Svg>
+          <Text style={{ ...FONT.J6, fontSize: 7, color: '#FFFFFF', marginLeft: 4, lineHeight: 1.18, maxLines: 1 }}>{`WhatsApp ${code(cid)}`}</Text>
+        </View>
+      </Link>
+    );
+  }
+
   function HalfHead({ cid, T: top, first, half }: { cid: string; T: number; first: boolean; half: 0 | 1 }) {
     const cat = plan.rangeOf.get(cid)!, ps = byCat.get(cid)!, sec = plan.secOf.get(cid)!;
-    const left = half ? W / 2 : 0, pad = half ? 6 : MX, tw = W / 2 - pad - (half ? MX : 6);
+    // Tiles that print close-ups: a small cover shows the whole piece (the full header always has one).
+    const cov = ps.some((x) => x.pdfThumb) ? img[coverOf(cat, ps)] : '';
+    const left = half ? W / 2 : 0, pad = half ? 6 : MX, tw = W / 2 - pad - (half ? MX : 6) - (cov ? 80 : 0);
     return (
       <View style={{ position: 'absolute', left, top: H - top, width: W / 2, height: HB }} id={dest(`cat:${cid}`)}
         {...({ bookmark: { title: `${code(cid)}  ${cat.name}`, fit: false } } as object)}>
@@ -373,14 +386,20 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
           <Text style={{ ...FONT.J, fontSize: 7, color: MUTED, marginLeft: 8, lineHeight: 1.18 }}>{`${sec.cats.findIndex((c) => c.id === cid) + 1} of ${sec.cats.length}`}</Text>
         </View>
         <View style={{ position: 'absolute', left: pad, top: 30, width: tw }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', position: 'relative' }}>
             <Text style={{ ...FONT.J6, fontSize: 9, color: GOLDT, letterSpacing: 1.5, lineHeight: 1.18 }}>{code(cid)}</Text>
             <Text style={{ ...FONT.J5, fontSize: 8, color: NAVY, marginLeft: 10, lineHeight: 1.18 }}>{coloursWord(ps.length)}</Text>
+            <WaButton cid={cid} />
           </View>
-          <Text style={{ ...FONT.PF6, fontSize: 16, color: NAVY, lineHeight: 1.14, marginTop: 3, maxLines: 1, textOverflow: 'ellipsis' }}>{cat.name}</Text>
-          {cat.text ? <Text style={{ ...FONT.J, fontSize: 8.4, color: CHAR, lineHeight: 1.24, marginTop: 4, maxLines: 3, textOverflow: 'ellipsis' }}>{cat.text}</Text> : null}
+          <Text style={{ ...FONT.PF6, fontSize: cov ? 13.5 : 16, color: NAVY, lineHeight: 1.14, marginTop: 3, maxLines: cov ? 2 : 1, textOverflow: 'ellipsis' }}>{cat.name}</Text>
+          {cat.text ? <Text style={{ ...FONT.J, fontSize: 8.4, color: CHAR, lineHeight: 1.24, marginTop: 4, maxLines: cov ? 2 : 3, textOverflow: 'ellipsis' }}>{cat.text}</Text> : null}
           {cat.finish ? <Text style={{ ...FONT.J, fontSize: 7.4, color: UMBER, lineHeight: 1.18, marginTop: 2, maxLines: 1, textOverflow: 'ellipsis' }}>{`Finish: ${cat.finish}`}</Text> : null}
         </View>
+        {cov ? (
+          <View style={{ position: 'absolute', left: pad + tw + 8, top: 16, width: 72, height: 72, backgroundColor: IVORY, borderWidth: 0.6, borderColor: IG, borderRadius: 5, padding: 2.5 }}>
+            <Image src={cov} style={{ width: 67, height: 67, objectFit: 'contain' }} />
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -402,10 +421,11 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
           <Text style={{ ...FONT.J, fontSize: 7, color: MUTED, marginLeft: 8, lineHeight: 1.18 }}>{`${sec.cats.findIndex((c) => c.id === cid) + 1} of ${sec.cats.length}`}</Text>
         </View>
         <View style={{ position: 'absolute', left: MX, top: 30, width: tw }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', position: 'relative' }}>
             <Text style={{ ...FONT.J6, fontSize: 9, color: GOLDT, letterSpacing: 1.5, lineHeight: 1.18 }}>{code(cid)}</Text>
             <Text style={{ ...FONT.J5, fontSize: 8, color: NAVY, marginLeft: 10, lineHeight: 1.18 }}>{chip}</Text>
             {sm && sm !== `${ps.length} solid` ? <Text style={{ ...FONT.J, fontSize: 8, color: UMBER, marginLeft: 6, lineHeight: 1.18 }}>{`· ${sm}`}</Text> : null}
+            <WaButton cid={cid} />
           </View>
           <Text style={{ ...FONT.PF6, fontSize: 18, color: NAVY, lineHeight: 1.14, marginTop: 3, maxLines: 1, textOverflow: 'ellipsis' }}>{cat.name}</Text>
           {cat.text ? <Text style={{ ...FONT.J, fontSize: 8.8, color: CHAR, lineHeight: 1.24, marginTop: 4, maxLines: 2, textOverflow: 'ellipsis' }}>{cat.text}</Text> : null}
@@ -455,8 +475,8 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
       <T x={W / 2} y={H - 330} s="How to order" f="PF" size={34} color={IVORY} align="c" />
       <Line x0={W / 2 - 30} x1={W / 2 + 30} y={H - 352} color={GOLDS} />
       {([
-        ['1', 'Pick your styles', 'Note the style code under each photo, such as Y10-05, or tap the photo.'],
-        ['2', 'Send them on WhatsApp', `Tapping a photo opens WhatsApp with that style ready to send. Or message ${phone.replace(/ /g, '\u00A0')} with your codes and quantities.`],
+        ['1', 'Pick your styles', 'Note the style code under each photo, such as Y10-05.'],
+        ['2', 'Send them on WhatsApp', `Tap the green WhatsApp button by any category: it opens a chat with that category code ready. Add your style codes and quantities, or message ${phone.replace(/ /g, '\u00A0')}.`],
         ['3', 'We confirm', 'We reply with availability, prices and delivery time for your order.']
       ] as const).map(([n, a, b], i) => {
         const y = H - 410 - i * 70;

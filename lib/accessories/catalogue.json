@@ -141,10 +141,11 @@
    "finish": "Gold-tone buckle",
    "views": [
     "Full length",
+    "Leather grain close-up",
     "Buckle close-up",
     "All colours"
    ],
-   "cover": "/po/accessories/f/a5fc23b9004ba240.jpg"
+   "cover": "/po/accessories/f/d6c31751d7194e1a.jpg"
   },
   {
    "id": "y16",
@@ -846,7 +847,7 @@
     "Pattern close-up",
     "All designs"
    ],
-   "cover": "/po/accessories/f/211b1f556ae04610.jpg"
+   "cover": "/po/accessories/f/4b2a6f6937e51bf0.jpg"
   },
   {
    "id": "y13",
@@ -1086,7 +1087,7 @@
     "Clasp & extender",
     "All colours"
    ],
-   "cover": "/po/accessories/f/13e701a36dfc6ed9.jpg"
+   "cover": "/po/accessories/f/d95ed293be33caa2.jpg"
   },
   {
    "id": "y11",
@@ -1150,6 +1151,7 @@
    "finish": "Gold-tone box clasp",
    "views": [
     "Full view",
+    "Strands close-up",
     "Clasp"
    ],
    "cover": "/po/accessories/f/874873f01c5d447b.jpg"
@@ -1230,6 +1232,7 @@
    "finish": "Gold-tone tube clasp",
    "views": [
     "Full view",
+    "Pattern close-up",
     "Tube clasp",
     "All colours"
    ],
@@ -1247,7 +1250,7 @@
     "Clasp & extender",
     "All colours"
    ],
-   "cover": "/po/accessories/f/e6b2647c7a51f4d1.jpg"
+   "cover": "/po/accessories/f/ee23f04461c2916a.jpg"
   },
   {
    "id": "y66b",
@@ -1261,7 +1264,7 @@
     "Clasp & extender",
     "All colours"
    ],
-   "cover": "/po/accessories/f/aa59b314dd93c4ff.jpg"
+   "cover": "/po/accessories/f/e636970443f474d3.jpg"
   },
   {
    "id": "y66k",
@@ -1275,7 +1278,7 @@
     "Clasp & extender",
     "All colours"
    ],
-   "cover": "/po/accessories/f/14cd1879229cecc3.jpg"
+   "cover": "/po/accessories/f/87af1f1d8c2f09da.jpg"
   },
   {
    "id": "y66w",
@@ -1492,7 +1495,7 @@
     "Clasp & caps",
     "All colours"
    ],
-   "cover": "/po/accessories/f/ff1b98384832ae23.jpg"
+   "cover": "/po/accessories/f/960ae19703d23c7c.jpg"
   },
   {
    "id": "y39p",
@@ -14456,7 +14459,7 @@
    "sku": "Y51-01",
    "cat": "y51",
    "code": "RED",
-   "name": "Red",
+   "name": "Red (2 widths)",
    "style": "Solid",
    "colours": [
     "Red leather",
@@ -14471,7 +14474,7 @@
    "families": [
     "Red & Orange"
    ],
-   "thumb": "/po/accessories/t/2693556e617e8ada.webp",
+   "thumb": "/po/accessories/t/b9eb464161ca8914.webp",
    "swatch": "/po/accessories/f/e9fa0e624a3801b2.webp"
   },
   {
@@ -26045,6 +26048,7 @@
     "Yellow & Gold"
    ],
    "thumb": "/po/accessories/t/6ff41574f7e3cdca.webp",
+   "pdfThumb": "/po/accessories/t/3e6d11011bc01abf.webp",
    "swatch": "/po/accessories/f/64ffd86459eef003.webp"
   },
   {
@@ -26063,6 +26067,7 @@
     "grey"
    ],
    "thumb": "/po/accessories/t/1c49bb210265c073.webp",
+   "pdfThumb": "/po/accessories/t/baa60b38ed4b3ac8.webp",
    "swatch": "/po/accessories/f/b1aa5c82b6e24938.webp"
   },
   {
@@ -26117,6 +26122,7 @@
     "Yellow & Gold"
    ],
    "thumb": "/po/accessories/t/eb6a27455102142d.webp",
+   "pdfThumb": "/po/accessories/t/85a6b800382adf38.webp",
    "swatch": "/po/accessories/f/1d0ef047ebe907a2.webp"
   },
   {
@@ -26826,6 +26832,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/51bd84fc725ff414.webp",
+   "pdfThumb": "/po/accessories/t/4c0c4d7c7f394025.webp",
    "swatch": "/po/accessories/f/f3843db334052b68.webp"
   },
   {
@@ -26850,6 +26857,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/bcdc524e13d9f71c.webp",
+   "pdfThumb": "/po/accessories/t/9e2884d7b1c0895b.webp",
    "swatch": "/po/accessories/f/8791437f69f72f8b.webp"
   },
   {
@@ -26876,6 +26884,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/840067fe60323445.webp",
+   "pdfThumb": "/po/accessories/t/73a00264c29b4269.webp",
    "swatch": "/po/accessories/f/a7e3e4c6b0ef4858.webp"
   },
   {
@@ -26900,6 +26909,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/ee02c3379a13a7e3.webp",
+   "pdfThumb": "/po/accessories/t/638f46d61ef4b5bd.webp",
    "swatch": "/po/accessories/f/06a4f0850f9a8a9e.webp"
   },
   {
@@ -26926,6 +26936,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/5ce4069ed2a36463.webp",
+   "pdfThumb": "/po/accessories/t/d19501fe3238b0bf.webp",
    "swatch": "/po/accessories/f/f009913d5f57c2bf.webp"
   },
   {
@@ -26950,6 +26961,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/36dc6f60a974c111.webp",
+   "pdfThumb": "/po/accessories/t/37d1d9ac6eb98224.webp",
    "swatch": "/po/accessories/f/ef141109c2c25a70.webp"
   },
   {
@@ -26976,6 +26988,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/24526f0bfcf869f1.webp",
+   "pdfThumb": "/po/accessories/t/a4f0edab24679183.webp",
    "swatch": "/po/accessories/f/ff175d2253f2076a.webp"
   },
   {
@@ -27002,6 +27015,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/edfe384cb791a788.webp",
+   "pdfThumb": "/po/accessories/t/f0ba6ad9dc47159c.webp",
    "swatch": "/po/accessories/f/a9c9b568ccf1dda1.webp"
   },
   {
@@ -27028,6 +27042,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/2075aa58d4cbd7e0.webp",
+   "pdfThumb": "/po/accessories/t/a6cc2b58622d0eb6.webp",
    "swatch": "/po/accessories/f/7c5468946e6e5cb9.webp"
   },
   {
@@ -27054,6 +27069,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/e5452828a1225c50.webp",
+   "pdfThumb": "/po/accessories/t/a2624f727d4a20cd.webp",
    "swatch": "/po/accessories/f/43d9c1dab9d752ab.webp"
   },
   {
@@ -27080,6 +27096,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/1bb339728fefbd5b.webp",
+   "pdfThumb": "/po/accessories/t/4e2e9569977b5955.webp",
    "swatch": "/po/accessories/f/53e8e9ba651b20d2.webp"
   },
   {
@@ -27106,6 +27123,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/940ecd9277814a31.webp",
+   "pdfThumb": "/po/accessories/t/89b44cfa0d16bb21.webp",
    "swatch": "/po/accessories/f/fc2062dbcfd43bac.webp"
   },
   {
@@ -27132,6 +27150,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/b9983e69d3d800ba.webp",
+   "pdfThumb": "/po/accessories/t/1c0914a0e2831d99.webp",
    "swatch": "/po/accessories/f/b15012300c32adea.webp"
   },
   {
@@ -27155,6 +27174,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/969ef86313f8baa4.webp",
+   "pdfThumb": "/po/accessories/t/5880959b1808285e.webp",
    "swatch": "/po/accessories/f/5b47643b765773b2.webp"
   },
   {
@@ -27181,6 +27201,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/a70424e8ee8733d2.webp",
+   "pdfThumb": "/po/accessories/t/dbb54db058803046.webp",
    "swatch": "/po/accessories/f/940dbfb59c41decf.webp"
   },
   {
@@ -27207,6 +27228,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/e60895f511d0ef72.webp",
+   "pdfThumb": "/po/accessories/t/941a3be6bb4a2504.webp",
    "swatch": "/po/accessories/f/4346e755caa85bcf.webp"
   },
   {
@@ -27233,6 +27255,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/0e59f94774515f25.webp",
+   "pdfThumb": "/po/accessories/t/50c7223389a0ad65.webp",
    "swatch": "/po/accessories/f/79277c0ab3d9a423.webp"
   },
   {
@@ -27259,6 +27282,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/cdd7c8cc7d9b7cbc.webp",
+   "pdfThumb": "/po/accessories/t/9da5dafb4fc22bd5.webp",
    "swatch": "/po/accessories/f/3daca0fddea3d86a.webp"
   },
   {
@@ -27285,6 +27309,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/dfbbedee83d99276.webp",
+   "pdfThumb": "/po/accessories/t/dc6ff0c7bc750abd.webp",
    "swatch": "/po/accessories/f/d2562ec1ee67c24e.webp"
   },
   {
@@ -27309,6 +27334,7 @@
     "multi"
    ],
    "thumb": "/po/accessories/t/5c6ec51aa759a125.webp",
+   "pdfThumb": "/po/accessories/t/72335cf51cbfe968.webp",
    "swatch": "/po/accessories/f/d768f38ac7463fb0.webp"
   },
   {

@@ -139,6 +139,7 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
   for (const s of sections) {
     const queue = s.cats.map((c) => c.id), final: string[] = [];
     if (!page || T >= H || rowsFit(T) < Math.min(2, nrows(queue[0]))) { page = { sec: s, ops: [] }; catPages.push(page); T = H; }
+    else page.sec = s; // the page is mostly the new section: its footer names that one
     while (queue.length) {
       let cid = queue[0];
       if (T < H) {
