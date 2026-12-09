@@ -15,7 +15,12 @@ import { useLayoutEffect, useState, type CSSProperties, type RefObject } from 'r
 const MIN_PANEL = 280;
 const MAX_PANEL = 420;
 
-export function useDropdownBounds(open: boolean, root: RefObject<HTMLDivElement | null>) {
+/**
+ * `fixed`: pin the panel to the screen instead of its trigger's box, for a
+ * picker inside a scrolling container (the admin order-line table) that would
+ * otherwise cut the list off and leave only its search box showing.
+ */
+export function useDropdownBounds(open: boolean, root: RefObject<HTMLDivElement | null>, fixed = false) {
   const [style, setStyle] = useState<CSSProperties>({});
   useLayoutEffect(() => {
     if (!open) return;
@@ -33,6 +38,19 @@ export function useDropdownBounds(open: boolean, root: RefObject<HTMLDivElement 
       const width = Math.min(Math.max(anchorWidth, MIN_PANEL), MAX_PANEL, available);
       const anchorLeft = trigger ? trigger.getBoundingClientRect().left : rect.left;
       const left = Math.max(start, Math.min(anchorLeft, end - width));
+      if (fixed) {
+        const anchor = (trigger || root.current).getBoundingClientRect();
+        const viewportHeight = window.innerHeight;
+        const below = viewportHeight - anchor.bottom - 12;
+        const above = anchor.top - 12;
+        const up = below < 220 && above > below;
+        const maxHeight = Math.max(120, Math.min(320, (up ? above : below) - 4));
+        setStyle({
+          position: 'fixed', width, minWidth: 0, maxWidth: 'none', left, right: 'auto', transform: 'none', marginTop: 0, maxHeight,
+          ...(up ? { top: 'auto', bottom: viewportHeight - anchor.top + 4 } : { top: anchor.bottom + 4, bottom: 'auto' })
+        });
+        return;
+      }
       setStyle({ width, minWidth: 0, maxWidth: 'none', left: left - rect.left, right: 'auto', transform: 'none' });
     };
     update();
@@ -49,7 +67,7 @@ export function useDropdownBounds(open: boolean, root: RefObject<HTMLDivElement 
       window.visualViewport?.removeEventListener('resize', update);
       window.visualViewport?.removeEventListener('scroll', update);
     };
-  }, [open, root]);
+  }, [open, root, fixed]);
 
   // On a phone the list opens near the bottom of the screen, where the fixed
   // "Your requirement" bar covers it -- the buyer saw one option and had to
@@ -57,7 +75,7 @@ export function useDropdownBounds(open: boolean, root: RefObject<HTMLDivElement 
   // the whole panel sits above anything pinned to the bottom, without pushing
   // the trigger itself off the top.
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || fixed) return; // a fixed panel is already placed on screen
     const frame = requestAnimationFrame(() => {
       const el = root.current;
       const panel = el?.querySelector<HTMLElement>(':scope > .icon-select-panel, :scope > .ms-panel');
@@ -71,6 +89,6 @@ export function useDropdownBounds(open: boolean, root: RefObject<HTMLDivElement 
       if (by > 0) window.scrollBy({ top: by, behavior: 'smooth' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, root]);
+  }, [open, root, fixed]);
   return style;
 }

@@ -63,6 +63,8 @@ type CommonProps = {
   onAddNew?: (typed: string) => void;
   /** The thing being added, for the row's text: "shape", "color", "size". */
   addNewNoun?: string;
+  /** Pin the open list to the screen, for a picker inside a scrolling table that would clip it. */
+  fixedPanel?: boolean;
 };
 
 type SingleProps = CommonProps & {
@@ -139,7 +141,7 @@ export default function IconSelect(props: Props) {
   const [orderSnapshot, setOrderSnapshot] = useState<number[] | null>(null);
   const openedRef = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const panelStyle = useDropdownBounds(open, rootRef);
+  const panelStyle = useDropdownBounds(open, rootRef, !!props.fixedPanel);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listboxRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
