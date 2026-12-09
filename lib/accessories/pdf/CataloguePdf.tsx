@@ -363,9 +363,8 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
     const msg = `Hi, I'd like to order from ${code(cid)} ${name(cid)}. Style codes: `;
     return (
       <Link src={waLink(opt.whatsapp, msg)} style={{ textDecoration: 'none', position: 'absolute', right: 0, bottom: -1.5 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1FA855', borderRadius: 8, width: 86, height: 15 }}>
-          <Svg viewBox="0 0 24 24" style={{ width: 10, height: 10 }}><Path d={WA_PATH} fill="#FFFFFF" /></Svg>
-          <Text style={{ ...FONT.J6, fontSize: 7, color: '#FFFFFF', marginLeft: 4, lineHeight: 1.18, maxLines: 1 }}>{`WhatsApp ${code(cid)}`}</Text>
+        <View style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: '#1FA855', borderRadius: 9, width: 18, height: 18 }}>
+          <Svg viewBox="0 0 24 24" style={{ width: 11.5, height: 11.5 }}><Path d={WA_PATH} fill="#FFFFFF" /></Svg>
         </View>
       </Link>
     );
@@ -460,7 +459,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
               </React.Fragment>
             );
           }
-          return op.styles.map((s, k) => <Tile key={`${j}-${s.sku}`} p={s} x={MX + (op.x0 || 0) + (k % COLS) * (TW + GUT)} ytop={op.ytop - Math.floor(k / COLS) * RH} />);
+          return op.styles.map((s, k) => <Tile key={`${j}-${k}-${s.sku}`} p={s} x={MX + (op.x0 || 0) + (k % COLS) * (TW + GUT)} ytop={op.ytop - Math.floor(k / COLS) * RH} />);
         })}
         <Footer n={n} section={p.sec} />
       </PageA4>

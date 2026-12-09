@@ -1137,6 +1137,7 @@
    "finish": "Push clasp",
    "views": [
     "Full view",
+    "Angled view, flat band",
     "Collar close-up",
     "Clasp",
     "All colours"
@@ -7105,6 +7106,16 @@
     "Yellow & Gold"
    ],
    "thumb": "/po/accessories/t/31868d6cfaa73a45.webp",
+   "pdfMore": [
+    {
+     "thumb": "/po/accessories/t/5b809d19c356f546.webp",
+     "label": "Side view"
+    },
+    {
+     "thumb": "/po/accessories/t/120eec58d75e080d.webp",
+     "label": "Top view"
+    }
+   ],
    "swatch": "/po/accessories/f/a31a33c1f6f5da7c.webp"
   },
   {
@@ -14085,6 +14096,16 @@
     "Blue & Teal"
    ],
    "thumb": "/po/accessories/t/f52e7a9435114463.webp",
+   "pdfMore": [
+    {
+     "thumb": "/po/accessories/t/5e8fae9120d6805c.webp",
+     "label": "Bunny close-up"
+    },
+    {
+     "thumb": "/po/accessories/t/b52533bb9fe218ba.webp",
+     "label": "Clasp"
+    }
+   ],
    "swatch": "/po/accessories/f/3e85ba741fbcc793.webp"
   },
   {
@@ -17072,6 +17093,16 @@
     "Pink & Berry"
    ],
    "thumb": "/po/accessories/t/e264bc3d26c25efe.webp",
+   "pdfMore": [
+    {
+     "thumb": "/po/accessories/t/e1c06777e38694d6.webp",
+     "label": "Pavé bead close-up"
+    },
+    {
+     "thumb": "/po/accessories/t/51b831d7c2c3f9f0.webp",
+     "label": "Slider close-up"
+    }
+   ],
    "swatch": "/po/accessories/f/b1d06bb657332017.webp"
   },
   {
@@ -17090,6 +17121,16 @@
     "Yellow & Gold"
    ],
    "thumb": "/po/accessories/t/995af33caef1fa0d.webp",
+   "pdfMore": [
+    {
+     "thumb": "/po/accessories/t/c70dbaa2b72234d4.webp",
+     "label": "Clasp close-up"
+    },
+    {
+     "thumb": "/po/accessories/t/878a1ffa773a5b85.webp",
+     "label": "Stacked"
+    }
+   ],
    "swatch": "/po/accessories/f/b1bc77ccd1257307.webp"
   },
   {
@@ -26086,7 +26127,8 @@
     "Yellow & Gold"
    ],
    "thumb": "/po/accessories/t/a7da1f70b987df40.webp",
-   "swatch": "/po/accessories/f/51195453b3a21ef4.webp"
+   "pdfThumb": "/po/accessories/t/85bf7e2bedce7e1f.webp",
+   "swatch": "/po/accessories/f/e4e4ce8001fbc1aa.webp"
   },
   {
    "sku": "Y48-02",
@@ -26104,7 +26146,8 @@
     "grey"
    ],
    "thumb": "/po/accessories/t/e191e4e829b174fd.webp",
-   "swatch": "/po/accessories/f/e2556e452efac7d7.webp"
+   "pdfThumb": "/po/accessories/t/2e96f7283c4fe6aa.webp",
+   "swatch": "/po/accessories/f/31e23b9ba4ceaeea.webp"
   },
   {
    "sku": "Y84-01",
@@ -26123,6 +26166,16 @@
    ],
    "thumb": "/po/accessories/t/eb6a27455102142d.webp",
    "pdfThumb": "/po/accessories/t/85a6b800382adf38.webp",
+   "pdfMore": [
+    {
+     "thumb": "/po/accessories/t/eb6a27455102142d.webp",
+     "label": "Full view"
+    },
+    {
+     "thumb": "/po/accessories/t/2b9174132870b94c.webp",
+     "label": "Clasp"
+    }
+   ],
    "swatch": "/po/accessories/f/1d0ef047ebe907a2.webp"
   },
   {
@@ -26177,6 +26230,16 @@
     "grey"
    ],
    "thumb": "/po/accessories/t/886f88015bbc29df.webp",
+   "pdfMore": [
+    {
+     "thumb": "/po/accessories/t/24e5b860c23fd576.webp",
+     "label": "Cable close-up"
+    },
+    {
+     "thumb": "/po/accessories/t/d762ed6a686ed430.webp",
+     "label": "Crystal horseshoe clasp"
+    }
+   ],
    "swatch": "/po/accessories/f/52cc4a0cc7ddb6ef.webp"
   },
   {
