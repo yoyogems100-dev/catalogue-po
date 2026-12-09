@@ -856,6 +856,7 @@ export default function OrderAdminClient({
                       searchable
                       onAddNew={(typed) => void pickNewSupplier(i.id, typed)}
                       addNewNoun="supplier"
+                      fixedPanel
                     />
                   ) : (
                     supplierList.find((s) => s.id === supplierIds[i.id])?.name || 'Not assigned'
