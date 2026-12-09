@@ -10,7 +10,20 @@ export async function PATCH(req: NextRequest, { params: paramsPromise }: { param
   catalogueChanged();
 
   const orderId = Number(params.id);
-  const { prices } = await req.json();
+  const body = await req.json();
+  const { prices } = body;
+
+  // { supplierForAll: id | null } -- one supplier on every line of the order.
+  // Only supplier_id changes; prices are left as they are.
+  if (body && 'supplierForAll' in body) {
+    const raw = body.supplierForAll;
+    const supplierId = raw === null || raw === '' ? null : Number(raw);
+    if (supplierId !== null && !(Number.isSafeInteger(supplierId) && supplierId > 0)) return NextResponse.json({ error: 'Choose a valid supplier.' }, { status: 400 });
+    if (!Number.isSafeInteger(orderId) || orderId <= 0) return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+    const { error } = await supabaseAdmin.from('order_items').update({ supplier_id: supplierId }).eq('order_id', orderId);
+    if (error) return NextResponse.json({ error: 'Could not set the supplier on every line.' }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
 
   if (!Array.isArray(prices) || prices.length === 0 || prices.some(p =>
     !Number.isSafeInteger(p?.itemId) || p.itemId <= 0 ||

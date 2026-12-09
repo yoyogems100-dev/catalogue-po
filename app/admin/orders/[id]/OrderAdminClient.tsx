@@ -262,21 +262,62 @@ export default function OrderAdminClient({
   const tallyChoices = tallySuppliers.filter((t) => !savedSupplierNames.has(t.name.toLowerCase()));
   const [addingSupplier, setAddingSupplier] = useState(false);
   // Saves a supplier by name (a Tally ledger, or a new name typed in the
-  // search box) and assigns it to the line. The server returns the existing
-  // supplier when the name is already saved, so nothing is duplicated.
-  async function pickNewSupplier(itemId: number, typed: string) {
+  // search box). The server returns the existing supplier when the name is
+  // already saved, so nothing is duplicated.
+  async function resolveSupplier(typed: string): Promise<{ id: number; name: string; existing?: boolean; fromTally?: boolean } | null> {
     const name = (typed || window.prompt('New supplier name') || '').trim();
-    if (!name || addingSupplier) return;
+    if (!name || addingSupplier) return null;
     setAddingSupplier(true);
     try {
       const res = await fetch('/api/admin/suppliers/quick-add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.id) { setToast(d.error || 'Could not add the supplier.'); return; }
+      if (!res.ok || !d.id) { setToast(d.error || 'Could not add the supplier.'); return null; }
       setAddedSuppliers((list) => list.some((a) => a.id === d.id) ? list : [...list, { id: d.id, name: d.name }]);
-      setSupplierIds((ids) => ({ ...ids, [itemId]: d.id }));
-      setToast(d.existing ? `${d.name} picked.` : `${d.name} added as a supplier${d.fromTally ? ' from Tally' : ''}. Save the line to keep it.`);
+      return d;
+    } catch {
+      setToast('Connection failed. Please retry.');
+      return null;
     } finally {
       setAddingSupplier(false);
+    }
+  }
+  async function pickNewSupplier(itemId: number, typed: string) {
+    const d = await resolveSupplier(typed);
+    if (!d) return;
+    setSupplierIds((ids) => ({ ...ids, [itemId]: d.id }));
+    setToast(d.existing ? `${d.name} picked. Save the line to keep it.` : `${d.name} added as a supplier${d.fromTally ? ' from Tally' : ''}. Save the line to keep it.`);
+  }
+  // One supplier for every line of the order (most orders go to one
+  // supplier). Saved straight away; only the supplier changes, never prices.
+  const savedLineSuppliers = [...new Set(items.map((i) => i.supplierId || 0))];
+  const orderSupplierId = savedLineSuppliers.length === 1 && savedLineSuppliers[0] ? savedLineSuppliers[0] : null;
+  const [savingOrderSupplier, setSavingOrderSupplier] = useState(false);
+  async function setOrderSupplier(choice: number | 'all' | { typed: string }) {
+    let id: number | null; let name = '';
+    if (typeof choice === 'object') {
+      const d = await resolveSupplier(choice.typed); if (!d) return; id = d.id; name = d.name;
+    } else if (typeof choice === 'number' && choice < 0) {
+      const t = tallyChoices[-choice - 1]; if (!t) return;
+      const d = await resolveSupplier(t.name); if (!d) return; id = d.id; name = d.name;
+    } else {
+      id = choice === 'all' ? null : choice;
+      name = id ? supplierList.find((s) => s.id === id)?.name || 'this supplier' : '';
+    }
+    if (id === orderSupplierId) return;
+    const differing = items.filter((i) => i.supplierId && i.supplierId !== id).length;
+    if (differing && !(await confirmAction(id ? `Use ${name} for all ${items.length} lines? ${differing} line${differing === 1 ? ' has' : 's have'} a different supplier now.` : `Remove the supplier from all ${items.length} lines?`, { label: id ? 'Use for all lines' : 'Remove' }))) return;
+    setSavingOrderSupplier(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/prices`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplierForAll: id }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setToast(d.error || 'Could not set the supplier.'); return; }
+      setSupplierIds(Object.fromEntries(items.map((i) => [i.id, id || ''])));
+      setToast(id ? `${name} set as the supplier for all ${items.length} lines.` : 'Supplier removed from all lines.');
+      router.refresh();
+    } catch {
+      setToast('Connection failed. Please check the order before retrying.');
+    } finally {
+      setSavingOrderSupplier(false);
     }
   }
   const [supplierIds, setSupplierIds] = useState<Record<number, number | ''>>(Object.fromEntries(items.map((i) => [i.id, i.supplierId || ''])));
@@ -748,6 +789,24 @@ export default function OrderAdminClient({
       <section style={{ marginBottom: 24 }}>
         <h3 style={{ fontSize: 14, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>Line items</h3>
         <p style={{ fontSize: 11.5, color: '#756e5c', marginBottom: 8 }}>Supplier and cost price (CP) stay internal. Selling price (SP) is the customer price used in the PDF.</p>
+        {items.length > 1 && (
+          <div className="admin-order-supplier-all">
+            <span>Supplier for the whole order</span>
+            <IconSelect
+              options={[
+                ...supplierList.map((s) => ({ id: s.id, name: s.name })),
+                ...tallyChoices.map((t, n) => ({ id: -(n + 1), name: `${t.name} · Tally${t.country ? ` (${t.country})` : ''}` }))
+              ]}
+              value={orderSupplierId || 'all'}
+              onChange={(v) => void setOrderSupplier(v)}
+              allLabel={savingOrderSupplier ? 'Saving…' : savedLineSuppliers.length > 1 ? 'Different per line' : 'Not assigned'}
+              searchable
+              onAddNew={(typed) => void setOrderSupplier({ typed })}
+              addNewNoun="supplier"
+            />
+            <small>Sets every line at once. A line can still be changed on its own.</small>
+          </div>
+        )}
         {orderCategories.length > 1 && (
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, marginBottom: 10 }}>
             Category

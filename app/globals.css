@@ -1799,6 +1799,10 @@ body:has(.po-summary-bar) .po-toast { bottom: calc(84px + env(safe-area-inset-bo
 .admin-price-pair select { width: 58px; min-width: 58px; padding-inline: 5px; }
 .admin-price-pair input { width: 82px; min-width: 82px; }
 .admin-order-lines-table { max-width: 100%; overflow-x: auto; padding-bottom: 4px; }
+.admin-order-supplier-all { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; font-size: 12.5px; }
+.admin-order-supplier-all > span { font-weight: 500; color: var(--navy); }
+.admin-order-supplier-all > .icon-select { width: 240px; max-width: 100%; }
+.admin-order-supplier-all > small { flex-basis: 100%; font-size: 11px; color: #756e5c; }
 .admin-order-lines-table table { min-width: 1180px; }
 /* At phone width this 1180px table lives in a ~343px window, so entering a
    selling price means scrolling right until every column identifying the line
