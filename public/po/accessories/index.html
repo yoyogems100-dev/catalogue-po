@@ -2643,6 +2643,14 @@ function render(){
       ${h ? `<div class="sec-head${i ? "" : " first"}"><h2>${h}</h2><span>${n(list.length)}</span></div>` : ""}
       <div class="grid">${list.map(card).join("")}</div>
     </section>`).join("");
+  /* Small ranges (1-3 styles): fill the page with each style's other angles, then look-alike ranges from the same shop section */
+  if(st.cat && !active && sv.length && sv.length <= 3){
+    const ang = sv.flatMap(p => viewsOf(p).map(([k,l], j) => [p, k, l, j]).filter(([,,l,j]) => j > 0 && (sv.length > 1 || l !== "All colours")));
+    const g = grpOf(CAT[st.cat]), rel = sortedCats().filter(c => c.id !== st.cat && grpOf(c) === g).slice(0, 8);
+    $("sections").insertAdjacentHTML("beforeend", (ang.length ? `<section class="section"><div class="sec-head"><h2>More angles</h2><span>${ang.length} ${ang.length === 1 ? "photo" : "photos"}</span></div><div class="grid">${ang.map(([p,k,l,j]) => `<div class="cw"><button class="card facet vcard" data-i="${P.indexOf(p)}" data-v="${j}"${p.b ? ` data-b="${p.cat}"` : ""} aria-label="${p.name}, ${l}"><div class="thumb"><img src="${thumb(p, k)}" alt="" loading="lazy"></div><div class="info"><h3>${l}</h3><div class="n">${sv.length > 1 ? `<b>${p.code}</b> · ${p.name}` : p.name}</div></div></button></div>`).join("")}</div></section>` : "")
+      + (rel.length ? `<section class="section"><div class="sec-head"><h2>More in ${GNAME[g] || "similar styles"}</h2><span>${rel.length} ${rel.length === 1 ? "category" : "categories"}</span></div><div class="cgrid">${rel.map(c => ccard(c)).join("")}</div></section>` : ""));
+    if(rel.length) covers();
+  }
   if(!st.cat && v.length) $("sections").insertAdjacentHTML("afterbegin", `<div class="srch-bar"><span>${n(v.length)}</span><button type="button" class="linkbtn" id="grpBtn">&larr; Show by category</button></div>`);
   setTimeout(kick, 0);
   $("empty").hidden = !!v.length;
@@ -2665,7 +2673,7 @@ $("sections").addEventListener("click", e => {
   if(e.target.closest("#flatBtn")){ st.flat = true; render(); return }
   if(e.target.closest("#grpBtn")){ st.flat = false; render(); return }
   const jl = e.target.closest(".jump a"); if(jl){ e.preventDefault(); const t = $("sec-" + jl.dataset.g); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); return }
-  const cc = e.target.closest(".ccard"); if(cc) return goCat(cc.dataset.c); const c = e.target.closest(".card"); if(!c) return; if(selecting) toggleSel(c); else openV(+c.dataset.i) });
+  const cc = e.target.closest(".ccard"); if(cc) return goCat(cc.dataset.c); const c = e.target.closest(".card"); if(!c) return; if(c.classList.contains("vcard")) return openV(+c.dataset.i, +c.dataset.v); if(selecting) toggleSel(c); else openV(+c.dataset.i) });
 $("back").addEventListener("click", () => { if(st.cat) goCat(""); else location.href = "/po" });
 $("selBtn").addEventListener("click", () => { selecting = !selecting; selUI(); if(selecting && !SEL.size) toast(st.cat ? "Tap styles to select them" : "Open a category, then tap styles to select") });
 $("selAll").addEventListener("click", () => { const vis = selShown(), all = vis.every(p => SEL.has(p.sku)); vis.forEach(p => all ? SEL.delete(p.sku) : SEL.add(p.sku)); selSave(); render() });
