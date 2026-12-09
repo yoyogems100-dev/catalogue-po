@@ -57,3 +57,9 @@ test('nothing is linked for another shape\'s size, no category, or fixed-list st
   assert.equal(offersAllShapeSizes(29), false);
   assert.equal(offersAllShapeSizes(0), false);
 });
+
+test('a shape picked without a size is still put on the stone', async () => {
+  const { db, writes } = fakeDb({ shapes: [{ id: 32, name: 'Baguette' }], category_shapes: [] });
+  assert.equal(await linkOrderSizes([{ categoryId: 20, shapeId: 32, sizeId: null }], db), 1);
+  assert.deepEqual(writes, [{ table: 'category_shapes', row: { category_id: 20, shape_id: 32 } }]);
+});
