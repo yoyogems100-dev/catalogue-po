@@ -101,7 +101,17 @@ export type PdfProps = { plan: Plan; opt: PdfOptions; img: Record<string, string
 
 export default function CataloguePdf({ plan, opt, img }: PdfProps) {
   const { sections, byCat, order, pg, total } = plan;
-  const code = (cid: string) => plan.rangeOf.get(cid)!.series || cid.toUpperCase();
+  // Several categories share a series (four are Y-38), so print the code their style numbers
+  // start with instead: Y38S-04 is in Y-38S, Y72-R01 in Y-72R. A buyer quoting it is never ambiguous.
+  const codeOf = new Map<string, string>();
+  const code = (cid: string) => {
+    if (!codeOf.has(cid)) {
+      const pre = new Set((byCat.get(cid) || []).map((p) => p.sku.replace(/-?\d+$/, '')));
+      const one = pre.size === 1 ? [...pre][0] : '';
+      codeOf.set(cid, /^Y[0-9A-Z]/.test(one) ? `Y-${one.slice(1).replace(/-/g, '')}` : plan.rangeOf.get(cid)!.series || cid.toUpperCase());
+    }
+    return codeOf.get(cid)!;
+  };
   const name = (cid: string) => plan.rangeOf.get(cid)!.name;
   const phone = prettyPhone(opt.whatsapp);
 
@@ -143,8 +153,9 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
   );
 
   // ================= COVER =================
-  const stripCats = (sections.length >= 3 ? sections.map((s) => s.cats[0].id) : order).slice(0, 6);
-  const sz = 72, gap = 10, x0 = (W - (stripCats.length * sz + (stripCats.length - 1) * gap)) / 2;
+  // Four larger photos sell better on the cover than six thumbnails.
+  const stripCats = (sections.length >= 3 ? sections.map((s) => s.cats[0].id) : order).slice(0, 4);
+  const sz = 100, gap = 14, x0 = (W - (stripCats.length * sz + (stripCats.length - 1) * gap)) / 2;
   const stats: [string, string][] = [
     ...(sections.length > 1 ? [[String(sections.length), sections.length === 1 ? 'look' : 'looks'] as [string, string]] : []),
     [String(order.length), order.length === 1 ? 'category' : 'categories'],
@@ -172,9 +183,9 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
         const x = x0 + i * (sz + gap);
         return (
           <React.Fragment key={cid}>
-            <Box x={x} y={H - 630} w={sz} h={sz} style={{ backgroundColor: '#FFFFFF', borderRadius: 6 }} />
-            <Pic src={img[coverOf(plan.rangeOf.get(cid)!)]} x={x} y={H - 630} w={sz} h={sz} pad={3} />
-            <Hot href={go(`cat:${cid}`)} x0={x} y0={H - 630} x1={x + sz} y1={H - 630 + sz} />
+            <Box x={x} y={H - 640} w={sz} h={sz} style={{ backgroundColor: '#FFFFFF', borderRadius: 6 }} />
+            <Pic src={img[coverOf(plan.rangeOf.get(cid)!, byCat.get(cid))]} x={x} y={H - 640} w={sz} h={sz} pad={4} />
+            <Hot href={go(`cat:${cid}`)} x0={x} y0={H - 640} x1={x + sz} y1={H - 640 + sz} />
           </React.Fragment>
         );
       })}
@@ -244,7 +255,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
           return (
             <React.Fragment key={c.id}>
               <Box x={MX} y={y + 3.5} w={b} h={b} style={{ backgroundColor: '#FFFFFF', borderWidth: 0.5, borderColor: IG, borderRadius: 3 }} />
-              <Pic src={img[coverOf(c)]} x={MX} y={y + 3.5} w={b} h={b} pad={1.5} />
+              <Pic src={img[coverOf(c, byCat.get(c.id))]} x={MX} y={y + 3.5} w={b} h={b} pad={1.5} />
               <View style={{ position: 'absolute', left: MX + b + 9, top: H - (y + R * 0.6) - ASC * 10.5, width: 380, flexDirection: 'row', alignItems: 'flex-end' }}>
                 <Text style={{ ...FONT.J6, fontSize: 7, color: GOLDT, letterSpacing: 0.8, marginRight: 5, marginBottom: 1.6, lineHeight: 1.18 }}>{code(c.id)}</Text>
                 <Text style={{ ...FONT.PF6, fontSize: 11.5, color: NAVY, lineHeight: 1.18, maxLines: 1, textOverflow: 'ellipsis' }}>{c.name}</Text>
@@ -301,7 +312,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
             <React.Fragment key={c.id}>
               {striped ? <Box x={MX} y={y - 3.6} w={W - 2 * MX} h={plan.gridRow} style={{ backgroundColor: '#F3EEE2' }} /> : null}
               <T x={MX + 2} y={y + 1} s={code(c.id)} f="J6" size={6.6} color={GOLDT} width={32} />
-              <T x={MX + 34} y={y + 1} s={c.name} size={7.6} color={NAVY} width={150} />
+              <T x={MX + 34} y={y + 1} s={c.name} size={7.6} color={NAVY} width={GX0 - 40 - (MX + 34)} />
               <T x={GX0 - 6} y={y + 1} s={String(ps.length)} f="J5" size={7} color={MUTED} align="r" width={30} />
               {FIND.map(([kk], i) => {
                 const cx = GX0 + GCW * (i + 0.5);
@@ -324,7 +335,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
   // ================= CATEGORY PAGES =================
   function Tile({ p, x, ytop }: { p: EffectiveStyle; x: number; ytop: number }) {
     const r = plan.rangeOf.get(p.cat)!;
-    const order = waLink(opt.whatsapp, `Hi, I'd like to order ${p.sku} ${p.name} (${r.series} ${r.name}).`);
+    const order = waLink(opt.whatsapp, `Hi, I'd like to order ${p.sku} ${p.name} (${code(r.id)} ${r.name}).`);
     const sy = ytop - IMG - 4 - 11, ny = sy - 12;
     const words = [...p.colours, ...[...fams(p)].map((f) => FNAME[f]), p.style].join(' ');
     return (
@@ -384,7 +395,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
           {next ? <Link src={go(`cat:${next}`)} style={{ textDecoration: 'none' }}><Text style={{ ...FONT.J5, fontSize: 7.5, color: GOLDT, marginLeft: 14, lineHeight: 1.18 }}>{`${code(next)} ›`}</Text></Link> : null}
         </View>
         <View style={{ position: 'absolute', left: W - MX - 106, top: 14, width: 106, height: 106, backgroundColor: IVORY, borderWidth: 0.6, borderColor: IG, borderRadius: 6, padding: 3 }}>
-          {img[coverOf(cat)] ? <Image src={img[coverOf(cat)]} style={{ width: 100, height: 100, objectFit: 'contain' }} /> : null}
+          {img[coverOf(cat, byCat.get(cid))] ? <Image src={img[coverOf(cat, byCat.get(cid))]} style={{ width: 100, height: 100, objectFit: 'contain' }} /> : null}
         </View>
       </View>
     );
