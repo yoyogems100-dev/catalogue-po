@@ -15,12 +15,12 @@ export const IMG = TW;
 // Room under each photo for the swatch bar, the colour name (up to 2 lines) and the style code --
 // sized to stay readable when the page is shrunk to a phone screen.
 export const TILE_H = IMG + 50;
-// HB is the category header band: compact (was 196) so a category of 5-8 styles leaves room for the
-// next one to start below it instead of a third of the page standing empty.
-export const RH = TILE_H + 6, HB = 140, PAD = 14, BOT = 50, GAP = 16, CONT_TOP = H - 66;
+// HB is the category header band: compact (was 196, then 140; 112 since 2026-12-09 with the colour count moved
+// onto the code line) so a category of 5-8 styles leaves room for the next one to start below it.
+export const RH = TILE_H + 6, HB = 112, PAD = 14, BOT = 50, GAP = 16, CONT_TOP = H - 66;
 export const IDX_TOP = H - 118, IDX_BOT = 60, SEC_H = 30;
-/** Contents row heights to try (was a fixed 40): one line of name + one of colour dots. */
-export const ROW_HS = [34, 33, 32, 31, 30, 29, 28];
+/** Contents row heights to try: one line each -- photo, code, name, colour dots, count, page (was two lines, 7 pages). */
+export const ROW_HS = [22, 21, 20, 19, 18];
 /** Room above the first index rows for the two-column "Jump to a look" list and the tip line (the index is also the Contents page). */
 export const JUMP_ROW = 15;
 export const jumpH = (looks: number) => 24 + Math.ceil(looks / 2) * JUMP_ROW + 30;
@@ -84,8 +84,13 @@ export function styleSummary(ps: EffectiveStyle[]) {
 export const coloursWord = (n: number) => `${n} colour${n === 1 ? '' : 's'}`;
 
 // ---- the plan ----
-export type TileOp = { kind: 'tiles'; cat: string; styles: EffectiveStyle[]; ytop: number };
-export type CatOp = { kind: 'head'; cat: string; T: number } | { kind: 'cont'; cat: string } | TileOp;
+/** `x0`: tiles start this far right of the left margin (the right half of a side-by-side pair). */
+export type TileOp = { kind: 'tiles'; cat: string; styles: EffectiveStyle[]; ytop: number; x0?: number };
+/** `half`: 0 = left, 1 = right -- two small categories (1-2 styles each) share one header row. */
+export type CatOp = { kind: 'head'; cat: string; T: number; half?: 0 | 1 } | { kind: 'cont'; cat: string } | TileOp;
+/** Where the right half of a side-by-side pair starts, measured from the left margin. */
+export const HALF_X = W / 2 + 6 - MX;
+const SMALL = 2;
 export type CatPage = { sec: PdfSection; ops: CatOp[] };
 export type ListItem = { kind: 'sec'; sec: PdfSection } | { kind: 'cat'; cat: EffectiveRange };
 
@@ -126,11 +131,14 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
   // Categories share a page when there is room: one starts below the previous if it
   // fits whole; otherwise a later one from the same section that fits whole is pulled
   // up; otherwise it starts there anyway when at least one row fits, and carries on
-  // over the page -- never a page left mostly empty. Every section starts on a new page.
+  // over the page -- never a page left mostly empty. A section starts on the page in progress when its
+  // first category's header and two rows (or all of it) fit there; otherwise on a new page. (Until 2026-12-09
+  // every section started a new page, which left pages holding one stray row of 3 photos.)
   const catPages: CatPage[] = [];
+  let page: CatPage | null = null, T = H;
   for (const s of sections) {
     const queue = s.cats.map((c) => c.id), final: string[] = [];
-    let page: CatPage = { sec: s, ops: [] }; catPages.push(page); let T = H;
+    if (!page || T >= H || rowsFit(T) < Math.min(2, nrows(queue[0]))) { page = { sec: s, ops: [] }; catPages.push(page); T = H; }
     while (queue.length) {
       let cid = queue[0];
       if (T < H) {
@@ -142,6 +150,17 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
         }
       }
       queue.shift(); final.push(cid);
+      // A category of 1-2 styles shares its header row with the next small one in the section,
+      // side by side, instead of each taking a full-width band over a mostly empty row.
+      const mate = byCat.get(cid)!.length <= SMALL ? queue.find((q) => byCat.get(q)!.length <= SMALL) : undefined;
+      if (mate) {
+        queue.splice(queue.indexOf(mate), 1); final.push(mate);
+        const ytop = T - HB - PAD;
+        page.ops.push({ kind: 'head', cat: cid, T, half: 0 }, { kind: 'head', cat: mate, T, half: 1 },
+          { kind: 'tiles', cat: cid, styles: byCat.get(cid)!, ytop }, { kind: 'tiles', cat: mate, styles: byCat.get(mate)!, ytop, x0: HALF_X });
+        T = ytop - TILE_H - GAP;
+        continue;
+      }
       const ps = byCat.get(cid)!; const k = Math.min(rowsFit(T), nrows(cid)) * COLS;
       page.ops.push({ kind: 'head', cat: cid, T });
       const ytop = T - HB - PAD;
@@ -187,9 +206,10 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
   const pg: Record<string, number> = { cover: 1 };
   let n = 2;
   if (opt.index) { pg.index = n; n += indexPages.length; }
-  if (opt.finder) { pg.finder = n; n += gridPages.length; }
+  // The colour finder goes after the products, so a buyer reaches photos within a few pages.
   catPages.forEach((p, i) => { for (const op of p.ops) if (op.kind === 'head') pg[`cat:${op.cat}`] = n + i; });
   n += catPages.length;
+  if (opt.finder) { pg.finder = n; n += gridPages.length; }
   if (opt.howToOrder) pg.order = n++;
   for (const s of sections) pg[`sec:${s.id}`] = pg[`cat:${s.cats[0].id}`];
 
