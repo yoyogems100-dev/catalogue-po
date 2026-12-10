@@ -367,7 +367,7 @@ export type Answer =
 
 const STOP = /\b(what|which|who|whom|whose|does|do|did|is|are|was|were|the|a|an|of|for|to|from|me|my|i|we|our|us|you|your|show|tell|give|list|find|all|any|about|please|pls|how|much|many|in|on|at|with|has|have|had|usually|generally|mostly|normally|buy|buys|bought|buying|purchase|purchases|purchased|order|orders|ordered|sell|sells|sold|selling|supply|supplies|supplied|supplier|suppliers|customer|customers|buyer|buyers|party|parties|stock|item|items|rate|rates|price|prices|last|latest|recent|history|details|detail|profile|balance|ledger|account|statement|that|this|by|ji)\b/g;
 
-function stripWords(q: string) { return norm(q.replace(STOP, ' ')); }
+function stripWords(q: string) { return norm(q.toLowerCase().replace(STOP, ' ')); }
 
 function partyRows(ix: TallyIndex, filter: (p: TallyParty, i: number) => boolean, value: (p: TallyParty, i: number) => number): PartyRow[] {
   return ix.data.parties.map((p, i) => ({ party: i, value: filter(p, i) ? value(p, i) : 0 })).filter((r) => r.value > 0).sort((a, b) => b.value - a.value);
@@ -414,6 +414,20 @@ export function periodAnswer(ix: TallyIndex, from: string, to: string, label: st
   };
 }
 
+/** The example questions the Ask tab offers. Each must get a real answer (tests check this). */
+export const SUGGESTIONS = [
+  'Who owes me money?',
+  'Top customers',
+  'Who buys nano ps?',
+  'Who supplies mozonite?',
+  'Sales last month',
+  'Customers who have gone quiet',
+  'Stock of pearl 4.0',
+  'Bad debts',
+  'Goods returns',
+  'Bank and cash'
+];
+
 /** Answer a plain-English question about the Tally data. */
 export function ask(ix: TallyIndex, question: string): Answer {
   const q = question.trim();
@@ -446,7 +460,8 @@ export function ask(ix: TallyIndex, question: string): Answer {
     return { kind: 'parties', title: 'Bad debts', tone: 'owes-you', valueLabel: 'Still owed', rows, summary: `${rows.length} bad-debt accounts with ${rupees(total)} still unpaid.` };
   }
   // Bank and cash
-  if (/\b(bank|cash in hand|cash balance|cash)\b/.test(s) && !findPartiesIn(ix, q).parties.length) {
+  // ("Cash" is itself a ledger, so a name match on bank/cash ledgers does not count as a party.)
+  if (/\b(bank|cash in hand|cash balance|cash)\b/.test(s) && !findPartiesIn(ix, q).parties.some((i) => !/bank|cash/i.test(parties[i].group))) {
     const rows = ix.data.ledgers.map((l, i) => [l, i] as const).filter(([l]) => /bank|cash/i.test(l[1])).map(([, i]) => i);
     return { kind: 'ledgers', title: 'Bank and cash', summary: 'Closing balances of your bank and cash ledgers in Tally.', rows };
   }
@@ -470,18 +485,37 @@ export function ask(ix: TallyIndex, question: string): Answer {
     return { kind: 'parties', title: `Top suppliers${range ? ` — ${range.label}` : ''}`, valueLabel: 'You bought', tone: 'neutral', rows,
       summary: rows.length ? `You bought the most from ${parties[rows[0].party].name}: ${rupees(rows[0].value)}.` : 'No purchases found.' };
   }
-  // Quiet customers — "not ordered", "inactive", "lost"
-  if (/\b(inactive|dormant|not (?:ordered|bought)|haven'?t (?:ordered|bought)|stopped|lost customers?|no orders?)\b/.test(s)) {
-    const rows = ix.data.parties.map((p, i) => ({ party: i, value: Math.abs(p.closing), note: ix.agg[i].lastSale ? `Last bought ${day(ix.agg[i].lastSale)}` : 'No purchase this year' }))
-      .filter((r) => {
-        const a = ix.agg[r.party];
-        const p = parties[r.party];
-        const customer = a.sales.length > 0 || /debtor/i.test(p.group);
-        return customer && !isBadDebt(p) && (!a.lastSale || daysBetween(a.lastSale, ix.today) > 45);
-      })
-      .sort((a, b) => b.value - a.value);
-    return { kind: 'parties', title: 'Customers who have gone quiet', valueLabel: 'Balance', tone: 'neutral', rows,
-      summary: `${rows.length} customers have not bought anything in the last 45 days (or at all this year). Biggest balances first.` };
+  // Quiet customers — "gone quiet", "not ordered", "inactive", "lost" ("quite" is a common slip for "quiet")
+  if (/\b(inactive|dormant|quiet|(?:gone|went|going|are|been) quite|not (?:ordered|ordering|bought|buying)|haven'?t (?:ordered|bought)|(?:stopped|stop) (?:ordering|buying)|stopped|lost customers?|no orders?|not active|missing customers?)\b/.test(s)) {
+    // Customers who did buy this year but not in the last 45 days, biggest buyers first.
+    // Accounts with no purchase at all this year are counted, not listed.
+    let never = 0;
+    const rows = ix.data.parties.map((p, i) => {
+      const a = ix.agg[i];
+      const gap = orderGap(ordersFrom(ix, a.sales, 'sales'));
+      return { party: i, value: a.salesAmt, note: `Last bought ${day(a.lastSale)}, ${daysBetween(a.lastSale, ix.today)} days ago${gap ? ` · usually every ${gap} days` : ''}` };
+    }).filter((r) => {
+      const a = ix.agg[r.party];
+      const p = parties[r.party];
+      if (isBadDebt(p)) return false;
+      if (!a.lastSale) { if (/debtor/i.test(p.group)) never++; return false; }
+      return daysBetween(a.lastSale, ix.today) > 45;
+    }).sort((a, b) => b.value - a.value);
+    return { kind: 'parties', title: 'Customers who have gone quiet', valueLabel: 'Bought this year', tone: 'neutral', rows,
+      summary: rows.length
+        ? `${rows.length} customers bought from you this year but nothing in the last 45 days. Biggest buyers first.${never ? ` (Another ${never} customer accounts have not bought at all this year.)` : ''}`
+        : `Every customer who bought this year has bought in the last 45 days.${never ? ` ${never} customer accounts have not bought at all this year.` : ''}` };
+  }
+
+  // "stock of pearl 4.0": a stock question even when a party's name shares a word with the item.
+  const wantsStockEarly = /\b(stock|in hand|available|inventory)\b/.test(s);
+  if (wantsStockEarly) {
+    const restEarly = stripWords(q.replace(/\b(in hand|available|left|closing|inventory)\b/gi, ' '));
+    const rows = restEarly ? searchStock(ix, restEarly) : [];
+    if (rows.length) {
+      const value = rows.reduce((t, i) => t + ix.data.stock[i][6], 0);
+      return { kind: 'stock', title: `Stock: “${restEarly}”`, rows, summary: `${rows.length}${rows.length === 60 ? '+' : ''} stock items match, with ${rupees(value)} of closing stock between them.` };
+    }
   }
 
   // A named party → their profile. If the only word that matched is a stone
@@ -494,7 +528,7 @@ export function ask(ix: TallyIndex, question: string): Answer {
   // A party and a stone together -- "asha jewels wrd 1.20", "rate to bala
   // jewels for rtsp 1.40" -- is a price question: every rate that party was
   // billed for matching items, newest first, with others' recent rates.
-  if (named.parties.length) {
+  if (named.parties.length && !named.itemish) {
     const rates = partyRatesAnswer(ix, named.parties[0], q);
     if (rates) return rates;
   }

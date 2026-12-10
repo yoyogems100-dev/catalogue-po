@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TallyLine } from '@/lib/tally/types';
 import {
   balanceOf, groupsFor, isBadDebt, itemsFor, matchItems, monthly, norm, orderGap, overview, periodAnswer, roleOf,
-  searchParties, searchStock, voucherKind, voucherLabel, type Answer, type ItemAgg, type Lines, type TallyIndex
+  searchParties, searchStock, voucherKind, voucherLabel, type Answer, type ItemAgg, type Lines, type TallyIndex,
+  SUGGESTIONS
 } from '@/lib/tally/query';
 import { ago, day, month, qty, qtyByUnit, rate, rupees, rupeesShort } from '@/lib/tally/format';
 import type { Go, Turn } from './TallyPortal';
@@ -136,18 +137,6 @@ function LineTable({ ix, lines, go, showParty, showDate }: { ix: TallyIndex; lin
 
 /* ================= Ask ================= */
 
-const SUGGESTIONS = [
-  'Who owes me money?',
-  'Top customers',
-  'Who buys nano ps?',
-  'Who supplies mozonite?',
-  'Sales last month',
-  'Customers who have gone quiet',
-  'Stock of pearl 4.0',
-  'Bad debts',
-  'Goods returns',
-  'Bank and cash'
-];
 
 /** The fixed examples plus "What does <your biggest customer> buy?", taken from the data (no names in code). */
 function suggestionsFor(ix: TallyIndex): string[] {
