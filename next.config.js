@@ -67,6 +67,20 @@ const nextConfig = {
       {
         source: '/accessories/:dir(f|t|c)/:file*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]
+      },
+      // Basic browser protections on every page: no framing by other sites
+      // (stops a page tricking the admin into clicking hidden buttons), no
+      // content-type guessing, no full addresses leaked to other sites, and
+      // only the features the site uses (microphone for voice ordering).
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()' }
+        ]
       }
     ]);
   },

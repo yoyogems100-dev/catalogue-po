@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCustomerId, getCustomerSession } from '@/lib/customer-auth';
 import { checkPassword, passwordProblem } from '@/lib/customer-password';
 import { getCredentials, savePassword } from '@/lib/customer-credentials';
+import { signedInResponse } from '@/lib/customer-session';
 
 // A signed-in customer's own password, from My Info.
 export async function GET() {
@@ -29,5 +30,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Your current password is not right.', field: 'current' }, { status: 400 });
   }
   await savePassword(customerId, body.password, 'customer');
-  return NextResponse.json({ ok: true });
+  // Changing it signs out every other device; this one gets a fresh session.
+  return signedInResponse(customerId);
 }
