@@ -307,6 +307,19 @@ function AnswerCard({ ix, q, a, go, onAsk, fresh }: { ix: TallyIndex; q: string;
         </>
       )}
 
+      {a.kind === 'partyRates' && (
+        <>
+          <LineTable ix={ix} lines={a.lines.slice(0, n)} go={go} showDate />
+          <ShowMore total={a.lines.length} shown={n} onMore={() => setN(n + 50)} />
+          {a.others.length > 0 && (
+            <>
+              <h3>Others recently</h3>
+              <LineTable ix={ix} lines={a.others} go={go} showParty showDate />
+            </>
+          )}
+        </>
+      )}
+
       {a.kind === 'stock' && <StockList ix={ix} rows={a.rows} go={go} />}
 
       {a.kind === 'period' && <PeriodView ix={ix} a={a} go={go} />}

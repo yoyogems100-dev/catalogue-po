@@ -17,7 +17,8 @@ import AddOptionDialog from '@/components/admin/AddOptionDialog';
 import CustomerNameDisplay from '@/components/admin/CustomerNameDisplay';
 import StatusTag from '@/components/admin/StatusTag';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { TallyPartyBar, TallyPriceHint, useTallyPrices } from '@/components/admin/TallyPriceHints';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
@@ -256,6 +257,13 @@ export default function OrderAdminClient({
     Object.fromEntries(items.map((i) => [i.id, i.unitPrice != null ? String(i.unitPrice) : '']))
   );
   const [costPrices, setCostPrices] = useState<Record<number, string>>(Object.fromEntries(items.map((i) => [i.id, i.costPrice != null ? String(i.costPrice) : ''])));
+  // Past Tally rates for each saved line (what this customer and others paid).
+  const priceLines = useMemo(() => items.filter((i) => i.categoryId > 0).map((i) => ({
+    key: String(i.id), categoryId: i.categoryId, shapeId: i.shapeId,
+    sizeMm: i.sizeId ? i.sizeMm : null, colorId: i.colorId,
+    grade: i.orderSpecs?.kind === 'grade' ? i.orderSpecs.grade : null
+  })), [items]);
+  const tally = useTallyPrices(customer?.id ?? null, priceLines);
   // Suppliers added from a line's picker join this list straight away, so the
   // pick shows by name before the page refreshes.
   const [addedSuppliers, setAddedSuppliers] = useState<{ id: number; name: string }[]>([]);
@@ -1027,6 +1035,11 @@ export default function OrderAdminClient({
                   ) : (
                     prices[i.id] ? money(Number(prices[i.id])) : '—'
                   )}
+                  <TallyPriceHint
+                    prices={tally.reply?.results?.[String(i.id)]}
+                    party={tally.reply?.party}
+                    onUse={rowEditing ? (rate) => setPrices((p) => ({ ...p, [i.id]: String(rate) })) : undefined}
+                  />
                 </td>
                 {hasPricing && (
                   <td>{prices[i.id] ? money((parseFloat(prices[i.id]) || 0) * i.quantity) : '—'}</td>
@@ -1114,6 +1127,7 @@ export default function OrderAdminClient({
 
           return (
             <>
+              <TallyPartyBar customerId={customer?.id ?? null} {...tally} />
               {renderTable(regularItems, true)}
               {quotationItems.length > 0 && (
                 <div style={{ marginTop: 20 }}>

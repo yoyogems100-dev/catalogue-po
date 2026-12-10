@@ -7,7 +7,10 @@ import type { DrCr, TallyData, TallyLedger, TallyLine, TallyParty, TallyStock, T
 // typed and tested and the sync program stays small.
 //
 // Signs follow Tally's XML: a negative ledger balance is Dr (they owe you).
-// An inventory line with inward = true is goods coming in (a purchase).
+// An inventory line with inward = true is goods coming in (a purchase) --
+// except for a customer (Sundry Debtors / Bad Debt): this book enters many
+// customer bills as vouchers whose stock lines read "inward", so goods lines
+// with a customer are sales whichever way Tally marks them (GR still = return).
 
 /** [name, parentGroup] */
 export type RawGroup = [string, string];
@@ -57,6 +60,7 @@ export function fromTally(raw: RawSync): TallyData {
   const isPartyGroup = (g: string) => chain(g).some((x) => /^(sundry debtors|sundry creditors|bad debt|loans & advances \(asset\))$/i.test(x));
   // Cash and bank ledgers can be a voucher's "party" in Tally, but they are not
   // people: their balance belongs in Bank and cash, not in who-owes-whom.
+  const isCustomerGroup = (g: string) => !!g && chain(g).some((x) => /^(sundry debtors|bad debts?)$/i.test(x));
   const isMoneyGroup = (g: string) => chain(g).some((x) => /^(cash-in-hand|bank accounts|bank od a\/c)$/i.test(x));
 
   const ledgerByName = new Map(raw.ledgers.map((l) => [l[0].toLowerCase(), l]));
@@ -112,7 +116,7 @@ export function fromTally(raw: RawSync): TallyData {
     for (const [item, q, unit, rate, amount, inward] of goods) {
       const line: TallyLine = [date, vno, p, itemOf(item), q, unit, rate, r2(amount), narr];
       stockValue += amount;
-      if (inward) { purchases.push(line); party.purchased += amount; }
+      if (inward && !isCustomerGroup(party.group)) { purchases.push(line); party.purchased += amount; }
       else if (isGoodsReturn(vno)) returns.push(line);
       else { sales.push(line); party.sold += amount; }
 
