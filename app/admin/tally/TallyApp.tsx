@@ -63,6 +63,16 @@ function PasswordScreen({ mode, onOpen }: { mode: 'setup' | 'locked'; onOpen: ()
   );
 }
 
+/** The data route sends the stored .gz file as-is; unzip it here. Falls back to plain JSON. */
+async function readGzipJson(res: Response): Promise<TallyData> {
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const gz = bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+  const text = gz
+    ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+    : new TextDecoder().decode(bytes);
+  return JSON.parse(text) as TallyData;
+}
+
 type Load = { state: 'loading' } | { state: 'empty' } | { state: 'error'; message: string } | { state: 'ready'; data: TallyData };
 
 function DataLoader({ onLocked }: { onLocked: () => void }) {
@@ -76,7 +86,7 @@ function DataLoader({ onLocked }: { onLocked: () => void }) {
       if (res.status === 401) { onLocked(); return; }
       if (res.status === 404) { setLoad({ state: 'empty' }); return; }
       if (!res.ok) throw new Error(`The data could not be loaded (${res.status}).`);
-      setLoad({ state: 'ready', data: await res.json() });
+      setLoad({ state: 'ready', data: await readGzipJson(res) });
     } catch (e) {
       if (!silent) setLoad({ state: 'error', message: e instanceof Error ? e.message : 'The data could not be loaded.' });
     }
