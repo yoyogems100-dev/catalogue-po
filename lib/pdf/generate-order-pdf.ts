@@ -1,6 +1,8 @@
 import React from 'react';
 import { renderToBuffer } from '@react-pdf/renderer';
-import { supabaseAdmin, PHOTOS_BUCKET } from '@/lib/supabase-admin';
+import { supabaseAdmin } from '@/lib/supabase-admin';
+import { orderDocUrl } from '@/lib/order-docs';
+import { saveOrderDoc } from '@/lib/order-docs-server';
 import { getSettings } from '@/lib/settings';
 import { milestoneLabel } from '@/lib/order-milestones';
 import { stagesForOrder } from '@/lib/order-stages-server';
@@ -99,18 +101,17 @@ export async function generateOrderPdf(orderId: number, { isInvoice = false }: {
     }) as any
   );
 
-  const path = `order-pdfs/${isInvoice ? 'invoice' : 'order'}-${orderId}.pdf`;
-  const { error: uploadError } = await supabaseAdmin.storage
-    .from(PHOTOS_BUCKET)
-    .upload(path, buffer, { contentType: 'application/pdf', upsert: true });
+  // Private storage: the PDF names the buyer and their prices (lib/order-docs.ts).
+  const kind = isInvoice ? 'invoice' : 'order';
+  try {
+    await saveOrderDoc(orderId, kind, buffer);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not save the PDF.', status: 400 } as const;
+  }
 
-  if (uploadError) return { error: uploadError.message, status: 400 } as const;
-
-  // Every regeneration reuses the same storage path (upsert) so old links keep
-  // working, but that means an unchanged URL -- a cache-busting query string
-  // is the only way to stop the browser/CDN from serving the previous file
-  // after a price edit, which is why edits weren't "reflecting" in the PDF.
-  const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${PHOTOS_BUCKET}/${path}?v=${Date.now()}`;
+  // The link only opens for the admin or the buyer, after sign-in; `v` changes
+  // on every regeneration so the browser doesn't show the previous copy.
+  const url = orderDocUrl(orderId, kind);
 
   const { error: saveError } = await supabaseAdmin.from('orders').update(isInvoice ? { invoice_url: url } : { pdf_url: url }).eq('id', orderId);
   if (saveError) return { error: 'PDF generated but could not be attached to the order. Please retry.', status: 500 } as const;
