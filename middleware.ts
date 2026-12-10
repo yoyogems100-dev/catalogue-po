@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sessionSecret } from './lib/session-secret';
+import { adminCookieSecret, sessionSecret } from './lib/session-secret';
+import { adminValueValid, parseCustomerValue } from './lib/session-token';
 
 const ADMIN_COOKIE_NAME = 'yoyo_admin_session';
 const CUSTOMER_COOKIE_NAME = 'yoyo_customer_session';
@@ -31,14 +32,17 @@ async function verify(signed: string, secret: string | undefined, kind: 'admin' 
   if (!secret) return false;
   const [value, mac] = signed.split('.');
   if (!value || !/^[a-f0-9]{64}$/.test(mac || '') || signed.split('.').length !== 2) return false;
-  if (kind === 'admin' ? value !== 'ok' : !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) return false;
+  // Format and expiry (lib/session-token.ts). Whether a customer was since
+  // deleted or signed out everywhere needs the database, so the server checks
+  // that (lib/customer-auth.ts), not this edge gate.
+  if (kind === 'admin' ? !adminValueValid(value) : !parseCustomerValue(value)) return false;
   const expected = await hmac(value, secret);
   return timingSafeEqualHex(expected, mac);
 }
 
 async function isAdmin(req: NextRequest) {
   const cookie = req.cookies.get(ADMIN_COOKIE_NAME);
-  return cookie ? await verify(cookie.value, sessionSecret('admin'), 'admin') : false;
+  return cookie ? await verify(cookie.value, adminCookieSecret(), 'admin') : false;
 }
 
 // The web uses a cookie; the mobile app sends the same signed token from

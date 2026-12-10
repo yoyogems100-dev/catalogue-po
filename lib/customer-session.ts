@@ -62,3 +62,20 @@ export async function tooManyFailures(phone: string, ipHash: string) {
 export async function recordFailure(phone: string, ipHash: string) {
   await supabaseAdmin.from('customer_login_failures').insert({ phone, ip_hash: ipHash });
 }
+
+// Admin password guesses share the failures table, under the marker 'admin'
+// (never a real phone). Counted per visitor only: a limit on the account as a
+// whole would let a stranger lock the owner out.
+const ADMIN_MARKER = 'admin';
+const ADMIN_PER_VISITOR = 10;
+
+export async function adminTooManyFailures(ipHash: string) {
+  const since = new Date(Date.now() - WINDOW_MINUTES * 60_000).toISOString();
+  const { count } = await supabaseAdmin.from('customer_login_failures').select('id', { count: 'exact', head: true })
+    .eq('phone', ADMIN_MARKER).eq('ip_hash', ipHash).gte('created_at', since);
+  return (count ?? 0) >= ADMIN_PER_VISITOR;
+}
+
+export async function recordAdminFailure(ipHash: string) {
+  await supabaseAdmin.from('customer_login_failures').insert({ phone: ADMIN_MARKER, ip_hash: ipHash });
+}

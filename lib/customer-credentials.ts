@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { encryptForAdmin, hashPassword } from '@/lib/customer-password';
+import { signOutEverywhere } from '@/lib/customer-auth';
 
 // Reads and writes customer_credentials (service-role only). The crypto lives
 // in lib/customer-password.ts so it can be tested without a database.
@@ -13,6 +14,10 @@ export async function savePassword(customerId: number, password: string, setBy: 
     set_by: setBy
   });
   if (error) throw new Error(error.message);
+  // A new PIN or password ends every existing session for this customer, so
+  // a lost phone or a shared PIN stops working once it is changed. Whoever
+  // just set it (the customer) is signed in again by the calling route.
+  await signOutEverywhere(customerId);
 }
 
 export async function getCredentials(customerId: number) {

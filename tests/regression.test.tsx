@@ -10,7 +10,9 @@ import { priceUnitLabel, normalizePriceUnit } from '../lib/price-unit';
 test('sessions require configured secrets and preserve separate admin/customer identities', async () => {
   const admin = process.env.ADMIN_SESSION_SECRET;
   const customer = process.env.CUSTOMER_SESSION_SECRET;
+  const password = process.env.ADMIN_PASSWORD;
   try {
+    process.env.ADMIN_PASSWORD = 'test-only-admin-password';
     delete process.env.ADMIN_SESSION_SECRET;
     delete process.env.CUSTOMER_SESSION_SECRET;
     assert.equal(sessionSecret('admin'), undefined);
@@ -31,6 +33,7 @@ test('sessions require configured secrets and preserve separate admin/customer i
   } finally {
     if (admin === undefined) delete process.env.ADMIN_SESSION_SECRET; else process.env.ADMIN_SESSION_SECRET = admin;
     if (customer === undefined) delete process.env.CUSTOMER_SESSION_SECRET; else process.env.CUSTOMER_SESSION_SECRET = customer;
+    if (password === undefined) delete process.env.ADMIN_PASSWORD; else process.env.ADMIN_PASSWORD = password;
   }
 });
 
