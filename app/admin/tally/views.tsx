@@ -12,11 +12,11 @@ import type { Go, Turn } from './TallyPortal';
 
 /* ================= shared bits ================= */
 
-function PartyButton({ ix, i, go, children }: { ix: TallyIndex; i: number; go: Go; children?: React.ReactNode }) {
+export function PartyButton({ ix, i, go, children }: { ix: TallyIndex; i: number; go: Go; children?: React.ReactNode }) {
   return <button className="tp-namelink" onClick={() => go({ party: ix.data.parties[i].name })}>{children ?? ix.data.parties[i].name}</button>;
 }
 
-function BalancePill({ ix, i }: { ix: TallyIndex; i: number }) {
+export function BalancePill({ ix, i }: { ix: TallyIndex; i: number }) {
   const p = ix.data.parties[i];
   const b = balanceOf(p);
   if (b.side === 'settled') return <span className="tp-pill settled">Settled</span>;
@@ -39,7 +39,7 @@ function Bars({ rows, label }: { rows: { label: string; value: number; onClick?:
 }
 
 /** One bar per month, each labelled with its amount (no hover needed on phones). */
-function MonthChart({ name, cls, data, months }: { name: string; cls: string; data: { month: string; amount: number }[]; months: string[] }) {
+export function MonthChart({ name, cls, data, months }: { name: string; cls: string; data: { month: string; amount: number }[]; months: string[] }) {
   if (!months.length) return null;
   const max = Math.max(1, ...data.map((d) => d.amount));
   return (
@@ -61,14 +61,14 @@ function MonthChart({ name, cls, data, months }: { name: string; cls: string; da
   );
 }
 
-function Tile({ label, value, sub, tone, onClick }: { label: string; value: string; sub?: string; tone?: string; onClick?: () => void }) {
+export function Tile({ label, value, sub, tone, onClick }: { label: string; value: string; sub?: React.ReactNode; tone?: string; onClick?: () => void }) {
   const body = <><span className="tp-tile-label">{label}</span><span className="tp-tile-value">{value}</span>{sub && <span className="tp-tile-sub">{sub}</span>}</>;
   return onClick
     ? <button className={`tp-tile ${tone || ''}`} onClick={onClick}>{body}</button>
     : <div className={`tp-tile ${tone || ''}`}>{body}</div>;
 }
 
-function ShowMore({ total, shown, onMore }: { total: number; shown: number; onMore: () => void }) {
+export function ShowMore({ total, shown, onMore }: { total: number; shown: number; onMore: () => void }) {
   if (shown >= total) return null;
   return <button className="tp-more" onClick={onMore}>Show {Math.min(total - shown, 50)} more <span>({total - shown} left)</span></button>;
 }
@@ -92,9 +92,9 @@ function linesOf(ix: TallyIndex, kind: Lines, date: string, vno: string, party: 
 function VoucherRow({ ix, vi, go, showParty }: { ix: TallyIndex; vi: number; go: Go; showParty?: boolean }) {
   const [open, setOpen] = useState(false);
   const v = ix.data.vouchers[vi];
-  const [date, type, vno, party, , amount, stockLines, , other, narration] = v;
-  const label = voucherLabel(type, stockLines, vno);
-  const kind = voucherKind(type, stockLines, vno);
+  const [date, type, vno, party, group, amount, stockLines, , other, narration] = v;
+  const label = voucherLabel(type, stockLines, vno, group);
+  const kind = voucherKind(type, stockLines, vno, group);
   const lines = open && kind ? linesOf(ix, kind, date, vno, party) : [];
   const cls = kind === 'sales' ? 'sale' : kind === 'purchases' ? 'purchase' : kind === 'returns' ? 'return' : /receipt/i.test(type) ? 'in' : 'out';
   return (
@@ -213,17 +213,10 @@ export function AskTab({ ix, thread, onAsk, go, onClear }: { ix: TallyIndex; thr
       </div>
 
       {thread.length === 0 ? (
-        <>
-          <div className="tp-tiles">
-            <Tile label="Customers owe you" value={rupeesShort(o.owedToYou)} sub="Tap to see who" tone="owes-you" onClick={() => onAsk('Who owes me money?')} />
-            <Tile label="You owe" value={rupeesShort(o.youOwe)} sub="Tap to see who" tone="you-owe" onClick={() => onAsk('Who do I owe?')} />
-            <Tile label="Bad debts" value={rupeesShort(o.badDebt)} sub="Still unpaid" tone="bad" onClick={() => onAsk('Bad debts')} />
-            <Tile label="Goods sold" value={rupeesShort(o.sales)} sub={o.returns ? `+ ${rupeesShort(o.returns)} goods returns (GR)` : 'This period'} onClick={() => onAsk('Top customers')} />
-            <Tile label="Goods bought" value={rupeesShort(o.purchases)} sub="This period" onClick={() => onAsk('Top suppliers')} />
-            <Tile label="Stock value" value={rupeesShort(o.stockValue)} sub="Closing stock" onClick={() => go({ tab: 'items' })} />
-          </div>
-          <Recent ix={ix} go={go} />
-        </>
+        <div className="tp-card tp-ask-empty">
+          <h2>Ask anything about your accounts</h2>
+          <p className="tp-muted">Type a customer, a stone, or a question in plain words — or tap one of the examples above. Your answers stay here until you clear them. The overview is on <button className="tp-link" onClick={() => go({ tab: 'home' })}>Home</button>.</p>
+        </div>
       ) : (
         <div className="tp-thread">
           <div className="tp-thread-head"><span>Your questions</span><button className="tp-link" onClick={onClear}>Clear</button></div>
@@ -234,7 +227,7 @@ export function AskTab({ ix, thread, onAsk, go, onClear }: { ix: TallyIndex; thr
   );
 }
 
-function Recent({ ix, go }: { ix: TallyIndex; go: Go }) {
+export function Recent({ ix, go }: { ix: TallyIndex; go: Go }) {
   const [n, setN] = useState(8);
   const recent = useMemo(() => ix.data.vouchers.map((_, i) => i).sort((a, b) => (ix.data.vouchers[b][0] > ix.data.vouchers[a][0] ? 1 : ix.data.vouchers[b][0] < ix.data.vouchers[a][0] ? -1 : b - a)), [ix]);
   return (
@@ -355,7 +348,7 @@ function PeriodView({ ix, a, go }: { ix: TallyIndex; a: Extract<Answer, { kind: 
   );
 }
 
-function StockList({ ix, rows, go }: { ix: TallyIndex; rows: number[]; go: Go }) {
+export function StockList({ ix, rows, go }: { ix: TallyIndex; rows: number[]; go: Go }) {
   const [n, setN] = useState(20);
   return (
     <>
@@ -465,7 +458,7 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
     const v = ix.data.vouchers[vi];
     if (filter === 'all') return true;
     if (filter === 'money') return v[6] === 0;
-    const k = voucherKind(v[1], v[6], v[2]);
+    const k = voucherKind(v[1], v[6], v[2], v[4]);
     return filter === 'sale' ? k === 'sales' : filter === 'return' ? k === 'returns' : k === 'purchases';
   });
 

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fromTally, isRawSync, type RawSync } from '../lib/tally/from-tally';
-import { buildIndex, ask } from '../lib/tally/query';
+import { buildIndex, ask, voucherLabel } from '../lib/tally/query';
+import { homeStats, moneyIn, change } from '../lib/tally/home';
 // The sync program is plain JavaScript that runs on the Tally computer.
 import * as sync from '../scripts/tally-sync/tally-sync.mjs';
 
@@ -119,6 +120,33 @@ test('a customer bill whose stock lines Tally marks inward is still a sale', () 
   const ramesh = d.parties.find((p) => p.name === 'Ramesh Ji Jaipur')!;
   assert.equal(ramesh.sold, 1400 + 450);
   assert.equal(ramesh.purchased, 0);
+  // ...and the 5 pieces leave stock (70 - 5), costed at the supplier's price, not the selling rate.
+  assert.equal(d.stock[0][5], 65);
+  assert.equal(d.stock[0][14], '2026-11-01');
+});
+
+test('home page numbers: month compare, money in, who to collect from, quiet, slow stock', () => {
+  const r = raw();
+  r.ledgers.push(['Quiet Traders', 'Sundry Debtors', '', '', 0, -300]);
+  // A September sale (now quiet), and a customer payment entered on Cash with the customer inside it.
+  r.vouchers.push(['g8', '20260901', 'Sales', '77', 'Quiet Traders', '', [['Emerald Round 2.0', 2, 'Pcs', 60, 120, false]], []]);
+  r.vouchers.push(['g9', '20261019', 'Receipt', '', 'Cash', '', [], [['Cash', -500], ['Quiet Traders', 500]]]);
+  const ix = buildIndex(fromTally(r));
+  const h = homeStats(ix);
+  assert.equal(h.today, '2026-10-20');
+  assert.equal(h.sales.thisMonth, 1400);
+  assert.equal(h.sales.lastMonth, 120);
+  // Ramesh paid 2000 on his own account; Quiet Traders' 500 came in through Cash.
+  assert.deepEqual(moneyIn(ix).map(([, p, a]) => [ix.data.parties[p].name, a]).sort(), [['Quiet Traders', 500], ['Ramesh Ji Jaipur', 2000]]);
+  assert.equal(h.received.thisMonth, 2500);
+  assert.deepEqual(h.collect.map((c) => [ix.data.parties[c.party].name, c.lastPaid]), [['Ramesh Ji Jaipur', '2026-10-20'], ['Quiet Traders', '2026-10-19']]);
+  assert.deepEqual(h.quiet.map((q) => ix.data.parties[q.party].name), ['Quiet Traders']);
+  assert.deepEqual(h.topCustomers.map((c) => ix.data.parties[c.party].name), ['Ramesh Ji Jaipur']);
+  assert.equal(h.slowStock.count, 0, 'the emerald sold this month');
+  assert.deepEqual(change(110, 100), { text: '▲ 10%', dir: 'up' });
+  assert.equal(change(5, 0), null);
+  // A customer's bill is labelled a sale even on a Payment voucher.
+  assert.equal(voucherLabel('Payment', 2, '8553', 'Sundry Debtors'), 'Sale (goods out)');
 });
 
 test('Ask: quiet customers, stock and bank questions get real answers, in any case', () => {

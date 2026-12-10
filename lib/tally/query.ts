@@ -298,14 +298,16 @@ export function orderGap(orders: Order[]): number | null {
 }
 
 /** Which item lines belong to a voucher with stock: sales, purchases or goods returns. */
-export function voucherKind(type: string, stockLines: number, vno: string): Lines | null {
+export function voucherKind(type: string, stockLines: number, vno: string, group = ''): Lines | null {
   if (stockLines <= 0) return null;
-  if (/receipt/i.test(type)) return isGoodsReturn(vno) ? 'returns' : 'sales';
+  // Goods billed to a customer are a sale whichever voucher type carries them (see from-tally).
+  if (/receipt/i.test(type) || /debtor|bad debt/i.test(group)) return isGoodsReturn(vno) ? 'returns' : 'sales';
   return 'purchases';
 }
 
 /** Plain-language voucher label. */
-export function voucherLabel(type: string, stockLines: number, vno = ''): string {
+export function voucherLabel(type: string, stockLines: number, vno = '', group = ''): string {
+  if (/debtor|bad debt/i.test(group) && stockLines > 0) return isGoodsReturn(vno) ? 'Goods return (GR)' : 'Sale (goods out)';
   if (/receipt/i.test(type) && stockLines > 0 && isGoodsReturn(vno)) return 'Goods return (GR)';
   if (/receipt/i.test(type)) return stockLines > 0 ? 'Sale (goods out)' : 'Money received';
   if (/payment/i.test(type)) return stockLines > 0 ? 'Purchase (goods in)' : 'Money paid';

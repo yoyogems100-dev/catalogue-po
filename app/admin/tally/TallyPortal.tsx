@@ -5,9 +5,10 @@ import { ask, type Answer, type TallyIndex } from '@/lib/tally/query';
 import { day, ago } from '@/lib/tally/format';
 import { LiveSyncPanel, UploadBox, changePassword, isOnline, minutesAgo, useLiveSync } from './TallyApp';
 import { AskTab, CustomersTab, DaybookTab, ItemsTab, ItemView, PartyView } from './views';
+import { HomeTab } from './home';
 
 export type Route =
-  | { tab: 'ask' | 'customers' | 'items' | 'daybook' }
+  | { tab: 'home' | 'ask' | 'customers' | 'items' | 'daybook' }
   | { party: string }
   | { item: string };
 
@@ -18,16 +19,17 @@ function parseHash(h: string): Route {
   const s = h.replace(/^#/, '');
   if (s.startsWith('party/')) return { party: decodeURIComponent(s.slice(6)) };
   if (s.startsWith('item/')) return { item: decodeURIComponent(s.slice(5)) };
-  if (s === 'customers' || s === 'items' || s === 'daybook') return { tab: s };
-  return { tab: 'ask' };
+  if (s === 'ask' || s === 'customers' || s === 'items' || s === 'daybook') return { tab: s };
+  return { tab: 'home' };
 }
 function toHash(r: Route) {
   if ('party' in r) return `#party/${encodeURIComponent(r.party)}`;
   if ('item' in r) return `#item/${encodeURIComponent(r.item)}`;
-  return r.tab === 'ask' ? '#ask' : `#${r.tab}`;
+  return r.tab === 'home' ? '#home' : `#${r.tab}`;
 }
 
-const TABS: { key: 'ask' | 'customers' | 'items' | 'daybook'; label: string }[] = [
+const TABS: { key: 'home' | 'ask' | 'customers' | 'items' | 'daybook'; label: string }[] = [
+  { key: 'home', label: 'Home' },
   { key: 'ask', label: 'Ask' },
   { key: 'customers', label: 'Customers' },
   { key: 'items', label: 'Items & stock' },
@@ -37,7 +39,7 @@ const TABS: { key: 'ask' | 'customers' | 'items' | 'daybook'; label: string }[] 
 export default function TallyPortal({ ix, onReload, onRefresh, onLock }: { ix: TallyIndex; onReload: () => void; onRefresh: () => void; onLock: () => void }) {
   // New data from the Tally computer swaps in by itself, without a reload.
   const live = useLiveSync(onRefresh);
-  const [route, setRoute] = useState<Route>({ tab: 'ask' });
+  const [route, setRoute] = useState<Route>({ tab: 'home' });
   const [thread, setThread] = useState<Turn[]>([]);
   const [settings, setSettings] = useState(false);
   const top = useRef<HTMLDivElement>(null);
@@ -106,6 +108,7 @@ export default function TallyPortal({ ix, onReload, onRefresh, onLock }: { ix: T
         : route.tab === 'customers' ? <CustomersTab ix={ix} go={go} />
         : route.tab === 'items' ? <ItemsTab ix={ix} go={go} />
         : route.tab === 'daybook' ? <DaybookTab ix={ix} go={go} />
+        : route.tab === 'home' ? <HomeTab ix={ix} go={go} onAsk={onAsk} />
         : <AskTab ix={ix} thread={thread} onAsk={onAsk} go={go} onClear={() => setThread([])} />}
 
       {settings && <Settings onClose={() => setSettings(false)} onReload={() => { setSettings(false); onReload(); }} onRefresh={onRefresh} fileName={m.fileName} uploadedAt={m.uploadedAt} />}
