@@ -7,6 +7,13 @@
 //   pota = cabochon, cheker = checkerboard, neno = nano, mozonite = moissanite
 //   osp/tsp = one/two side polish (rosp/rtsp ruby, gosp green)
 //   GQ = gold quality, HW/HHW = heavy/heavier weight, Ropec = ruby opaque
+//   G/F/H + number = crushed-ice colour series (H is the old chart: H05 pink)
+//   SJC/SCJ + number = bicolour/tricolour; SW = Swarovski; #539, #621, 108#
+//   = Swarovski polki colours; Wpolki = white polki; P16-P20 = a polki
+//   shape+size code; S L / S R = left/right of a pair (unshape polki chart);
+//   MS = marquise, HS = heart, Oct = octagon, Trans = transparent, AB = AB
+//   colour, Millennium and 225 facets = cuts, Glass Softy = glass beads,
+//   5A+ / 3AB+ = grades (owner confirmed these on 2026-12-10 too)
 // Nothing here is certain: every part that could not be read is left null and
 // listed in `missing`, and `known` says which parts came from a rule rather
 // than a guess. Callers decide what a partial match is good for (a price
@@ -37,7 +44,7 @@ const CAT = {
   crushedIce: 1, ruby: 2, nano: 3, fusion: 10, colouredCz: 12, glassStones: 15, glassPearls: 16, crystal: 17,
   polki: 19, hole: 20, emerald: 21, rubyGlass: 23, semiPrecious: 24, rubyOpaque: 26, rainbow: 29, aa7: 32,
   moissanite: 34, cz3a: 35, cz5a: 37, swiss: 39, beads: 45, yotcf: 47, whiteRound: 48, coin: 49, rubyPota: 51,
-  other: 52, aaShape: 54, osp: 55, round: 56, mop: 44, labGrown: 6, greenCabs: 5
+  other: 52, aaShape: 54, osp: 55, round: 56, mop: 44, labGrown: 6, greenCabs: 5, glassBeads: 14, naturalPearls: 22
 };
 
 const NOT_STONE = /\b(certificate|rmb|conversion|gold\b(?!en)|cuban|chain|brass|courier|freight|packing|box|sample)\b/;
@@ -45,6 +52,8 @@ const NOT_STONE = /\b(certificate|rmb|conversion|gold\b(?!en)|cuban|chain|brass|
 // Quality words, longest first. The value is what the order form offers.
 const GRADES: [RegExp, string][] = [
   [/\b6\s*star\s*gq\b/, '6 Star GQ'],
+  [/\b5a\s*\+/, '5A+'],
+  [/\b3ab\s*\+/, '3AB+'],
   [/\bhhw\b/, 'HHW heavier'],
   [/\bhw\b/, 'HW heavy'],
   [/\b([1-7])\s*star\b/, '$1 Star'],
@@ -60,14 +69,28 @@ const GRADES: [RegExp, string][] = [
 
 const SHAPE_WORDS: [RegExp, string[]][] = [
   // [pattern, catalogue shape names to try, in order]
+  [/\b(w?eight\s*diagram|diagram)\b/, ['Eight Diagram']],
+  [/\bcrescent\b/, ['Crescent']],
+  [/\b(shield|sheild)\b/, ['Shield Shape', 'Shield']],
+  [/\bbell\b/, ['Bell']],
+  [/\bmodak\b/, ['Modak']],
+  [/\bcrown\b/, ['Crown']],
+  [/\bdiya\b/, ['Diya']],
+  [/\bmango\b/, ['Mango']],
+  [/\bteeth\b/, ['Teeth']],
+  [/\bbelt\b/, ['Belt']],
+  [/\b(tyre|tire)\b/, ['Tyre']],
+  [/\bfootball\b/, ['Football']],
+  [/\bpumpkin\b/, ['Pumpkin']],
+  [/\binfinity\b/, ['Infinity']],
   [/\bsq\s*octo|sqocto\b/, ['SQ-Octo']],
   [/\bocto\s*step|octostep\b/, ['Octagon Step Cut', 'Octagon']],
   [/\brose\s*cut|rosecut\b/, ['Rose Cut']],
-  [/\b(octo|octagon)\b/, ['Octagon', 'SQ-Octo']],
+  [/\b(octo|octagon|oct)\b/, ['Octagon', 'SQ-Octo']],
   [/\bcushion\b/, ['Cushion', 'Cushion Cabochon']],
   [/\b(ps|pear)\b/, ['Pear', 'Pear Cabochon (Pota)', 'Special Pear']],
   [/\b(os|oval)\b/, ['Oval', 'Oval Cabochon (Pota)', 'Faceted Oval']],
-  [/\b(mq|marquise)\b/, ['Marquise', 'Marquise Cabochon (Pota)']],
+  [/\b(mq|ms|marquise)\b/, ['Marquise', 'Marquise Cabochon (Pota)']],
   [/\b(hs|heart)\b/, ['Heart', 'Cabochon Heart']],
   [/\b(taper|tapered)\b/, ['Tapered Baguette']],
   [/\b(baget|baguette)\b/, ['Baguette', 'Tapered Baguette']],
@@ -103,7 +126,7 @@ const RULES: Rule[] = [
   { test: /\byo\s*tcf|\btcf\b/, category: CAT.yotcf, colour: (t) => { const m = t.match(/yo\s*tcf\s*-?\s*(\d+)/); return m ? `YOTCF-${m[1].padStart(2, '0')}` : null; } },
   { test: /\bcbx\s*\d/, category: CAT.fusion, colour: (t) => { const m = t.match(/cbx\s*(\d+)/); return m ? `CBX${m[1].padStart(2, '0')}` : null; } },
   { test: /\bcoin\b/, category: CAT.coin, colour: (t) => /monalisa/.test(t) ? (/pink/.test(t) ? 'Monalisa Pink' : /mint/.test(t) ? 'Monalisa Mint' : 'Monalisa White') : null },
-  { test: /\b[gf]\s*\d{2}\b/, category: CAT.crushedIce, colour: (t) => { const m = t.match(/\b([gf])\s*(\d{2})\b/); return m ? `${m[1].toUpperCase()}-${m[2]}` : null; }, extras: ['Ice crush'] },
+  { test: /\b[gfh]\s*-?\s*\d{2}\b/, category: CAT.crushedIce, colour: (t) => { const m = t.match(/\b([gfh])\s*-?\s*(\d{2})\b/); return m ? `${m[1].toUpperCase()}-${m[2]}` : null; }, extras: ['Ice crush'] },
   { test: /\bice\s*crush|crush\b/, category: CAT.crushedIce, extras: ['Ice crush'] },
   { test: /\bswiss\b/, category: CAT.swiss, colour: 'White', shape: 'Round' },
   { test: /\b(r\s*opec|ropec|ruby\s*opaque|chatam)\b/, category: CAT.rubyOpaque, colour: 'Ruby Red', extras: ['Opaque (Chatam)'] },
@@ -117,12 +140,14 @@ const RULES: Rule[] = [
   { test: /\b142\s*#?\s*(round|rd)?\b/, category: CAT.nano, colour: 'Aqua Blue Nano #142' },
   { test: /\bruby\b/, category: CAT.ruby, colour: (t) => /#\s*3|\b3\b/.test(t.replace(/\d+(\.\d+)?\s*x/g, '')) && /ruby\s*#?\s*3/.test(t) ? 'Ruby#3' : /ruby\s*#?\s*5/.test(t) ? 'Ruby#5' : 'Ruby Red' },
   { test: /\bpolki\b/, category: CAT.polki, colour: (t) => /^w|white/.test(t) ? 'White' : null },
-  { test: /\bpearl\b/, category: CAT.glassPearls, colour: (t) => /539/.test(t) ? 'Light Gold 539' : null },
+  { test: /\bnatural\s*pearl\b/, category: CAT.naturalPearls },
+  { test: /\b(pearl|sw)\b/, category: CAT.glassPearls, colour: (t) => /539/.test(t) ? 'Light Gold 539' : null },
   { test: /\bcrystal\b/, category: CAT.crystal },
   { test: /\bemerald\b(?!\s*cut)/, category: CAT.emerald, colour: 'Emerald Green' },
   { test: /\bmop\b/, category: CAT.mop },
+  { test: /\bsofty\b/, category: CAT.glassBeads },
   { test: /\bglass\b/, category: CAT.glassStones },
-  { test: /\b(agate|jasper|lapi[sz]|obsidian|rhodonite|sodalite|howlite|unakite|jade|amazonite|turquoise|quartz|labradorite|tiger)\b/, category: CAT.beads },
+  { test: /\b(agate|jasper|lapi[sz]|obsidian|rhodonite|sodalite|howlite|unakite|jade|amazonite|turquoise|quartz|labradorite|tiger|k\s*2)\b/, category: CAT.beads },
   // White CZ: "Wrd", "W Ps", "Wmq", "Wstar" -- round goes to White Round, other shapes by grade.
   { test: /^white\s*(round|rd)\b/, category: (t) => /\bhole\b/.test(t) ? CAT.hole : CAT.whiteRound, colour: 'White', shape: 'Round' },
   { test: /^white\b/, category: whiteCategory, colour: 'White' },
@@ -157,7 +182,7 @@ function normalise(name: string): string {
     .replace(/([a-z])(\d)/g, (m, a, d) => (a === 'x' ? m : `${a} ${d}`)) // "wps4" -> "wps 4", keep "3x5"
     .replace(/\s+/g, ' ').trim()
     // "Wps", "W Mq", "Wrd": a leading W is white -- spell it out so the shape word stands alone.
-    .replace(/^w\s*(rd|ps|mq|os|hs|baget|taper|tri|cushion|kite|lily|octostep|octo|star|sqocto|sq|rosecut|rose|polki|oval|pear|round)\b/, 'white $1');
+    .replace(/^w\s*(rd|ps|mq|os|hs|baget|taper|tri|cushion|kite|lily|octostep|octo|star|sqocto|sq|rosecut|rose|polki|oval|pear|round|eight)\b/, 'white $1');
 }
 
 function gradeOf(t: string): string | null {
@@ -175,6 +200,8 @@ function findColour(map: CatalogueMap, category: MapCategory | undefined, wanted
     const hit = pool.find((c) => c.name.toLowerCase().replace(/\s+/g, '') === w)
       || pool.find((c) => c.name.toLowerCase().replace(/\s+/g, '').startsWith(w));
     if (hit) return hit.id;
+    // A colour code (H-05, CBX02, YOTCF-22) the catalogue lacks is never swapped for another colour.
+    if (/^[a-z]+-?\d+$/i.test(wanted)) return null;
   }
   if (pool.length === 1) return pool[0].id;
   // A colour named in the text ("Pink 1.20 Rd", "Tanzanite Mq"): longest name first.
@@ -207,6 +234,23 @@ export function matchTallyItem(name: string, map: CatalogueMap): TallyItemMatch 
   if (/\bhole\b/.test(t)) out.extras.push(/\b2\s*hole|double\s*hole/.test(t) ? '2 holes' : 'Hole');
   if (/\bcheker|checker/.test(t)) out.extras.push('Checkerboard');
   if (/\bfoil\b/.test(t)) out.extras.push('Foil');
+  if (/\bpota\b/.test(t)) out.extras.push('Cabochon (Pota)');
+  if (/\btrans(parent)?\b/.test(t)) out.extras.push('Transparent');
+  if (/\bab\b/.test(t)) out.extras.push('AB colour');
+  if (/\bmill?[ei]nn?[ie]um\b/.test(t)) out.extras.push('Millennium cut');
+  if (/\b225\s*facets?\b/.test(t)) out.extras.push('225 facets cut');
+  if (/\bsw\b/.test(t)) out.extras.push('Swarovski');
+  const sjc = t.match(/\b(sjc|scj)\s*(\d+)/);
+  if (sjc) out.extras.push(`Bicolour/tricolour SJC${sjc[2]}`);
+  const swCol = t.match(/#\s*(\d{3})\b|\b(\d{3})\s*#/);
+  if (swCol && !/\b(neno|nano)\b/.test(t)) out.extras.push(`Swarovski colour #${swCol[1] || swCol[2]}`);
+  if (/\bpolki\b/.test(t)) {
+    if (/\bun\s*sh?a?h?pe\b|unshape|unsahpe/.test(t)) out.extras.push('Unshape');
+    const pc = t.match(/\b[pc]\s*(\d{1,2})\b/);
+    if (pc) out.extras.push(`Polki ${pc[0].replace(/\s+/g, '').toUpperCase()}`);
+    const lr = t.match(/\b([lr])\b(?=\s+[pc]\s*\d|\s*$)/)?.[1];
+    if (lr) out.extras.push(lr === 'l' ? 'Left side' : 'Right side');
+  }
 
   const rule = RULES.find((r) => r.test.test(t));
   let category: MapCategory | undefined;
@@ -229,8 +273,14 @@ export function matchTallyItem(name: string, map: CatalogueMap): TallyItemMatch 
 
   const wantedColour = rule ? (typeof rule.colour === 'function' ? rule.colour(t) : rule.colour ?? null) : null;
   out.colorId = findColour(map, category, wantedColour, t);
-  const shapeHint = rule?.shape || (/\b142\b/.test(t) ? 'Round' : undefined);
-  out.shapeId = findShape(map, category, t, shapeHint) ?? (out.size && !out.size.includes('x') && !out.size.includes('-') ? map.shapes.find((s) => s.name === 'Round')?.id ?? null : null);
+  // A colour code the catalogue does not list yet (H05 is the old crushed-ice chart): keep it as a note.
+  if (!out.colorId && wantedColour) out.extras.push(`Colour ${wantedColour.replace('-', '')}`);
+  const shapeWord = SHAPE_WORDS.find(([rx]) => rx.test(t))?.[1][0];
+  const shapeHint = rule?.shape || (/\b142\b/.test(t) && !shapeWord ? 'Round' : undefined);
+  out.shapeId = findShape(map, category, t, shapeHint)
+    // A lone size with no shape word is a round; a shape the catalogue lacks (Tyre, Belt) is kept as a note instead.
+    ?? (!shapeWord && out.size && !out.size.includes('x') && !out.size.includes('-') ? map.shapes.find((s) => s.name === 'Round')?.id ?? null : null);
+  if (!out.shapeId && shapeWord && !shapeHint) out.extras.push(`Shape ${shapeWord}`);
 
   if (out.shapeId && out.size) {
     const sizes = map.sizes.filter((s) => s.shapeId === out.shapeId && (!category || category.sizeIds.includes(s.id)));
