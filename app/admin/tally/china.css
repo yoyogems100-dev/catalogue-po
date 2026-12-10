@@ -1,0 +1,18 @@
+/* China purchase prices (Tally portal). Prices are RMB: shown with ¥. */
+.tp-china h4 { font-size: 13px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 4px; font-weight: 600; }
+.tp-china-hero { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.tp-china-rate { font-family: var(--font-heading, 'Playfair Display', serif); font-size: 30px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tp-china-rate small, .tp-china-inr { font-family: inherit; font-size: 14px; color: var(--text-dim); }
+.tp-china-inr { font-family: var(--font-body, inherit); }
+.tp-china-sub { font-size: 13.5px; color: var(--text-dim); margin: 2px 0 10px; display: flex; flex-wrap: wrap; gap: 0 4px; align-items: baseline; }
+.tp-china-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.tp-china-facts div { background: var(--tp-soft); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.tp-china-facts dt { font-size: 11.5px; color: var(--text-dim); }
+.tp-china-facts dd { margin: 2px 0 0; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tp-china-facts dd .tp-dim { font-weight: 400; font-size: 12px; }
+.tp-china .tp-rank-val { display: flex; flex-direction: column; align-items: flex-end; }
+.tp-china .tp-rank-val > span { white-space: nowrap; }
+.tp-china-inr-sm { font-size: 11.5px; font-weight: 400; color: var(--text-dim); }
+.tp-china-note { display: block; font-size: 12.5px; color: var(--gold, #9C7A25); }
+.tp-china .tp-fine { margin-top: 10px; }
+@media (min-width: 720px) { .tp-china-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

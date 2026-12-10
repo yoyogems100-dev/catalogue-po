@@ -3,27 +3,28 @@
 const INR = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const INR2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
 
-/** ₹1,23,456 (rupees, no paise). */
-export function rupees(n: number): string {
+/** ₹1,23,456 (rupees, no paise). Pass '¥' for China supplier amounts, which Tally holds in RMB. */
+export function rupees(n: number, sym = '₹'): string {
   const v = Math.round(n || 0);
-  return `${v < 0 ? '−' : ''}₹${INR.format(Math.abs(v))}`;
+  return `${v < 0 ? '−' : ''}${sym}${INR.format(Math.abs(v))}`;
 }
 
 /** Short form for tiles and bars: ₹4.2 Cr, ₹12.5 L, ₹8,400. */
-export function rupeesShort(n: number): string {
+export function rupeesShort(n: number, sym = '₹'): string {
   const a = Math.abs(n || 0);
   const sign = n < 0 ? '−' : '';
-  if (a >= 1e7) return `${sign}₹${trim(a / 1e7)} Cr`;
-  if (a >= 1e5) return `${sign}₹${trim(a / 1e5)} L`;
-  return `${sign}₹${INR.format(Math.round(a))}`;
+  if (a >= 1e7) return `${sign}${sym}${trim(a / 1e7)} Cr`;
+  if (a >= 1e5) return `${sign}${sym}${trim(a / 1e5)} L`;
+  return `${sign}${sym}${INR.format(Math.round(a))}`;
 }
 const trim = (v: number) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, '');
 
-/** A rate like 0.059 or 150 — keeps small rates readable. */
-export function rate(n: number): string {
+/** A rate like 0.059 or 150 — keeps small rates readable (¥0.0077 keeps 4 places). */
+export function rate(n: number, sym = '₹'): string {
   if (!n) return '—';
-  if (Math.abs(n) < 1) return `₹${n.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}`;
-  return `₹${INR2.format(n)}`;
+  const a = Math.abs(n);
+  if (a < 1) return `${sym}${n.toFixed(a < 0.01 ? 4 : 3).replace(/0+$/, '').replace(/\.$/, '')}`;
+  return `${sym}${INR2.format(n)}`;
 }
 
 export function qty(n: number, unit = ''): string {

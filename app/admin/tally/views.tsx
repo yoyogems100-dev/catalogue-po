@@ -10,6 +10,8 @@ import {
 import { ago, day, month, qty, qtyByUnit, rate, rupees, rupeesShort } from '@/lib/tally/format';
 import type { Go, Turn } from './TallyPortal';
 import { PartyDuesCard } from './dues';
+import { ChinaPriceCard, ChinaStockNote } from './china';
+import { symOf } from '@/lib/tally/china';
 
 /* ================= shared bits ================= */
 
@@ -21,10 +23,10 @@ export function BalancePill({ ix, i }: { ix: TallyIndex; i: number }) {
   const p = ix.data.parties[i];
   const b = balanceOf(p);
   if (b.side === 'settled') return <span className="tp-pill settled">Settled</span>;
-  return <span className={`tp-pill ${b.side}${isBadDebt(p) ? ' bad' : ''}`}>{b.side === 'owes-you' ? 'Owes you ' : 'You owe '}{rupeesShort(b.amount)}</span>;
+  return <span className={`tp-pill ${b.side}${isBadDebt(p) ? ' bad' : ''}`}>{b.side === 'owes-you' ? 'Owes you ' : 'You owe '}{rupeesShort(b.amount, symOf(ix, i))}</span>;
 }
 
-function Bars({ rows, label }: { rows: { label: string; value: number; onClick?: () => void }[]; label: string }) {
+function Bars({ rows, label, sym = '₹' }: { rows: { label: string; value: number; onClick?: () => void }[]; label: string; sym?: string }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <div className="tp-bars" role="list" aria-label={label}>
@@ -32,7 +34,7 @@ function Bars({ rows, label }: { rows: { label: string; value: number; onClick?:
         <div className="tp-bar" role="listitem" key={r.label}>
           <span className="tp-bar-label">{r.onClick ? <button className="tp-namelink" onClick={r.onClick}>{r.label}</button> : r.label}</span>
           <span className="tp-bar-track"><span className="tp-bar-fill" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} /></span>
-          <span className="tp-bar-value">{rupeesShort(r.value)}</span>
+          <span className="tp-bar-value">{rupeesShort(r.value, sym)}</span>
         </div>
       ))}
     </div>
@@ -40,18 +42,18 @@ function Bars({ rows, label }: { rows: { label: string; value: number; onClick?:
 }
 
 /** One bar per month, each labelled with its amount (no hover needed on phones). */
-export function MonthChart({ name, cls, data, months }: { name: string; cls: string; data: { month: string; amount: number }[]; months: string[] }) {
+export function MonthChart({ name, cls, data, months, sym = '₹' }: { name: string; cls: string; data: { month: string; amount: number }[]; months: string[]; sym?: string }) {
   if (!months.length) return null;
   const max = Math.max(1, ...data.map((d) => d.amount));
   return (
-    <div className="tp-months" role="img" aria-label={`${name} by month: ${data.map((d) => `${month(d.month)} ${rupees(d.amount)}`).join(', ')}`}>
+    <div className="tp-months" role="img" aria-label={`${name} by month: ${data.map((d) => `${month(d.month)} ${rupees(d.amount, sym)}`).join(', ')}`}>
       <p className="tp-months-title"><i className={cls} /> {name}</p>
       <div className="tp-month-cols">
         {months.map((m) => {
           const v = data.find((d) => d.month === m)?.amount || 0;
           return (
             <div className="tp-month-col" key={m}>
-              <span className="tp-month-val">{v ? rupeesShort(v).replace('₹', '') : ''}</span>
+              <span className="tp-month-val">{v ? rupeesShort(v, '') : ''}</span>
               <div className="tp-month-bars"><span className={`tp-month-bar ${cls}`} style={{ height: `${v ? Math.max(3, (v / max) * 100) : 0}%` }} /></div>
               <span className="tp-month-label">{month(m).slice(0, 3)}</span>
             </div>
@@ -107,7 +109,7 @@ function VoucherRow({ ix, vi, go, showParty }: { ix: TallyIndex; vi: number; go:
           {showParty && <PartyButton ix={ix} i={party} go={go} />}
           {vno && <span className="tp-dim">No. {vno}</span>}
         </span>
-        <span className="tp-vch-amt">{rupees(amount)}</span>
+        <span className="tp-vch-amt">{rupees(amount, symOf(ix, party))}</span>
       </div>
       {(other || narration || kind) && (
         <div className="tp-vch-extra">
@@ -129,7 +131,7 @@ function LineTable({ ix, lines, go, showParty, showDate }: { ix: TallyIndex; lin
           {showDate && <span className="tp-dim">{day(l[0])}</span>}
           <button className="tp-namelink tp-line-item" onClick={() => go({ item: ix.data.items[l[3]] })}>{ix.data.items[l[3]]}</button>
           {showParty && <PartyButton ix={ix} i={l[2]} go={go} />}
-          <span className="tp-line-nums">{qty(l[4], l[5])} × {rate(l[6])} = <strong>{rupees(l[7])}</strong></span>
+          <span className="tp-line-nums">{qty(l[4], l[5])} × {rate(l[6], symOf(ix, l[2]))} = <strong>{rupees(l[7], symOf(ix, l[2]))}</strong></span>
         </div>
       ))}
     </div>
@@ -362,6 +364,7 @@ export function StockList({ ix, rows, go }: { ix: TallyIndex; rows: number[]; go
               <span className="tp-dim">{s[1]}</span>
               <span className="tp-stock-nums"><strong>{qty(s[5], s[2])}</strong> in stock · {rupees(s[6])}</span>
               <span className="tp-dim">{s[10] ? `Last bought ${day(s[10])} at ${rate(s[9])}` : 'Not bought this year'}{s[14] ? ` · last sold ${day(s[14])} at ${rate(s[13])}` : ''}</span>
+              <ChinaStockNote ix={ix} name={s[0]} />
             </li>
           );
         })}
@@ -382,7 +385,7 @@ function PartySnapshot({ ix, i, go }: { ix: TallyIndex; i: number; go: Go }) {
       {items.length > 0 && (
         <>
           <h3>{a.sales.length ? 'What they usually buy from you' : 'What you buy from them'}</h3>
-          <ItemTable ix={ix} rows={items} go={go} />
+          <ItemTable ix={ix} rows={items} go={go} sym={symOf(ix, i)} />
         </>
       )}
       <button className="btn tp-open" onClick={() => go({ party: ix.data.parties[i].name })}>Open full profile — orders, payments, month by month →</button>
@@ -394,19 +397,20 @@ function BalanceHero({ ix, i }: { ix: TallyIndex; i: number }) {
   const p = ix.data.parties[i];
   const b = balanceOf(p);
   const op = balanceOf({ closing: p.opening, closingType: p.openingType });
+  const sym = symOf(ix, i);
   return (
     <div className={`tp-hero ${b.side}${isBadDebt(p) ? ' bad' : ''}`}>
       <span className="tp-hero-label">{b.side === 'owes-you' ? 'They owe you' : b.side === 'you-owe' ? 'You owe them' : 'Balance'}</span>
-      <span className="tp-hero-amt">{b.side === 'settled' ? 'Settled' : rupees(b.amount)}</span>
+      <span className="tp-hero-amt">{b.side === 'settled' ? 'Settled' : rupees(b.amount, sym)}</span>
       <span className="tp-hero-sub">
         {isBadDebt(p) ? 'Marked as bad debt in Tally · ' : ''}
-        On {day(ix.data.meta.firstDate)}: {op.side === 'settled' ? 'settled' : `${op.side === 'owes-you' ? 'they owed you' : 'you owed them'} ${rupees(op.amount)}`}
+        {sym === '¥' ? 'China supplier — Tally figures in RMB · ' : ''}On {day(ix.data.meta.firstDate)}: {op.side === 'settled' ? 'settled' : `${op.side === 'owes-you' ? 'they owed you' : 'you owed them'} ${rupees(op.amount, sym)}`}
       </span>
     </div>
   );
 }
 
-function ItemTable({ ix, rows, go }: { ix: TallyIndex; rows: ItemAgg[]; go: Go }) {
+function ItemTable({ ix, rows, go, sym = '₹' }: { ix: TallyIndex; rows: ItemAgg[]; go: Go; sym?: string }) {
   return (
     <div className="tp-itable" role="table" aria-label="Items">
       <div className="tp-irow head" role="row"><span role="columnheader">Item</span><span role="columnheader">Times</span><span role="columnheader">Total qty</span><span role="columnheader">Last rate</span><span role="columnheader">Last time</span><span role="columnheader">Value</span></div>
@@ -415,9 +419,9 @@ function ItemTable({ ix, rows, go }: { ix: TallyIndex; rows: ItemAgg[]; go: Go }
           <span role="cell" className="tp-irow-name"><button className="tp-namelink" onClick={() => go({ item: ix.data.items[r.item] })}>{ix.data.items[r.item]}</button>{ix.itemGroup[r.item] && <em>{ix.itemGroup[r.item]}</em>}</span>
           <span role="cell" data-label="Times">{r.times}×</span>
           <span role="cell" data-label="Qty">{qtyByUnit(r.qty)}</span>
-          <span role="cell" data-label="Last rate">{rate(r.lastRate)}</span>
+          <span role="cell" data-label="Last rate">{rate(r.lastRate, sym)}</span>
           <span role="cell" data-label="Last">{day(r.last)}</span>
-          <span role="cell" data-label="Value"><strong>{rupees(r.amount)}</strong></span>
+          <span role="cell" data-label="Value"><strong>{rupees(r.amount, sym)}</strong></span>
         </div>
       ))}
     </div>
@@ -452,6 +456,7 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
   const p = ix.data.parties[i];
   const { a } = data;
   const role = roleOf(ix, i);
+  const sym = symOf(ix, i);
   const primary = a.sales.length ? data.buys : data.sells;
   const q = norm(itemQ);
   const shownItems = q ? primary.filter((r) => norm(ix.data.items[r.item]).includes(q)) : primary;
@@ -476,14 +481,14 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
 
       <div className="tp-tiles small">
         {(a.sales.length > 0 || !a.purchases.length) && <>
-          <Tile label="Bought from you" value={rupeesShort(a.salesAmt)} sub={`${a.orders} order${a.orders === 1 ? '' : 's'}`} />
+          <Tile label="Bought from you" value={rupeesShort(a.salesAmt, sym)} sub={`${a.orders} order${a.orders === 1 ? '' : 's'}`} />
           <Tile label="Last order" value={a.lastSale ? day(a.lastSale) : '—'} sub={a.lastSale ? ago(a.lastSale, ix.today) : 'No order this year'} />
           <Tile label="Orders every" value={data.gap ? `${data.gap} days` : '—'} sub={data.gap ? 'on average' : 'Not enough orders'} />
         </>}
-        <Tile label="Paid you" value={rupeesShort(p.receivedNoStock)} sub="Money received" tone="owes-you" />
-        {(a.purchAmt > 0 || p.paidNoStock > 0) && <Tile label="You bought from them" value={rupeesShort(a.purchAmt)} sub={a.lastPurchase ? `last ${day(a.lastPurchase)}` : ''} />}
-        {p.paidNoStock > 0 && <Tile label="You paid them" value={rupeesShort(p.paidNoStock)} tone="you-owe" />}
-        {a.returnsAmt > 0 && <Tile label="Goods returns (GR)" value={rupeesShort(a.returnsAmt)} sub="Not counted as sales" />}
+        <Tile label="Paid you" value={rupeesShort(p.receivedNoStock, sym)} sub="Money received" tone="owes-you" />
+        {(a.purchAmt > 0 || p.paidNoStock > 0) && <Tile label="You bought from them" value={rupeesShort(a.purchAmt, sym)} sub={a.lastPurchase ? `last ${day(a.lastPurchase)}` : ''} />}
+        {p.paidNoStock > 0 && <Tile label="You paid them" value={rupeesShort(p.paidNoStock, sym)} tone="you-owe" />}
+        {a.returnsAmt > 0 && <Tile label="Goods returns (GR)" value={rupeesShort(a.returnsAmt, sym)} sub="Not counted as sales" />}
       </div>
 
       {primary.length > 0 && (
@@ -492,7 +497,7 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
             <h3>{a.sales.length ? 'What they usually buy' : 'What they sell you'} <span className="tp-dim">({primary.length} items)</span></h3>
             {primary.length > 8 && <input className="tp-mini-search" value={itemQ} onChange={(e) => setItemQ(e.target.value)} placeholder="Filter items…" aria-label="Filter items" />}
           </div>
-          <ItemTable ix={ix} rows={shownItems.slice(0, itemN)} go={go} />
+          <ItemTable ix={ix} rows={shownItems.slice(0, itemN)} go={go} sym={sym} />
           <ShowMore total={shownItems.length} shown={itemN} onMore={() => setItemN(itemN + 50)} />
         </section>
       )}
@@ -500,7 +505,7 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
       {a.sales.length > 0 && a.purchases.length > 0 && (
         <section className="tp-card">
           <h3>What they sell you <span className="tp-dim">({data.sells.length} items)</span></h3>
-          <ItemTable ix={ix} rows={data.sells.slice(0, 8)} go={go} />
+          <ItemTable ix={ix} rows={data.sells.slice(0, 8)} go={go} sym={sym} />
         </section>
       )}
 
@@ -508,7 +513,7 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
         <section className="tp-card">
           <h3>Goods returned to them (GR) <span className="tp-dim">({data.returned.length} items)</span></h3>
           <p className="tp-dim" style={{ marginBottom: 6 }}>Entries whose voucher number is marked GR, like “8576(gr)”. Kept apart from sales.</p>
-          <ItemTable ix={ix} rows={data.returned.slice(0, 8)} go={go} />
+          <ItemTable ix={ix} rows={data.returned.slice(0, 8)} go={go} sym={sym} />
         </section>
       )}
 
@@ -518,8 +523,8 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
           {(() => {
             const months = [...new Set([...data.salesMonths, ...data.purchMonths].map((d) => d.month))].sort();
             return <>
-              {data.salesMonths.length > 0 && <MonthChart name="They bought from you" cls="sale" data={data.salesMonths} months={months} />}
-              {data.purchMonths.length > 0 && <MonthChart name="You bought from them" cls="purchase" data={data.purchMonths} months={months} />}
+              {data.salesMonths.length > 0 && <MonthChart name="They bought from you" cls="sale" data={data.salesMonths} months={months} sym={sym} />}
+              {data.purchMonths.length > 0 && <MonthChart name="You bought from them" cls="purchase" data={data.purchMonths} months={months} sym={sym} />}
             </>;
           })()}
         </section>
@@ -528,7 +533,7 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
       {data.groups.length > 1 && (
         <section className="tp-card">
           <h3>Which kinds of stones</h3>
-          <Bars label="Stone groups" rows={data.groups.slice(0, 10).map((g) => ({ label: g.group, value: g.amount }))} />
+          <Bars label="Stone groups" sym={sym} rows={data.groups.slice(0, 10).map((g) => ({ label: g.group, value: g.amount }))} />
         </section>
       )}
 
@@ -560,6 +565,13 @@ function itemPartyRows(ix: TallyIndex, items: Set<number>, kind: Lines) {
     if (l[0] >= r.last) { r.last = l[0]; r.lastRate = l[6]; }
   });
   return [...m.values()].sort((a, b) => b.amount - a.amount);
+}
+
+/** "₹4.2 L bought" — China suppliers' RMB kept apart: "₹4.2 L + ¥1.1 L bought". */
+function supplierTotals(ix: TallyIndex, rows: { party: number; amount: number }[]) {
+  let inr = 0, rmb = 0;
+  rows.forEach((r) => { if (symOf(ix, r.party) === '¥') rmb += r.amount; else inr += r.amount; });
+  return [inr && rupeesShort(inr), rmb && rupeesShort(rmb, '¥')].filter(Boolean).join(' + ') + (inr || rmb ? ' bought' : '');
 }
 
 export function ItemView({ ix, query, go }: { ix: TallyIndex; query: string; go: Go }) {
@@ -594,8 +606,10 @@ export function ItemView({ ix, query, go }: { ix: TallyIndex; query: string; go:
       <div className="tp-tiles small">
         <Tile label="In stock now" value={view.stockRows.length ? qtyByUnit(stockQty) : '—'} sub={view.stockRows.length ? rupees(stockValue) : 'Not in the stock list'} />
         <Tile label="Customers" value={String(view.buyers.length)} sub={rupeesShort(view.buyers.reduce((t, r) => t + r.amount, 0)) + ' sold'} />
-        <Tile label="Suppliers" value={String(view.suppliers.length)} sub={rupeesShort(view.suppliers.reduce((t, r) => t + r.amount, 0)) + ' bought'} />
+        <Tile label="Suppliers" value={String(view.suppliers.length)} sub={supplierTotals(ix, view.suppliers)} />
       </div>
+
+      <ChinaPriceCard ix={ix} items={view.items} go={go} />
 
       {view.buyers.length > 0 && (
         <section className="tp-card"><h3>Who buys it from you</h3>
@@ -607,7 +621,7 @@ export function ItemView({ ix, query, go }: { ix: TallyIndex; query: string; go:
       {view.suppliers.length > 0 && (
         <section className="tp-card"><h3>Who you buy it from</h3>
           <ol className="tp-rank">{view.suppliers.map((r) => (
-            <li key={r.party}><span className="tp-rank-name"><PartyButton ix={ix} i={r.party} go={go} /><span className="tp-dim">{r.times.size}× · {qtyByUnit(r.qty)} · last {day(r.last)} at {rate(r.lastRate)}</span></span><span className="tp-rank-val">{rupees(r.amount)}</span></li>
+            <li key={r.party}><span className="tp-rank-name"><PartyButton ix={ix} i={r.party} go={go} /><span className="tp-dim">{r.times.size}× · {qtyByUnit(r.qty)} · last {day(r.last)} at {rate(r.lastRate, symOf(ix, r.party))}</span></span><span className="tp-rank-val">{rupees(r.amount, symOf(ix, r.party))}</span></li>
           ))}</ol>
         </section>
       )}
@@ -619,7 +633,7 @@ export function ItemView({ ix, query, go }: { ix: TallyIndex; query: string; go:
               <span className="tp-dim">{day(l[0])}</span>
               <PartyButton ix={ix} i={l[2]} go={go} />
               {view.items.length > 1 && <span className="tp-dim">{ix.data.items[l[3]]}</span>}
-              <span className="tp-line-nums">{qty(l[4], l[5])} × {rate(l[6])} = <strong>{rupees(l[7])}</strong></span>
+              <span className="tp-line-nums">{qty(l[4], l[5])} × {rate(l[6], symOf(ix, l[2]))} = <strong>{rupees(l[7], symOf(ix, l[2]))}</strong></span>
             </div>
           ))}</div>
           <ShowMore total={view.history.length} shown={n} onMore={() => setN(n + 50)} />
