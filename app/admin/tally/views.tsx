@@ -9,6 +9,7 @@ import {
 } from '@/lib/tally/query';
 import { ago, day, month, qty, qtyByUnit, rate, rupees, rupeesShort } from '@/lib/tally/format';
 import type { Go, Turn } from './TallyPortal';
+import { PartyDuesCard } from './dues';
 
 /* ================= shared bits ================= */
 
@@ -471,6 +472,7 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
       </header>
 
       <BalanceHero ix={ix} i={i} />
+      <PartyDuesCard ix={ix} i={i} />
 
       <div className="tp-tiles small">
         {(a.sales.length > 0 || !a.purchases.length) && <>
