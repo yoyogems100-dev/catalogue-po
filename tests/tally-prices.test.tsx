@@ -7,7 +7,7 @@ import { buildPriceIndex, pricesFor, suggestParties, parsePartyLinks } from '../
 import { buildIndex, ask } from '../lib/tally/query';
 
 // A small made-up catalogue with the live category ids the matcher knows.
-const ROUND = 1, PEAR = 68, OVAL = 66, TAPER = 82;
+const ROUND = 1, PEAR = 68, OVAL = 66, TAPER = 82, OCTO = 70, MARQ = 71;
 const map: CatalogueMap = {
   materials: [],
   categories: [
@@ -52,6 +52,41 @@ test('Tally shorthand reads as a catalogue line', () => {
   // Currency and paperwork are never stones.
   assert.equal(matchTallyItem('Rmb', map).notStone, true);
   assert.equal(matchTallyItem('Mozonite Certificate', map).notStone, true);
+});
+
+test('owner-confirmed words: crushed-ice codes, polki chart, Swarovski, new shapes', () => {
+  const m: CatalogueMap = {
+    ...map,
+    categories: [...map.categories,
+      { id: 1, name: 'Crushed Ice Cut', slug: 'ice', colorIds: [50], shapeIds: [OCTO], sizeIds: [60] },
+      { id: 19, name: 'Flat Polki', slug: 'polki', colorIds: [1], shapeIds: [], sizeIds: [] },
+      { id: 16, name: 'Glass Pearls', slug: 'pearls', colorIds: [], shapeIds: [ROUND], sizeIds: [] }],
+    shapes: [...map.shapes, { id: OCTO, name: 'Octagon', refPhotoUrl: null }],
+    sizes: [...map.sizes, { id: 60, shapeId: OCTO, sizeMm: '4x6' }],
+    colors: [...map.colors, { id: 50, name: 'G-53 L-Fancy Purplish Pink', hex: null, refPhotoUrl: null, familyId: null }]
+  };
+  const g = matchTallyItem('OCTO 4*6 G53 5A+', m);
+  assert.deepEqual([g.categoryId, g.shapeId, g.sizeId, g.colorId, g.grade], [1, OCTO, 60, 50, '5A+']);
+  // H05 is the old crushed-ice chart: right category, the code kept as a note.
+  const h = matchTallyItem('OCTO 4*6 H05', m);
+  assert.equal(h.categoryId, 1);
+  assert.ok(h.extras.includes('Colour H05'));
+  const polki = matchTallyItem('Wpolki Unshape 3.2*6 L P18', m);
+  assert.equal(polki.categoryId, 19);
+  assert.deepEqual(polki.extras, ['Unshape', 'Polki P18', 'Left side']);
+  const sw = matchTallyItem('SW PEARL 4MM #621 HALFDRILL', m);
+  assert.equal(sw.categoryId, 16);
+  assert.ok(sw.extras.includes('Swarovski colour #621'));
+  assert.ok(matchTallyItem('SJC03 OVAL 4*6', m).extras.includes('Bicolour/tricolour SJC03'));
+  // MS = marquise, Oct = octagon, and 142# on a nano is the nano colour, not a Swarovski one.
+  const ms = matchTallyItem('Ruby Foil Pota Ms 2.5*4.5', { ...m, shapes: [...m.shapes, { id: MARQ, name: 'Marquise', refPhotoUrl: null }] });
+  assert.equal(ms.shapeId, MARQ);
+  assert.ok(ms.extras.includes('Cabochon (Pota)'));
+  assert.ok(!matchTallyItem('142# Nano Oct 3*5', m).extras.some((e) => e.startsWith('Swarovski')));
+  // A shape the catalogue lacks is a note, never guessed as Round.
+  const tyre = matchTallyItem('Tyre 6.0 Drill', m);
+  assert.equal(tyre.shapeId, null);
+  assert.ok(tyre.extras.includes('Shape Tyre'));
 });
 
 test('sizes normalise the way Tally writes them', () => {
