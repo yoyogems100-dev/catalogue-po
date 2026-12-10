@@ -6,9 +6,10 @@ import { day, ago } from '@/lib/tally/format';
 import { LiveSyncPanel, UploadBox, changePassword, isOnline, minutesAgo, useLiveSync } from './TallyApp';
 import { AskTab, CustomersTab, DaybookTab, ItemsTab, ItemView, PartyView } from './views';
 import { HomeTab } from './home';
+import { DuesTab } from './dues';
 
 export type Route =
-  | { tab: 'home' | 'ask' | 'customers' | 'items' | 'daybook' }
+  | { tab: 'home' | 'ask' | 'dues' | 'customers' | 'items' | 'daybook' }
   | { party: string }
   | { item: string };
 
@@ -19,7 +20,7 @@ function parseHash(h: string): Route {
   const s = h.replace(/^#/, '');
   if (s.startsWith('party/')) return { party: decodeURIComponent(s.slice(6)) };
   if (s.startsWith('item/')) return { item: decodeURIComponent(s.slice(5)) };
-  if (s === 'ask' || s === 'customers' || s === 'items' || s === 'daybook') return { tab: s };
+  if (s === 'ask' || s === 'dues' || s === 'customers' || s === 'items' || s === 'daybook') return { tab: s };
   return { tab: 'home' };
 }
 function toHash(r: Route) {
@@ -28,9 +29,10 @@ function toHash(r: Route) {
   return r.tab === 'home' ? '#home' : `#${r.tab}`;
 }
 
-const TABS: { key: 'home' | 'ask' | 'customers' | 'items' | 'daybook'; label: string }[] = [
+const TABS: { key: 'home' | 'ask' | 'dues' | 'customers' | 'items' | 'daybook'; label: string }[] = [
   { key: 'home', label: 'Home' },
   { key: 'ask', label: 'Ask' },
+  { key: 'dues', label: 'Dues' },
   { key: 'customers', label: 'Customers' },
   { key: 'items', label: 'Items & stock' },
   { key: 'daybook', label: 'Day book' }
@@ -105,6 +107,7 @@ export default function TallyPortal({ ix, onReload, onRefresh, onLock }: { ix: T
 
       {'party' in route ? <PartyView ix={ix} name={route.party} go={go} />
         : 'item' in route ? <ItemView ix={ix} query={route.item} go={go} />
+        : route.tab === 'dues' ? <DuesTab ix={ix} go={go} />
         : route.tab === 'customers' ? <CustomersTab ix={ix} go={go} />
         : route.tab === 'items' ? <ItemsTab ix={ix} go={go} />
         : route.tab === 'daybook' ? <DaybookTab ix={ix} go={go} />
