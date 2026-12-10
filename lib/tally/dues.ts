@@ -79,7 +79,8 @@ export function lastPayments(ix: TallyIndex): Map<number, { date: string; amount
 export function partyDues(ix: TallyIndex, i: number, asOf: string, paid?: Map<number, { date: string; amount: number }>): PartyDues | null {
   const p = ix.data.parties[i];
   const bal = balanceOf(p);
-  if (bal.side !== 'owes-you' || bal.amount < 1) return null;
+  // Customers only: a supplier with a Dr balance holds an advance, not a bill to chase.
+  if (!isCustomerGroup(p.group) || bal.side !== 'owes-you' || bal.amount < 1) return null;
   const firstDate = ix.data.meta.firstDate;
   const age = (d: string) => Math.max(0, daysBetween(d, asOf));
   const debits = debitsOf(ix, i).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
