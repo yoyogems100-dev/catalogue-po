@@ -1,8 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { supabasePublic } from './supabase-public';
+import { supabaseAdmin } from './supabase-admin';
 import { CATALOGUE_PRICES_ENABLED, type CategoryPricing } from './pricing-calc';
 
-export async function getCategoryPricing(categoryId: number, client: SupabaseClient = supabasePublic): Promise<CategoryPricing> {
+// Read with the service-role key: shape_size_prices also holds the supplier
+// RMB cost, so it is not readable with the public key at all (migration
+// 20261210120000). Only the INR column is selected here.
+export async function getCategoryPricing(categoryId: number, client: SupabaseClient = supabaseAdmin): Promise<CategoryPricing> {
   if (!CATALOGUE_PRICES_ENABLED) return { colorToGroup: {}, priceMap: {}, catchAllGroupId: null };
   const [{ data: members }, { data: priceRows }, { data: groups }] = await Promise.all([
     client.from('color_price_group_members').select('color_id, group_id'),
