@@ -99,8 +99,9 @@ test("rows copied from the team's order sheet: columns, blank cells carried down
   // The block typed beside the table (no shape) is reported, not dropped.
   assert.equal(ignored.length, 1);
   assert.match(ignored[0], /3 X 4/);
-  // Ruby needs a quality; nothing on the line says which.
-  assert.deepEqual(resolved[5].missing, ['quality']);
+  // Ruby offers qualities but none is said: the line still goes in, without one.
+  assert.deepEqual(resolved[5].missing, []);
+  assert.equal(resolved[5].grade, null);
   assert.deepEqual(resolved[5].gradeChoices, ['5A', '7A']);
 });
 

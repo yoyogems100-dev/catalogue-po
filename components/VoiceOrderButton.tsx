@@ -511,7 +511,7 @@ function VoiceRow({ index, row, map, grades, missing, onCategory, onShape, onSiz
           <span className="vo-cell-label">Quality</span>
           <div className="po-type-toggle po-grade-toggle" role="group" aria-label={`Quality, line ${index}`}>
             {grades.map((g) => (
-              <button key={g} type="button" aria-pressed={row.grade === g} className={row.grade === g ? 'active' : ''} onClick={() => onGrade(g)}>{g}</button>
+              <button key={g} type="button" aria-pressed={row.grade === g} className={row.grade === g ? 'active' : ''} onClick={() => onGrade(row.grade === g ? null : g)}>{g}</button>
             ))}
           </div>
         </div>

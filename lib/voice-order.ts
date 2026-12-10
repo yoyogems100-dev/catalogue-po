@@ -800,7 +800,6 @@ export function missingParts(map: CatalogueMap, line: VoiceLine, opts: ResolveOp
   if (!line.shapeId) missing.push('shape');
   if (!line.sizeId) missing.push('size');
   if (!line.colorId) missing.push('colour');
-  if (line.categoryId && gradesFor(opts, line.categoryId, line.shapeId).length && !line.grade) missing.push('quality');
   if (!line.qty || line.qty <= 0) missing.push('qty');
   return missing;
 }
