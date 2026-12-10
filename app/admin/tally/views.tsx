@@ -267,7 +267,7 @@ function AnswerCard({ ix, q, a, go, onAsk, fresh }: { ix: TallyIndex; q: string;
               <li key={r.party}>
                 <span className="tp-rank-n">{k + 1}</span>
                 <span className="tp-rank-name"><PartyButton ix={ix} i={r.party} go={go} /><span className="tp-dim">{[parties[r.party].group, r.note].filter(Boolean).join(' · ')}</span></span>
-                <span className={`tp-rank-val ${a.tone || ''}`}>{rupees(r.value)}</span>
+                <span className={`tp-rank-val ${a.tone || ''}`}>{rupees(r.value, symOf(ix, r.party))}</span>
               </li>
             ))}
           </ol>
@@ -282,8 +282,8 @@ function AnswerCard({ ix, q, a, go, onAsk, fresh }: { ix: TallyIndex; q: string;
               <li key={r.party}>
                 <span className="tp-rank-n">{k + 1}</span>
                 <span className="tp-rank-name"><PartyButton ix={ix} i={r.party} go={go} />
-                  <span className="tp-dim">{r.times} time{r.times === 1 ? '' : 's'} · {qtyByUnit(r.qty)} · last {day(r.last)} at {rate(r.lastRate)}</span></span>
-                <span className="tp-rank-val">{rupees(r.amount)}</span>
+                  <span className="tp-dim">{r.times} time{r.times === 1 ? '' : 's'} · {qtyByUnit(r.qty)} · last {day(r.last)} at {rate(r.lastRate, symOf(ix, r.party))}</span></span>
+                <span className="tp-rank-val">{rupees(r.amount, symOf(ix, r.party))}</span>
               </li>
             ))}
           </ol>
@@ -340,9 +340,9 @@ function PeriodView({ ix, a, go }: { ix: TallyIndex; a: Extract<Answer, { kind: 
     <>
       <div className="tp-tiles small">
         <Tile label="Goods sold" value={rupeesShort(a.sales)} />
-        <Tile label="Goods bought" value={rupeesShort(a.purchases)} sub={a.returns ? `${rupeesShort(a.returns)} returned (GR)` : undefined} />
-        <Tile label="Money received" value={rupeesShort(a.received)} tone="owes-you" />
-        <Tile label="Money paid" value={rupeesShort(a.paid)} tone="you-owe" />
+        <Tile label="Goods bought" value={rupeesShort(a.purchases)} sub={[a.rmb.purchases && `+ ${rupeesShort(a.rmb.purchases, '¥')} from China`, a.returns && `${rupeesShort(a.returns)} returned (GR)`].filter(Boolean).join(' · ') || undefined} />
+        <Tile label="Money received" value={rupeesShort(a.received)} sub={a.rmb.received ? `+ ${rupeesShort(a.rmb.received, '¥')} from China` : undefined} tone="owes-you" />
+        <Tile label="Money paid" value={rupeesShort(a.paid)} sub={a.rmb.paid ? `+ ${rupeesShort(a.rmb.paid, '¥')} to China` : undefined} tone="you-owe" />
       </div>
       {a.topCustomers.length > 0 && <><h3>Who bought</h3><Bars label="Who bought" rows={a.topCustomers.map((r) => ({ label: ix.data.parties[r.party].name, value: r.value, onClick: () => go({ party: ix.data.parties[r.party].name }) }))} /></>}
       {a.vouchers.length > 0 && <><h3>Entries</h3><ul className="tp-vchs">{a.vouchers.slice(0, n).map((vi) => <VoucherRow key={vi} ix={ix} vi={vi} go={go} showParty />)}</ul>

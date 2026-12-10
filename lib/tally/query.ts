@@ -1,5 +1,6 @@
 import type { TallyData, TallyLine, TallyParty } from './types';
 import { isGoodsReturn } from './gr';
+import { isChinaGroup } from './china';
 import { daysBetween, rupees, rupeesShort, day, month, rate } from './format';
 
 // Everything the Tally portal knows how to answer, computed in the browser
@@ -98,11 +99,30 @@ export function buildIndex(input: TallyData): TallyIndex {
 
 export type Balance = { amount: number; side: 'owes-you' | 'you-owe' | 'settled'; words: string };
 
-export function balanceOf(p: Pick<TallyParty, 'closing' | 'closingType'>): Balance {
+export function balanceOf(p: Pick<TallyParty, 'closing' | 'closingType'>, sym = '₹'): Balance {
   const amount = Math.abs(p.closing || 0);
   if (amount < 1) return { amount: 0, side: 'settled', words: 'Settled — nothing due' };
-  if (p.closingType === 'Cr') return { amount, side: 'you-owe', words: `You owe them ${rupees(amount)}` };
-  return { amount, side: 'owes-you', words: `They owe you ${rupees(amount)}` };
+  if (p.closingType === 'Cr') return { amount, side: 'you-owe', words: `You owe them ${rupees(amount, sym)}` };
+  return { amount, side: 'owes-you', words: `They owe you ${rupees(amount, sym)}` };
+}
+
+/* ---------------- rupees and yuan kept apart ---------------- */
+
+// China suppliers are kept in Tally in RMB (see lib/tally/china.ts), so their
+// figures are never added to rupee totals: totals are split into ₹ and ¥.
+export const isRmbParty = (ix: TallyIndex, i: number) => isChinaGroup(ix.data.parties[i]?.group);
+export const isCustomerParty = (p: TallyParty) => /^(sundry debtors|bad debt)$/i.test(p.group) || /debtor/i.test(p.group);
+export type Split = { inr: number; rmb: number };
+export function splitBy(ix: TallyIndex, rows: { party: number }[], value: (r: any) => number): Split {
+  const t: Split = { inr: 0, rmb: 0 };
+  rows.forEach((r) => { if (isRmbParty(ix, r.party)) t.rmb += value(r); else t.inr += value(r); });
+  return t;
+}
+/** "₹4,200", "¥310", or "₹4,200 and ¥310". */
+export function both(t: Split, short = false): string {
+  const f = short ? rupeesShort : rupees;
+  const parts = [(t.inr || !t.rmb) && f(t.inr), t.rmb && f(t.rmb, '¥')].filter(Boolean);
+  return parts.join(' and ');
 }
 
 export const isBadDebt = (p: TallyParty) => /bad debt/i.test(p.group);
@@ -362,7 +382,7 @@ export type Answer =
   | { kind: 'parties'; title: string; summary: string; rows: PartyRow[]; valueLabel: string; tone?: 'owes-you' | 'you-owe' | 'neutral' }
   | { kind: 'itemParties'; title: string; summary: string; query: string; items: number[]; rows: ItemPartyRow[]; mode: Lines }
   | { kind: 'stock'; title: string; summary: string; rows: number[] }
-  | { kind: 'period'; title: string; summary: string; from: string; to: string; sales: number; purchases: number; returns: number; received: number; paid: number; vouchers: number[]; topCustomers: PartyRow[] }
+  | { kind: 'period'; title: string; summary: string; from: string; to: string; sales: number; purchases: number; returns: number; received: number; paid: number; rmb: { purchases: number; received: number; paid: number }; vouchers: number[]; topCustomers: PartyRow[] }
   | { kind: 'ledgers'; title: string; summary: string; rows: number[] }
   | { kind: 'search'; title: string; summary: string; parties: number[]; stock: number[]; vouchers: number[] }
   | { kind: 'partyRates'; title: string; summary: string; party: number; query: string; lines: TallyLine[]; others: TallyLine[] };
@@ -393,16 +413,19 @@ function itemParties(ix: TallyIndex, items: number[], mode: Lines): ItemPartyRow
 export function periodAnswer(ix: TallyIndex, from: string, to: string, label: string): Answer {
   const inRange = (d: string) => d >= from && d <= to;
   let sales = 0, purchases = 0, received = 0, paid = 0, returns = 0;
+  // China suppliers' figures are RMB: counted on their own, never in the ₹ totals.
+  const rmb = { purchases: 0, received: 0, paid: 0 };
   const byCustomer = new Map<number, number>();
   ix.data.sales.forEach((l) => { if (inRange(l[0])) { sales += l[7]; byCustomer.set(l[2], (byCustomer.get(l[2]) || 0) + l[7]); } });
-  ix.data.purchases.forEach((l) => { if (inRange(l[0])) purchases += l[7]; });
+  ix.data.purchases.forEach((l) => { if (!inRange(l[0])) return; if (isRmbParty(ix, l[2])) rmb.purchases += l[7]; else purchases += l[7]; });
   ix.data.returns.forEach((l) => { if (inRange(l[0])) returns += l[7]; });
   const vouchers: number[] = [];
   ix.data.vouchers.forEach((v, i) => {
     if (!inRange(v[0])) return;
     vouchers.push(i);
-    if (v[6] === 0 && /receipt/i.test(v[1])) received += v[5];
-    if (v[6] === 0 && /payment/i.test(v[1])) paid += v[5];
+    const china = isChinaGroup(v[4]);
+    if (v[6] === 0 && /receipt/i.test(v[1])) { if (china) rmb.received += v[5]; else received += v[5]; }
+    if (v[6] === 0 && /payment/i.test(v[1])) { if (china) rmb.paid += v[5]; else paid += v[5]; }
   });
   vouchers.sort((a, b) => (ix.data.vouchers[b][0] > ix.data.vouchers[a][0] ? 1 : -1));
   const topCustomers = [...byCustomer.entries()].map(([party, value]) => ({ party, value })).sort((a, b) => b.value - a.value).slice(0, 10);
@@ -411,8 +434,8 @@ export function periodAnswer(ix: TallyIndex, from: string, to: string, label: st
     kind: 'period', title: `Business in ${label}`,
     summary: outOfData
       ? `Your Tally data only covers ${day(ix.data.meta.firstDate)} to ${day(ix.data.meta.lastDate)}, so there is nothing for ${label}.`
-      : `In ${label} you sold goods worth ${rupees(sales)} and bought goods worth ${rupees(purchases)}.${returns ? ` ${rupees(returns)} of goods went back as returns (GR).` : ''} You received ${rupees(received)} in payments and paid out ${rupees(paid)}. ${vouchers.length} entries in total.`,
-    from, to, sales, purchases, returns, received, paid, vouchers, topCustomers
+      : `In ${label} you sold goods worth ${rupees(sales)} and bought goods worth ${rupees(purchases)}${rmb.purchases ? ` in India, plus ${rupees(rmb.purchases, '¥')} from China suppliers (in RMB)` : ''}.${returns ? ` ${rupees(returns)} of goods went back as returns (GR).` : ''} You received ${rupees(received)} in payments and paid out ${rupees(paid)}.${rmb.paid || rmb.received ? ` With China suppliers: ${rupees(rmb.paid, '¥')} paid, ${rupees(rmb.received, '¥')} received.` : ''} ${vouchers.length} entries in total.`,
+    from, to, sales, purchases, returns, received, paid, rmb, vouchers, topCustomers
   };
 }
 
@@ -439,16 +462,20 @@ export function ask(ix: TallyIndex, question: string): Answer {
   // Money owed — "who owes me", "outstanding", "dues", "receivable"
   if (/\b(owes? me|owe us|owes us|outstanding|receivable|dues?|pending payment|to receive|to collect|recover)\b/.test(s) && !/\b(i|we) owe\b/.test(s)) {
     const rows = partyRows(ix, (p) => p.closingType !== 'Cr' && !isBadDebt(p), (p) => Math.abs(p.closing));
-    const total = rows.reduce((t, r) => t + r.value, 0);
+    const cust = rows.filter((r) => isCustomerParty(parties[r.party]));
+    const other = rows.filter((r) => !isCustomerParty(parties[r.party]));
+    const custTotal = cust.reduce((t, r) => t + r.value, 0);
+    const otherTotal = splitBy(ix, other, (r) => r.value);
     return { kind: 'parties', title: 'Who owes you money', tone: 'owes-you', valueLabel: 'They owe you', rows,
-      summary: `${rows.length} parties owe you a total of ${rupees(total)} (bad debts not included). The biggest is ${rows[0] ? `${parties[rows[0].party].name} at ${rupees(rows[0].value)}` : '—'}.` };
+      summary: `${cust.length} ${cust.length === 1 ? 'customer owes' : 'customers owe'} you ${rupees(custTotal)} (bad debts not included).${cust[0] ? ` The biggest is ${parties[cust[0].party].name} at ${rupees(cust[0].value)}.` : ''}${other.length ? ` Another ${other.length} accounts (supplier advances, loans and others) show ${both(otherTotal)}${otherTotal.rmb ? ' — the ¥ part is China suppliers, in RMB' : ''}.` : ''}` };
   }
   // Money you owe — "who do I owe", "payable", "to pay"
   if (/\b((i|we) owe|payable|to pay|have to pay|need to pay|creditors? balance)\b/.test(s)) {
     const rows = partyRows(ix, (p) => p.closingType === 'Cr', (p) => Math.abs(p.closing));
-    const total = rows.reduce((t, r) => t + r.value, 0);
+    const total = splitBy(ix, rows, (r) => r.value);
+    const big = rows.find((r) => !isRmbParty(ix, r.party)) || rows[0];
     return { kind: 'parties', title: 'Who you owe money to', tone: 'you-owe', valueLabel: 'You owe them', rows,
-      summary: `You owe ${rows.length} parties a total of ${rupees(total)}. The biggest is ${rows[0] ? `${parties[rows[0].party].name} at ${rupees(rows[0].value)}` : '—'}.` };
+      summary: `You owe ${rows.length} parties a total of ${both(total)}${total.rmb ? ' (the ¥ part is China suppliers, in RMB)' : ''}. The biggest is ${big ? `${parties[big.party].name} at ${rupees(big.value, isRmbParty(ix, big.party) ? '¥' : '₹')}` : '—'}.` };
   }
   if (/\b(goods returns?|returns|returned goods|gr entries)\b/.test(s) || (/^\s*gr\s*$/.test(s))) {
     const rows = ix.data.parties.map((_, i) => ({ party: i, value: ix.agg[i].returnsAmt, note: `${ix.agg[i].returns.length} lines` })).filter((r) => r.value > 0).sort((a, b) => b.value - a.value);
@@ -485,7 +512,7 @@ export function ask(ix: TallyIndex, question: string): Answer {
     ix.data.purchases.forEach((l) => { if (!range || (l[0] >= range.from && l[0] <= range.to)) totals.set(l[2], (totals.get(l[2]) || 0) + l[7]); });
     const rows = [...totals.entries()].map(([party, value]) => ({ party, value })).sort((a, b) => b.value - a.value);
     return { kind: 'parties', title: `Top suppliers${range ? ` — ${range.label}` : ''}`, valueLabel: 'You bought', tone: 'neutral', rows,
-      summary: rows.length ? `You bought the most from ${parties[rows[0].party].name}: ${rupees(rows[0].value)}.` : 'No purchases found.' };
+      summary: rows.length ? topSupplierWords(ix, rows) : 'No purchases found.' };
   }
   // Quiet customers — "gone quiet", "not ordered", "inactive", "lost" ("quite" is a common slip for "quiet")
   if (/\b(inactive|dormant|quiet|(?:gone|went|going|are|been) quite|not (?:ordered|ordering|bought|buying)|haven'?t (?:ordered|bought)|(?:stopped|stop) (?:ordering|buying)|stopped|lost customers?|no orders?|not active|missing customers?)\b/.test(s)) {
@@ -554,13 +581,13 @@ export function ask(ix: TallyIndex, question: string): Answer {
       // If nobody bought it from you, show who you buy it from instead (most of the book is purchases).
       const finalMode: Lines = rows.length || mode === 'purchases' ? mode : 'purchases';
       const finalRows = rows.length ? rows : itemParties(ix, items, 'purchases');
-      const total = finalRows.reduce((t, r) => t + r.amount, 0);
+      const total = both(splitBy(ix, finalRows, (r) => r.amount));
       const switched = finalMode !== mode;
       return {
         kind: 'itemParties', query: rest, items, mode: finalMode, rows: finalRows,
         title: finalMode === 'sales' ? `Who buys “${rest}”` : `Who supplies “${rest}”`,
         summary: finalRows.length
-          ? `${switched ? `Nobody bought “${rest}” from you this year. ` : ''}${finalRows.length} ${finalMode === 'sales' ? (finalRows.length === 1 ? 'customer bought' : 'customers bought') : (finalRows.length === 1 ? 'supplier sold you' : 'suppliers sold you')} ${items.length > 1 ? `${items.length} matching items` : 'it'} — ${rupees(total)} in all. ${finalMode === 'sales' ? 'Top buyer' : 'Main supplier'}: ${parties[finalRows[0].party].name}.`
+          ? `${switched ? `Nobody bought “${rest}” from you this year. ` : ''}${finalRows.length} ${finalMode === 'sales' ? (finalRows.length === 1 ? 'customer bought' : 'customers bought') : (finalRows.length === 1 ? 'supplier sold you' : 'suppliers sold you')} ${items.length > 1 ? `${items.length} matching items` : 'it'} — ${total} in all. ${finalMode === 'sales' ? 'Top buyer' : 'Main supplier'}: ${parties[finalRows[0].party].name}.`
           : `“${rest}” appears in your item list but has no sales or purchases this year.`
       };
     }
@@ -633,15 +660,16 @@ export function searchAll(ix: TallyIndex, q: string): Answer {
 export function partySummary(ix: TallyIndex, i: number): string {
   const p = ix.data.parties[i];
   const a = ix.agg[i];
-  const bal = balanceOf(p);
+  const sym = isRmbParty(ix, i) ? '¥' : '₹';
+  const bal = balanceOf(p, sym);
   const parts: string[] = [];
   parts.push(`${bal.side === 'settled' ? 'Their account is settled' : bal.words}${isBadDebt(p) ? ' (marked bad debt)' : ''}.`);
   if (a.salesAmt) {
     const top = itemsFor(ix, a.sales, 'sales')[0];
-    parts.push(`They bought ${rupeesShort(a.salesAmt)} of goods from you in ${a.orders} order${a.orders === 1 ? '' : 's'}, last on ${day(a.lastSale)}.`);
+    parts.push(`They bought ${rupeesShort(a.salesAmt, sym)} of goods from you in ${a.orders} order${a.orders === 1 ? '' : 's'}, last on ${day(a.lastSale)}.`);
     if (top) parts.push(`Most often: ${ix.data.items[top.item]}.`);
   } else if (a.purchAmt) {
-    parts.push(`They didn't buy from you this year — you bought ${rupeesShort(a.purchAmt)} from them, last on ${day(a.lastPurchase)}${a.returnsAmt ? `, and returned goods worth ${rupeesShort(a.returnsAmt)} (GR)` : ''}.`);
+    parts.push(`They didn't buy from you this year — you bought ${rupeesShort(a.purchAmt, sym)} from them${sym === '¥' ? ' (China supplier, in RMB)' : ''}, last on ${day(a.lastPurchase)}${a.returnsAmt ? `, and returned goods worth ${rupeesShort(a.returnsAmt, sym)} (GR)` : ''}.`);
   } else {
     parts.push('No goods bought or sold this year.');
   }
@@ -649,16 +677,33 @@ export function partySummary(ix: TallyIndex, i: number): string {
 }
 
 /** Headline numbers for the home screen. */
+// "Owed to you" counts customers only (matching the Dues tab); other accounts
+// with a Dr balance -- supplier advances, loans -- are counted apart, and
+// China suppliers' RMB balances are never added to rupees.
 export function overview(ix: TallyIndex) {
-  let owedToYou = 0, youOwe = 0, badDebt = 0;
-  ix.data.parties.forEach((p) => {
+  let owedToYou = 0, badDebt = 0;
+  const youOwe: Split = { inr: 0, rmb: 0 };
+  const othersOweYou: Split = { inr: 0, rmb: 0 };
+  ix.data.parties.forEach((p, i) => {
     const b = balanceOf(p);
-    if (b.side === 'owes-you') { if (isBadDebt(p)) badDebt += b.amount; else owedToYou += b.amount; }
-    if (b.side === 'you-owe') youOwe += b.amount;
+    const k: keyof Split = isRmbParty(ix, i) ? 'rmb' : 'inr';
+    if (b.side === 'owes-you') {
+      if (isBadDebt(p)) badDebt += b.amount;
+      else if (isCustomerParty(p)) owedToYou += b.amount;
+      else othersOweYou[k] += b.amount;
+    }
+    if (b.side === 'you-owe') youOwe[k] += b.amount;
   });
   const sales = ix.data.sales.reduce((t, l) => t + l[7], 0);
   const returns = ix.data.returns.reduce((t, l) => t + l[7], 0);
-  const purchases = ix.data.purchases.reduce((t, l) => t + l[7], 0);
+  const purchases: Split = { inr: 0, rmb: 0 };
+  ix.data.purchases.forEach((l) => { purchases[isRmbParty(ix, l[2]) ? 'rmb' : 'inr'] += l[7]; });
   const stockValue = ix.data.stock.reduce((t, s) => t + s[6], 0);
-  return { owedToYou, youOwe, badDebt, sales, purchases, returns, stockValue };
+  return { owedToYou, othersOweYou, youOwe, badDebt, sales, purchases, returns, stockValue };
+}
+
+function topSupplierWords(ix: TallyIndex, rows: PartyRow[]): string {
+  const top = rows[0];
+  const t = splitBy(ix, rows, (r) => r.value);
+  return `You bought the most from ${ix.data.parties[top.party].name}: ${rupees(top.value, isRmbParty(ix, top.party) ? '¥' : '₹')}. ${rows.length} suppliers, ${both(t)} in all${t.rmb ? ' (¥ is China suppliers, in RMB)' : ''}.`;
 }

@@ -44,6 +44,8 @@ export type HomeStats = {
   receivedByMonth: { month: string; amount: number }[];
   owedToYou: number;
   youOwe: number;
+  /** Owed to China suppliers, in RMB (never added to youOwe). */
+  youOweRmb: number;
   badDebt: number;
   stockValue: number;
   collect: { party: number; balance: number; lastPaid: string; billedSince: number }[];
@@ -166,7 +168,7 @@ export function homeStats(ix: TallyIndex): HomeStats {
     today, month, prevMonth, sales, recent, received, months,
     salesByMonth: months.map((m) => ({ month: m, amount: salesByMonth.get(m) || 0 })),
     receivedByMonth: months.map((m) => ({ month: m, amount: receivedByMonth.get(m) || 0 })),
-    owedToYou: o.owedToYou, youOwe: o.youOwe, badDebt: o.badDebt, stockValue: o.stockValue,
+    owedToYou: o.owedToYou, youOwe: o.youOwe.inr, youOweRmb: o.youOwe.rmb, badDebt: o.badDebt, stockValue: o.stockValue,
     collect: collect.slice(0, 8), slowPayers,
     reorder: reorder.slice(0, 8),
     quiet: quiet.slice(0, 6), quietCount: quiet.length,

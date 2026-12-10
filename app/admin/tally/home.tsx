@@ -48,7 +48,7 @@ export function HomeTab({ ix, go, onAsk }: { ix: TallyIndex; go: Go; onAsk: (q: 
         <Tile label="Last 30 days" value={rupeesShort(h.recent.amount)} sub={`${h.recent.orders} orders · ${h.recent.customers} customers`} onClick={() => onAsk('Top customers last 30 days')} />
         <Tile label={`Received from customers, ${lastM}`} value={rupeesShort(h.received.lastMonth)} sub={`${soFar}: ${rupeesShort(h.received.thisMonth)}`} tone="owes-you" />
         <Tile label="Customers owe you" value={rupeesShort(h.owedToYou)} sub={h.slowPayers.count ? <><span className="tp-trend down">{h.slowPayers.count} unpaid 60+ days</span></> : 'Tap to see who'} tone="owes-you" onClick={() => go({ tab: 'dues' })} />
-        <Tile label="You owe" value={rupeesShort(h.youOwe)} sub="Tap to see who" tone="you-owe" onClick={() => onAsk('Who do I owe?')} />
+        <Tile label="You owe" value={rupeesShort(h.youOwe)} sub={h.youOweRmb ? `+ ${rupeesShort(h.youOweRmb, '¥')} to China suppliers` : 'Tap to see who'} tone="you-owe" onClick={() => onAsk('Who do I owe?')} />
         <Tile label="Stock value" value={rupeesShort(h.stockValue)} sub="At cost" onClick={() => go({ tab: 'items' })} />
         <Tile label="Bad debts" value={rupeesShort(h.badDebt)} sub="Still unpaid" tone="bad" onClick={() => onAsk('Bad debts')} />
       </div>

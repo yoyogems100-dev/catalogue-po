@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildIndex } from '../lib/tally/query';
+import { ask, buildIndex, overview, periodAnswer } from '../lib/tally/query';
 import { chinaPrices, isChinaGroup, saleRates, rmbRate, symOf } from '../lib/tally/china';
 import { rate, rupees } from '../lib/tally/format';
 import { partyDues } from '../lib/tally/dues';
@@ -77,4 +77,36 @@ test('a China supplier with a Dr balance gets no dues card', () => {
   const d = data();
   d.parties[0] = { ...d.parties[0], closing: 5000, closingType: 'Dr' };
   assert.equal(partyDues(buildIndex(d), 0, '2026-12-01'), null);
+});
+
+test('home and ask totals keep China ¥ out of rupees', () => {
+  const d = data();
+  d.parties[0] = { ...d.parties[0], closing: 700, closingType: 'Cr' }; // owe a China supplier ¥700
+  d.parties[1] = { ...d.parties[1], closing: 300, closingType: 'Dr' }; // advance with a China supplier ¥300
+  d.parties[2] = { ...d.parties[2], closing: 5000, closingType: 'Cr' }; // owe an India supplier ₹5,000
+  d.parties[3] = { ...d.parties[3], closing: 9000, closingType: 'Dr' }; // a customer owes ₹9,000
+  d.vouchers = [
+    ['2026-06-10', 'Payment', '', 0, 'China Sundry Creditors', 400, 0, 0, 'Cash 400', ''],
+    ['2026-06-11', 'Payment', '', 2, 'India Sundry Creditors', 2000, 0, 0, 'Bank 2,000', '']
+  ];
+  const ix = buildIndex(d);
+  const o = overview(ix);
+  assert.equal(o.owedToYou, 9000, 'customers only');
+  assert.deepEqual(o.othersOweYou, { inr: 0, rmb: 300 });
+  assert.deepEqual(o.youOwe, { inr: 5000, rmb: 700 });
+  assert.deepEqual(o.purchases, { inr: 1400, rmb: 3850 });
+
+  const p = periodAnswer(ix, '2026-04-01', '2026-12-01', 'this year');
+  assert.ok(p.kind === 'period');
+  if (p.kind !== 'period') return;
+  assert.equal(p.purchases, 1400);
+  assert.equal(p.paid, 2000);
+  assert.deepEqual(p.rmb, { purchases: 3850, received: 0, paid: 400 });
+  assert.match(p.summary, /¥3,850 from China suppliers/);
+
+  const owe = ask(ix, 'Who do I owe?');
+  assert.match(owe.summary, /₹5,000 and ¥700/);
+  const owed = ask(ix, 'Who owes me money?');
+  assert.match(owed.summary, /1 customer owes you ₹9,000/);
+  assert.match(owed.summary, /¥300/);
 });
