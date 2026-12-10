@@ -120,3 +120,18 @@ test('a customer bill whose stock lines Tally marks inward is still a sale', () 
   assert.equal(ramesh.sold, 1400 + 450);
   assert.equal(ramesh.purchased, 0);
 });
+
+test('Ask: quiet customers, stock and bank questions get real answers, in any case', () => {
+  const r = raw();
+  r.ledgers.push(['Quiet Traders', 'Sundry Debtors', '', '', 0, -300]);
+  r.vouchers.push(['g8', '20260801', 'Sales', '77', 'Quiet Traders', '', [['Emerald Round 2.0', 2, 'Pcs', 60, 120, false]], []]);
+  const ix = buildIndex(fromTally(r));
+  for (const q of ['Customers who have gone quiet', 'customers who have gone quite', 'who has gone quiet', 'customers not ordering', 'inactive customers']) {
+    const a = ask(ix, q);
+    assert.equal(a.kind, 'parties', q);
+    if (a.kind === 'parties') assert.deepEqual(a.rows.map((x) => ix.data.parties[x.party].name), ['Quiet Traders'], q);
+  }
+  assert.equal(ask(ix, 'Stock of emerald').kind, 'stock');
+  assert.equal(ask(ix, 'Bank and cash').kind, 'ledgers');
+  assert.equal(ask(ix, 'Who owes me money?').kind, 'parties');
+});
