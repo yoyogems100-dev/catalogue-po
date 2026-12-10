@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { CatalogueMap } from '../lib/catalogue-map';
+import type { TallyData } from '../lib/tally/types';
+import { matchTallyItem, tallySize, sameSize } from '../lib/tally/item-match';
+import { buildPriceIndex, pricesFor, suggestParties, parsePartyLinks } from '../lib/tally/price-history';
+import { buildIndex, ask } from '../lib/tally/query';
+
+// A small made-up catalogue with the live category ids the matcher knows.
+const ROUND = 1, PEAR = 68, OVAL = 66, TAPER = 82;
+const map: CatalogueMap = {
+  materials: [],
+  categories: [
+    { id: 48, name: 'White Round', slug: 'white-round', colorIds: [1], shapeIds: [ROUND], sizeIds: [10, 11] },
+    { id: 55, name: 'One Side Polished', slug: 'osp', colorIds: [2, 3], shapeIds: [PEAR, OVAL], sizeIds: [20] },
+    { id: 47, name: 'YOTCF', slug: 'yotcf', colorIds: [4], shapeIds: [PEAR], sizeIds: [30] },
+    { id: 37, name: '5A Quality CZ', slug: '5a', colorIds: [1], shapeIds: [TAPER], sizeIds: [40] }
+  ],
+  shapes: [
+    { id: ROUND, name: 'Round', refPhotoUrl: null }, { id: PEAR, name: 'Pear', refPhotoUrl: null },
+    { id: OVAL, name: 'Oval', refPhotoUrl: null }, { id: TAPER, name: 'Tapered Baguette', refPhotoUrl: null }
+  ],
+  sizes: [
+    { id: 10, shapeId: ROUND, sizeMm: '1.20' }, { id: 11, shapeId: ROUND, sizeMm: '1.30' },
+    { id: 20, shapeId: PEAR, sizeMm: '8x12' }, { id: 30, shapeId: PEAR, sizeMm: '3x5' },
+    { id: 40, shapeId: TAPER, sizeMm: '2.5x1.25x1' }
+  ],
+  colors: [
+    { id: 1, name: 'White', hex: null, refPhotoUrl: null, familyId: null },
+    { id: 2, name: 'Ruby', hex: null, refPhotoUrl: null, familyId: null },
+    { id: 3, name: 'Green', hex: null, refPhotoUrl: null, familyId: null },
+    { id: 4, name: 'YOTCF-22', hex: null, refPhotoUrl: null, familyId: null }
+  ]
+};
+
+test('Tally shorthand reads as a catalogue line', () => {
+  const wrd = matchTallyItem('Wrd 1.20mm 6star Gq', map);
+  assert.deepEqual([wrd.categoryId, wrd.shapeId, wrd.sizeId, wrd.colorId, wrd.grade], [48, ROUND, 10, 1, '6 Star GQ']);
+  assert.deepEqual(wrd.missing, []);
+
+  const rosp = matchTallyItem('Rosp Ps 8*12 HW', map);
+  assert.deepEqual([rosp.categoryId, rosp.shapeId, rosp.sizeId, rosp.colorId, rosp.grade], [55, PEAR, 20, 2, 'HW heavy']);
+  assert.ok(rosp.extras.includes('One side polish'));
+
+  const yotcf = matchTallyItem('YOTCF22 PS 3*5 ICE CRUSH', map);
+  assert.deepEqual([yotcf.categoryId, yotcf.shapeId, yotcf.sizeId, yotcf.colorId], [47, PEAR, 30, 4]);
+
+  // A taper written short side first still finds the catalogue's "2.5x1.25x1".
+  const taper = matchTallyItem('Wtaper 1*1.25*2.5 5A', map);
+  assert.deepEqual([taper.categoryId, taper.sizeId, taper.grade], [37, 40, '5A']);
+
+  // Currency and paperwork are never stones.
+  assert.equal(matchTallyItem('Rmb', map).notStone, true);
+  assert.equal(matchTallyItem('Mozonite Certificate', map).notStone, true);
+});
+
+test('sizes normalise the way Tally writes them', () => {
+  assert.equal(tallySize('Wrd 1.20mm 6star Gq'), '1.2');
+  assert.equal(tallySize('Rosp Ps 8*12 HW'), '8x12');
+  assert.equal(tallySize('High Fashion Pearl 3.50-4.0'), '3.5-4');
+  assert.equal(tallySize('CBX02 OS 8*10'), '8x10');
+  assert.equal(tallySize('Oval 3*5 G53'), '3x5');
+  assert.equal(sameSize('1x1.25x2.5'), sameSize('2.5x1.25x1'));
+});
+
+// Made-up Tally book: two customers and a supplier.
+function book(): TallyData {
+  const party = (name: string, group: string) => ({ name, group, role: '', state: '', address: '', opening: 0, openingType: '' as const, closing: 0, closingType: '' as const, purchased: 0, sold: 1, paidNoStock: 0, receivedNoStock: 0, vouchers: 1, lastTxn: '2026-11-01' });
+  return {
+    version: 1,
+    meta: { company: 'Test', note: '', fileName: '', uploadedAt: '2026-12-01T00:00:00Z', firstDate: '2026-04-01', lastDate: '2026-11-30' },
+    parties: [party('Asha Jewels Surat', 'Sundry Debtors'), party('Bala Ji Rajkot', 'Sundry Debtors'), party('Lotus Supplier Co', 'Sundry Creditors')],
+    items: ['Wrd 1.20 2 Star SQ', 'Wrd 1.20 6star Gq', 'Wrd 1.30 2 Star SQ'],
+    // Customer bills sit in both lists (some arrive as inward lines); the supplier's never count.
+    sales: [['2026-06-01', '10', 0, 0, 5000, 'Pcs', 0.09, 450, ''], ['2026-10-02', '20', 1, 1, 1000, 'Pcs', 0.5, 500, '']],
+    purchases: [['2026-09-05', '15', 0, 0, 4000, 'Pcs', 0.08, 320, ''], ['2026-08-01', 'P1', 2, 0, 90000, 'Pcs', 0.03, 2700, '']],
+    returns: [], vouchers: [], stock: [], ledgers: []
+  };
+}
+
+test('past rates: this customer newest first, others separately', () => {
+  const index = buildPriceIndex(book(), map);
+  const line = { categoryId: 48, shapeId: ROUND, sizeMm: '1.20', colorId: 1, grade: '2 Star' };
+  const r = pricesFor(index, 'Asha Jewels Surat', line);
+  assert.deepEqual(r.mine.map((h) => [h.date, h.rate, h.match]), [['2026-09-05', 0.08, 'exact'], ['2026-06-01', 0.09, 'exact']]);
+  // The other customer bought another grade: shown, marked as similar.
+  assert.deepEqual(r.others.map((h) => [h.party, h.rate, h.match]), [['Bala Ji Rajkot', 0.5, 'close']]);
+  // The supplier's cost is never shown as a selling rate.
+  assert.ok(![...r.mine, ...r.others].some((h) => h.party === 'Lotus Supplier Co'));
+  assert.deepEqual(r.range, { min: 0.08, max: 0.09, count: 2, unit: 'Pcs' });
+
+  // Another size matches nothing.
+  assert.equal(pricesFor(index, 'Asha Jewels Surat', { ...line, sizeMm: '1.30' }).mine.length, 0);
+});
+
+test('website customers are matched to Tally names only as suggestions', () => {
+  const customers = [{ name: 'Asha Jewels Surat' }, { name: 'Bala Ji Rajkot' }];
+  assert.deepEqual(suggestParties(customers, { name: 'Rakesh', company: 'Asha Jewels' }), ['Asha Jewels Surat']);
+  assert.deepEqual(suggestParties(customers, { name: 'Bala Ji', company: null, place: 'Rajkot' }), ['Bala Ji Rajkot']);
+  assert.deepEqual(suggestParties(customers, { name: 'Unknown Person', company: null }), []);
+  assert.deepEqual(parsePartyLinks('{"12":"Asha Jewels Surat","x":"y","3":""}'), { 12: 'Asha Jewels Surat' });
+  assert.deepEqual(parsePartyLinks('not json'), {});
+});
+
+test('Tally Ask: a customer and a stone together answers with their rates', () => {
+  const ix = buildIndex(book());
+  const a = ask(ix, 'asha jewels wrd 1.20');
+  assert.equal(a.kind, 'partyRates');
+  if (a.kind !== 'partyRates') return;
+  assert.deepEqual(a.lines.map((l) => l[6]), [0.08, 0.09, 0.09].slice(0, a.lines.length));
+  assert.match(a.summary, /Last billed ₹0\.08/);
+  // Never billed to them: others' rates instead.
+  const b = ask(ix, 'asha jewels wrd 6star');
+  assert.equal(b.kind, 'partyRates');
+  if (b.kind === 'partyRates') { assert.equal(b.lines.length, 0); assert.match(b.summary, /Never billed/); }
+});

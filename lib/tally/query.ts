@@ -1,6 +1,6 @@
 import type { TallyData, TallyLine, TallyParty } from './types';
 import { isGoodsReturn } from './gr';
-import { daysBetween, rupees, rupeesShort, day, month } from './format';
+import { daysBetween, rupees, rupeesShort, day, month, rate } from './format';
 
 // Everything the Tally portal knows how to answer, computed in the browser
 // from the uploaded snapshot. No data leaves the page and nothing is sent to
@@ -362,7 +362,8 @@ export type Answer =
   | { kind: 'stock'; title: string; summary: string; rows: number[] }
   | { kind: 'period'; title: string; summary: string; from: string; to: string; sales: number; purchases: number; returns: number; received: number; paid: number; vouchers: number[]; topCustomers: PartyRow[] }
   | { kind: 'ledgers'; title: string; summary: string; rows: number[] }
-  | { kind: 'search'; title: string; summary: string; parties: number[]; stock: number[]; vouchers: number[] };
+  | { kind: 'search'; title: string; summary: string; parties: number[]; stock: number[]; vouchers: number[] }
+  | { kind: 'partyRates'; title: string; summary: string; party: number; query: string; lines: TallyLine[]; others: TallyLine[] };
 
 const STOP = /\b(what|which|who|whom|whose|does|do|did|is|are|was|were|the|a|an|of|for|to|from|me|my|i|we|our|us|you|your|show|tell|give|list|find|all|any|about|please|pls|how|much|many|in|on|at|with|has|have|had|usually|generally|mostly|normally|buy|buys|bought|buying|purchase|purchases|purchased|order|orders|ordered|sell|sells|sold|selling|supply|supplies|supplied|supplier|suppliers|customer|customers|buyer|buyers|party|parties|stock|item|items|rate|rates|price|prices|last|latest|recent|history|details|detail|profile|balance|ledger|account|statement|that|this|by|ji)\b/g;
 
@@ -490,6 +491,13 @@ export function ask(ix: TallyIndex, question: string): Answer {
     const hit = named.parties[0];
     return hit === undefined ? null : { kind: 'party', title: parties[hit].name, summary: partySummary(ix, hit), party: hit, others: named.parties.slice(1) };
   };
+  // A party and a stone together -- "asha jewels wrd 1.20", "rate to bala
+  // jewels for rtsp 1.40" -- is a price question: every rate that party was
+  // billed for matching items, newest first, with others' recent rates.
+  if (named.parties.length) {
+    const rates = partyRatesAnswer(ix, named.parties[0], q);
+    if (rates) return rates;
+  }
   if (named.parties.length && !named.itemish) return partyAnswer()!;
 
   // Item questions — "who buys nano ps", "suppliers of mozonite", "stock of pearl 4mm"
@@ -535,6 +543,39 @@ export function ask(ix: TallyIndex, question: string): Answer {
   }
 
   return searchAll(ix, q);
+}
+
+const CUSTOMER_GROUP = /^(sundry debtors|bad debt)$/i;
+
+/** Rates billed to one party for the items the rest of the question names; null if none. */
+export function partyRatesAnswer(ix: TallyIndex, p: number, question: string): Answer | null {
+  const own = new Set(ix.partyKey[p].split(' '));
+  const rest = tokens(stripWords(question)).filter((t) => !own.has(t) && !WEAK.has(t)).join(' ');
+  if (!rest) return null;
+  const items = new Set(matchItems(ix, rest));
+  if (!items.size) return null;
+  const { sales, purchases, parties } = ix.data;
+  const newestFirst = (a: TallyLine, b: TallyLine) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0);
+  // Customer bills are in Tally both as sales and as inward "purchase" lines, so both lists count.
+  const all = [...sales, ...purchases].filter((l) => items.has(l[3]) && l[6] > 0);
+  const lines = all.filter((l) => l[2] === p).sort(newestFirst);
+  const others = all.filter((l) => l[2] !== p && CUSTOMER_GROUP.test(parties[l[2]].group)).sort(newestFirst).slice(0, 12);
+  if (!lines.length) {
+    if (!others.length) return null;
+    return {
+      kind: 'partyRates', party: p, query: rest, lines, others,
+      title: `${parties[p].name} — “${rest}”`,
+      summary: `Never billed to ${parties[p].name}. Others were last billed ${rate(others[0][6])} for ${ix.data.items[others[0][3]]} on ${day(others[0][0])}.`
+    };
+  }
+  const last = lines[0];
+  const rates = lines.map((l) => l[6]);
+  const lo = Math.min(...rates), hi = Math.max(...rates);
+  return {
+    kind: 'partyRates', party: p, query: rest, lines, others,
+    title: `${parties[p].name} — “${rest}”`,
+    summary: `Last billed ${rate(last[6])} for ${ix.data.items[last[3]]} on ${day(last[0])}.${lines.length > 1 ? ` ${lines.length} lines in all${lo !== hi ? `, ${rate(lo)} to ${rate(hi)}` : ''}.` : ''}`
+  };
 }
 
 export function searchAll(ix: TallyIndex, q: string): Answer {

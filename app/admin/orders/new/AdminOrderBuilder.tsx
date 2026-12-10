@@ -13,6 +13,7 @@ import { incompatibleShapeIds, NO_SHARED_SIZE_NOTE, NO_SHARED_SIZE_REASON } from
 import { cleanLastOrder, usualDropdownIds, EMPTY_USUAL, type LastOrder, type UsualSource } from '@/lib/usual-picks';
 import { categoryIconUrl } from '@/lib/category-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { TallyPartyBar, TallyPriceHint, useTallyPrices } from '@/components/admin/TallyPriceHints';
 import { useRouter } from 'next/navigation';
 import type { CategoryPricing } from '@/lib/pricing-calc';
 import { lineInrPrice } from '@/lib/pricing-calc';
@@ -264,6 +265,13 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   }
 
   const selectedCustomer = allCustomers.find((c) => c.id === selectedCustomerId) || null;
+  // Past Tally rates for each line, for this customer (once chosen) and others.
+  const tallyCustomerId = customerMode === 'existing' ? selectedCustomerId : null;
+  const priceLines = useMemo(() => cart.filter((item) => item.categoryId > 0).map((item) => ({
+    key: item.id, categoryId: item.categoryId, shapeId: item.shapeId || null, sizeMm: item.sizeId ? item.sizeMm : null,
+    colorId: item.colorId || null, grade: item.orderSpecs?.kind === 'grade' ? item.orderSpecs.grade : null
+  })), [cart]);
+  const tally = useTallyPrices(tallyCustomerId, priceLines);
   // No category chosen: the category is optional (owner, 2026-12-07), so the
   // lists offer every shape, colour and size in the catalogue and the line is
   // saved as "Stone to confirm". A category can be set later on the order.
@@ -887,6 +895,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
           </span>
         </div>
 
+        {cart.length > 0 && <TallyPartyBar customerId={tallyCustomerId} {...tally} />}
         {cart.length === 0 ? (
           <div className="po-empty po-empty-cart">No lines added yet. Lines you add appear here, newest first.</div>
         ) : (
@@ -900,6 +909,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
                     <strong>{item.shapeName} · {shapeSizeLabel(item.shapeName, item.sizeMm)}</strong>
                     <span>{item.categoryName} · {adminColorLabel(item.colorName, item.colorCode)}{item.orderSpecs && <small style={{display:"block"}}>{specText(item.orderSpecs,item.qty)}</small>} · {orderQtyText(item.qty)}</span>
                     {item.note && <span className="po-line-note-text">Note: {item.note}</span>}
+                    <TallyPriceHint prices={tally.reply?.results?.[item.id]} party={tally.reply?.party} />
                     {unit !== null && item.qty > 0 && (
                       <span className="mono po-item-price">&#8377;{unit.toFixed(2)} &times; {item.qty} = &#8377;{(unit * item.qty).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
                     )}

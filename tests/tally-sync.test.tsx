@@ -108,3 +108,15 @@ test('the portal answers questions on live-synced data', () => {
   assert.equal(b.kind === 'parties' && b.rows.length, 1, 'Cash’s balance is not "you owe"');
   assert.equal(ask(ix, 'bank and cash').kind, 'ledgers');
 });
+
+test('a customer bill whose stock lines Tally marks inward is still a sale', () => {
+  const r = raw();
+  // A bill to the customer entered as a Payment voucher, stock "inward" -- how this book records many sales.
+  r.vouchers.push(['g9', '20261101', 'Payment', '8553', 'Ramesh Ji Jaipur', '', [['Emerald Round 2.0', 5, 'Pcs', 90, 450, true]], []]);
+  const d = fromTally(r);
+  assert.equal(d.sales.length, 2);
+  assert.equal(d.purchases.length, 1, 'only the supplier line is a purchase');
+  const ramesh = d.parties.find((p) => p.name === 'Ramesh Ji Jaipur')!;
+  assert.equal(ramesh.sold, 1400 + 450);
+  assert.equal(ramesh.purchased, 0);
+});
