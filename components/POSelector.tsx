@@ -458,7 +458,7 @@ export default function POSelector({
   // required to send one. A purchase still needs one.
   const quantitiesOk = multiCarat ? ctNum > 0 && (plainRowCount === 0 || qtyNum > 0) : perLine ? filledLines > 0 && !lineInvalid : qtyNum > 0;
   const canAdd = pickShapeIds.length > 0 && pickColorIds.length > 0 && pickSizeIdxs.length > 0
-    && (isQuotation ? !lineInvalid : quantitiesOk) && (grades.length === 0 || grades.includes(pickGrade));
+    && (isQuotation ? !lineInvalid : quantitiesOk);
   // The size table: offered once a shape is picked and it has more than one
   // size to choose from. Sizes sold by carat keep the weight-linked picker.
   const tableGroupList = useMemo(
@@ -477,7 +477,7 @@ export default function POSelector({
   // One line per filled size for each picked colour (that size comes in).
   const tableAddCount = tableLineList.reduce((n, l) => n + pickColorIds.filter((c) => comboAllowed(l.size.id, c)).length, 0);
   const tablePieces = tableLineList.reduce((n, l) => n + l.qty * pickColorIds.filter((c) => comboAllowed(l.size.id, c)).length, 0);
-  const tableCanAdd = tableMode && pickColorIds.length > 0 && tableAddCount > 0 && !tableInvalid && (grades.length === 0 || grades.includes(pickGrade));
+  const tableCanAdd = tableMode && pickColorIds.length > 0 && tableAddCount > 0 && !tableInvalid;
   const comboCount = useMemo(() => {
     if (!allowedBySize) return pickShapeIds.length * pickColorIds.length * pickSizeIdxs.length;
     let n = 0;
@@ -661,8 +661,7 @@ export default function POSelector({
   // quantity typed against that size.
   function addTableLines() {
     if (!tableCanAdd) {
-      setToast(grades.length > 0 && !grades.includes(pickGrade) ? `Choose a ${qualityLabel.toLowerCase()} (${grades.join(' or ')}) first.`
-        : tableInvalid ? 'Whole numbers only — fix the highlighted size.'
+      setToast(tableInvalid ? 'Whole numbers only — fix the highlighted size.'
         : `Choose a ${lowerLabel} and type a quantity against at least one ${sizeLabel.toLowerCase()} first.`);
       return;
     }
@@ -704,7 +703,7 @@ export default function POSelector({
 
   function addLine() {
     if (!canAdd) {
-      setToast(grades.length > 0 && !pickGrade ? `Choose a ${qualityLabel.toLowerCase()} (${grades.join(' or ')}) first.` : `Pick at least one ${shapeLabel.toLowerCase()}, ${lowerLabel} and ${sizeLabel.toLowerCase()}, and enter quantity first.`);
+      setToast(`Pick at least one ${shapeLabel.toLowerCase()}, ${lowerLabel} and ${sizeLabel.toLowerCase()}, and enter quantity first.`);
       return;
     }
 
@@ -943,10 +942,10 @@ export default function POSelector({
         <div className="po-add-form">
           {grades.length > 0 && (
             <div>
-              <label className="po-label" id="po-grade-label">{qualityLabel}</label>
+              <label className="po-label" id="po-grade-label">{qualityLabel} <span className="po-label-optional">(optional)</span></label>
               <div className="po-type-toggle po-grade-toggle" role="group" aria-labelledby="po-grade-label">
                 {grades.map((g) => (
-                  <button key={g} type="button" aria-pressed={pickGrade === g} className={pickGrade === g ? 'active' : ''} onClick={() => setPickGrade(g)}>{g}</button>
+                  <button key={g} type="button" aria-pressed={pickGrade === g} className={pickGrade === g ? 'active' : ''} onClick={() => setPickGrade((cur) => (cur === g ? '' : g))}>{g}</button>
                 ))}
               </div>
             </div>
@@ -1197,8 +1196,7 @@ export default function POSelector({
           <button type="button" className="po-add-line-btn" onClick={addTableLines} disabled={!tableCanAdd}>
             + Add {tableAddCount > 1 ? `${tableAddCount} lines` : 'line'} to order
           </button>
-          {grades.length > 0 && !grades.includes(pickGrade) && <p className="po-type-hint">Choose a {qualityLabel.toLowerCase()} ({grades.join(' or ')}) to add this.</p>}
-          {!tableCanAdd && hasSelection && missingFields.length > 0 && (
+                    {!tableCanAdd && hasSelection && missingFields.length > 0 && (
             <p className="po-type-hint po-missing-hint">Still needed: {missingFields.join(', ')}</p>
           )}
           {tableCanAdd && (
@@ -1211,8 +1209,7 @@ export default function POSelector({
         <button type="button" className="po-add-line-btn" onClick={addLine} disabled={!canAdd}>
           + Add {(perLine ? filledLines : comboCount) > 1 ? `${perLine ? filledLines : comboCount} lines` : 'line'} to order
         </button>
-        {grades.length > 0 && !pickGrade && pickShapeIds.length > 0 && <p className="po-type-hint">Choose a {qualityLabel.toLowerCase()} ({grades.join(' or ')}) to add this.</p>}
-        {/* A grey button alone doesn't say what's missing. Only once the buyer
+                {/* A grey button alone doesn't say what's missing. Only once the buyer
             has started, so an untouched form isn't greeted with a to-do list. */}
         {!canAdd && hasSelection && missingFields.length > 0 && (
           <p className="po-type-hint po-missing-hint">Still needed: {missingFields.join(', ')}</p>

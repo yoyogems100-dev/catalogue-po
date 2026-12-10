@@ -586,7 +586,6 @@ export function resolveRow(row: PasteRow, pick: PastePick, map: CatalogueMap, ct
       if (grades.length) {
         const preferred = ctx.preferredGrade?.(cat.id) || null;
         out.grade = [pick.grade, h.grade, preferred, grades.length === 1 ? grades[0] : null].find((g) => g && grades.includes(g)) || null;
-        if (!out.grade) out.missing.push('quality');
       }
     }
   }

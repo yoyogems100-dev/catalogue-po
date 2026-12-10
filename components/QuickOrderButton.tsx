@@ -310,8 +310,7 @@ export default function QuickOrderButton({ label = 'Quick Order', listenForColor
   const qtyNum = parseInt(pickQty, 10) || 0;
   const canAdd = anyMode
     ? anyLineList.length > 0 && qtyNum > 0
-    : !!currentOptions && pickShapeIds.length > 0 && pickColorIds.length > 0 && pickSizeIdxs.length > 0 && qtyNum > 0
-    && (grades.length === 0 || grades.includes(pickGrade));
+    : !!currentOptions && pickShapeIds.length > 0 && pickColorIds.length > 0 && pickSizeIdxs.length > 0 && qtyNum > 0;
   const comboCount = anyMode ? anyLineList.length : pickShapeIds.length * pickColorIds.length * pickSizeIdxs.length;
 
   function addAnyLines() {
@@ -348,7 +347,7 @@ export default function QuickOrderButton({ label = 'Quick Order', listenForColor
   function addLines() {
     if (anyMode) return addAnyLines();
     if (!canAdd || !currentOptions || !currentCategory) {
-      setMessage(grades.length > 0 && !pickGrade ? `Choose a quality (${grades.join(' or ')}) first.` : 'Pick a shape/cut, color and size, and enter quantity first.');
+      setMessage('Pick a shape/cut, color and size, and enter quantity first.');
       return;
     }
     let cart = loadCart();
@@ -549,10 +548,10 @@ export default function QuickOrderButton({ label = 'Quick Order', listenForColor
             </div>
             {grades.length > 0 && (
               <div>
-                <label className="po-label" id="qo-grade-label">Quality</label>
+                <label className="po-label" id="qo-grade-label">Quality <span className="po-label-optional">(optional)</span></label>
                 <div className="po-type-toggle po-grade-toggle" role="group" aria-labelledby="qo-grade-label">
                   {grades.map((g) => (
-                    <button key={g} type="button" aria-pressed={pickGrade === g} className={pickGrade === g ? 'active' : ''} onClick={() => setPickGrade(g)}>{g}</button>
+                    <button key={g} type="button" aria-pressed={pickGrade === g} className={pickGrade === g ? 'active' : ''} onClick={() => setPickGrade((cur) => (cur === g ? '' : g))}>{g}</button>
                   ))}
                 </div>
               </div>

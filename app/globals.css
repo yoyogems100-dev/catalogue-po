@@ -2796,6 +2796,7 @@ body:has(.photo-select-footer) .admin-toasts { bottom: calc(84px + env(safe-area
 .po-grade-toggle button { min-width: 64px; }
 /* A category can offer many grades (White Round has 12): wrap them as
    separate chips so a long list never pushes the form past a phone screen. */
+.po-label-optional { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text-dim); }
 .po-grade-toggle { flex-wrap: wrap; gap: 6px; border: none; width: auto; max-width: 100%; }
 .po-grade-toggle button, .po-grade-toggle button:last-child { border: 1px solid var(--line); min-width: 56px; }
 
