@@ -1815,11 +1815,14 @@ body:has(.po-summary-bar) .po-toast { bottom: calc(84px + env(safe-area-inset-bo
   box-shadow: 0 8px 22px rgba(18,35,63,0.18); font-size: 12.5px;
 }
 .admin-order-save-bar-space { height: 96px; }
-@media (max-width: 600px) {
-  .admin-order-save-bar > span { flex-basis: 100%; }
-  .admin-order-save-bar > .btn { flex: 1 1 auto; }
-}
 .admin-order-save-bar > span { flex: 1 1 auto; font-weight: 500; color: var(--navy); }
+/* Phones: the label on its own row, Save and Cancel side by side below it.
+   After the rule above so it wins. */
+@media (max-width: 600px) {
+  .admin-order-save-bar > span { flex: 1 1 100%; }
+  .admin-order-save-bar > .btn { flex: 2 1 0; }
+  .admin-order-save-bar > .btn-ghost { flex: 1 1 0; }
+}
 .admin-card-edit-link { align-self: flex-start; margin-top: 8px; }
 .admin-order-lines-table table { min-width: 1180px; }
 /* At phone width this 1180px table lives in a ~343px window, so entering a
