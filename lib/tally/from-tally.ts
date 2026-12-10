@@ -120,8 +120,11 @@ export function fromTally(raw: RawSync): TallyData {
       else if (isGoodsReturn(vno)) returns.push(line);
       else { sales.push(line); party.sold += amount; }
 
+      // Stock moves follow the same rule: goods billed to a customer go out,
+      // whatever Tally's inward flag says (a GR keeps Tally's own direction).
+      const comesIn = isCustomerGroup(party.group) && !isGoodsReturn(vno) ? false : inward;
       const m = moves.get(item.toLowerCase()) || [0, 0, 0, 0, 0, '', 0, ''];
-      if (inward) { m[0] += q; m[1] += amount; if (date >= m[5]) { m[4] = rate; m[5] = date; } }
+      if (comesIn) { m[0] += q; m[1] += amount; if (date >= m[5]) { m[4] = rate; m[5] = date; } }
       else { m[2] += q; m[3] += amount; if (date >= m[7]) { m[6] = rate; m[7] = date; } }
       moves.set(item.toLowerCase(), m);
     }

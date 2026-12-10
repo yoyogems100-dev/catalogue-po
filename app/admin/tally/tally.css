@@ -271,3 +271,27 @@ button.tp-tile:hover { border-color: var(--gold); transform: translateY(-1px); }
 .tp-sync-actions .btn, .tp-sync-actions .btn-ghost { min-height: 44px; }
 .tp-key { background: var(--ivory); border: 1px dashed var(--gold-soft); border-radius: 10px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .tp-key code { font-size: 13px; word-break: break-all; background: #fff; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); width: 100%; user-select: all; }
+
+/* Home */
+.tp-home-asof { font-size: 12.5px; color: var(--text-dim); margin: 8px 2px 0; }
+.tp-home-kpis { margin-top: 12px; }
+.tp-trend { font-weight: 600; }
+.tp-trend.up { color: var(--tp-in); }
+.tp-trend.down { color: var(--tp-out); }
+.tp-trend.flat { color: var(--text-dim); }
+.tp-months-title i.received, .tp-month-bar.received { background: var(--gold); }
+.tp-home-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 14px; }
+.tp-card-sub { font-size: 12.5px; color: var(--text-dim); margin: -4px 0 6px; line-height: 1.45; }
+.tp-card-sub .tp-namelink { font-size: inherit; }
+.tp-late { color: var(--tp-out); }
+.tp-rank-val small { display: block; font-size: 10.5px; font-weight: 400; color: var(--text-dim); text-align: right; }
+.tp-home-empty { font-size: 13.5px; color: var(--text-dim); padding: 10px 0; }
+.tp-home-foot { font-size: 12px; color: var(--text-dim); margin: 6px 2px 20px; }
+.tp-ask-empty h2 { margin-bottom: 6px; }
+@media (min-width: 720px) {
+  .tp-home-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 960px) {
+  .tp-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tp-home-grid > .tp-card { margin: 7px 0; }
+}
