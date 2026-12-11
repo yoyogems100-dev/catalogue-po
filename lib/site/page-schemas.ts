@@ -11,7 +11,7 @@ export const pageSchemas: Record<string, ContentSchema> = {
       ] },
       { key: 'contact', title: 'Contact details', help: 'Shown in the header, footer, contact strip and Contact page.', fields: [
         { type: 'text', key: 'phone', label: 'Phone', max: 30, placeholder: '+91 90799 14601' },
-        { type: 'text', key: 'whatsapp', label: 'WhatsApp number', max: 20, help: 'With country code, digits only, e.g. 919950560695.' },
+        { type: 'text', key: 'whatsapp', label: 'WhatsApp number', max: 20, help: 'With country code, digits only, e.g. 919079914601.' },
         { type: 'text', key: 'whatsapp_message', label: 'WhatsApp opening message', max: 200 },
         { type: 'text', key: 'email', label: 'Email', max: 120 },
         { type: 'textarea', key: 'address', label: 'Address', max: 300 },

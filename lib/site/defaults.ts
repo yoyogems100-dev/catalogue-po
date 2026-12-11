@@ -13,7 +13,7 @@ export const pageDefaults: Record<string, ContentValue> = {
     brand: { tagline: 'Synthetic Gemstones. Infinite Choices. One Trusted Name.', logo: null },
     contact: {
       phone: '+91 90799 14601',
-      whatsapp: '919950560695',
+      whatsapp: '919079914601',
       whatsapp_message: 'Hi YOYO GEMS, I would like your digital catalogue.',
       email: '',
       address: 'YOYO GEMS, A-13 Sethi Colony, Jaipur 302004, Rajasthan, India',
