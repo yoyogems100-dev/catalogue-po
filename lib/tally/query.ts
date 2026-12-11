@@ -1,7 +1,7 @@
 import type { TallyData, TallyLine, TallyParty } from './types';
 import { isGoodsReturn } from './gr';
 import { isChinaGroup } from './china';
-import { daysBetween, rupees, rupeesShort, day, month, rate } from './format';
+import { daysBetween, rupees, rupeesShort, day, month, rate, since } from './format';
 
 // Everything the Tally portal knows how to answer, computed in the browser
 // from the uploaded snapshot. No data leaves the page and nothing is sent to
@@ -358,7 +358,12 @@ export function dateRangeIn(q: string, today: string): { from: string; to: strin
   if (/\blast week\b/.test(s)) return { from: addDays(today, -13), to: addDays(today, -7), label: 'last week' };
   if (/\bthis month\b/.test(s)) { const [f, t] = monthRange(ty, tm); return { from: f, to: t, label: month(f) }; }
   if (/\blast month\b/.test(s)) { const y = tm === 1 ? ty - 1 : ty; const mo = tm === 1 ? 12 : tm - 1; const [f, t] = monthRange(y, mo); return { from: f, to: t, label: month(f) }; }
-  if (/\b(this year|this fy|financial year|whole year|all time|so far)\b/.test(s)) return null;
+  if (/\b(this year|this fy|financial year|whole year)\b/.test(s)) {
+    // Indian financial year: 1 April to 31 March.
+    const y = tm >= 4 ? ty : ty - 1;
+    return { from: `${y}-04-01`, to: today, label: `this financial year (from ${day(`${y}-04-01`)})` };
+  }
+  if (/\b(all time|so far|everything)\b/.test(s)) return null;
   m = s.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:\s+(\d{4}))?/);
   if (m) {
     const mo = MONTH_WORDS[m[1]];
@@ -530,10 +535,10 @@ export function ask(ix: TallyIndex, question: string): Answer {
       if (!a.lastSale) { if (/debtor/i.test(p.group)) never++; return false; }
       return daysBetween(a.lastSale, ix.today) > 45;
     }).sort((a, b) => b.value - a.value);
-    return { kind: 'parties', title: 'Customers who have gone quiet', valueLabel: 'Bought this year', tone: 'neutral', rows,
+    return { kind: 'parties', title: 'Customers who have gone quiet', valueLabel: `Bought ${since(ix.data.meta.firstDate)}`, tone: 'neutral', rows,
       summary: rows.length
-        ? `${rows.length} customers bought from you this year but nothing in the last 45 days. Biggest buyers first.${never ? ` (Another ${never} customer accounts have not bought at all this year.)` : ''}`
-        : `Every customer who bought this year has bought in the last 45 days.${never ? ` ${never} customer accounts have not bought at all this year.` : ''}` };
+        ? `${rows.length} customers bought from you ${since(ix.data.meta.firstDate)} but nothing in the last 45 days. Biggest buyers first.${never ? ` (Another ${never} customer accounts have not bought at all ${since(ix.data.meta.firstDate)}.)` : ''}`
+        : `Every customer who bought ${since(ix.data.meta.firstDate)} has bought in the last 45 days.${never ? ` ${never} customer accounts have not bought at all ${since(ix.data.meta.firstDate)}.` : ''}` };
   }
 
   // "stock of pearl 4.0": a stock question even when a party's name shares a word with the item.
@@ -587,8 +592,8 @@ export function ask(ix: TallyIndex, question: string): Answer {
         kind: 'itemParties', query: rest, items, mode: finalMode, rows: finalRows,
         title: finalMode === 'sales' ? `Who buys “${rest}”` : `Who supplies “${rest}”`,
         summary: finalRows.length
-          ? `${switched ? `Nobody bought “${rest}” from you this year. ` : ''}${finalRows.length} ${finalMode === 'sales' ? (finalRows.length === 1 ? 'customer bought' : 'customers bought') : (finalRows.length === 1 ? 'supplier sold you' : 'suppliers sold you')} ${items.length > 1 ? `${items.length} matching items` : 'it'} — ${total} in all. ${finalMode === 'sales' ? 'Top buyer' : 'Main supplier'}: ${parties[finalRows[0].party].name}.`
-          : `“${rest}” appears in your item list but has no sales or purchases this year.`
+          ? `${switched ? `Nobody bought “${rest}” from you ${since(ix.data.meta.firstDate)}. ` : ''}${finalRows.length} ${finalMode === 'sales' ? (finalRows.length === 1 ? 'customer bought' : 'customers bought') : (finalRows.length === 1 ? 'supplier sold you' : 'suppliers sold you')} ${items.length > 1 ? `${items.length} matching items` : 'it'} — ${total} in all. ${finalMode === 'sales' ? 'Top buyer' : 'Main supplier'}: ${parties[finalRows[0].party].name}.`
+          : `“${rest}” appears in your item list but has no sales or purchases ${since(ix.data.meta.firstDate)}.`
       };
     }
   }
@@ -669,9 +674,9 @@ export function partySummary(ix: TallyIndex, i: number): string {
     parts.push(`They bought ${rupeesShort(a.salesAmt, sym)} of goods from you in ${a.orders} order${a.orders === 1 ? '' : 's'}, last on ${day(a.lastSale)}.`);
     if (top) parts.push(`Most often: ${ix.data.items[top.item]}.`);
   } else if (a.purchAmt) {
-    parts.push(`They didn't buy from you this year — you bought ${rupeesShort(a.purchAmt, sym)} from them${sym === '¥' ? ' (China supplier, in RMB)' : ''}, last on ${day(a.lastPurchase)}${a.returnsAmt ? `, and returned goods worth ${rupeesShort(a.returnsAmt, sym)} (GR)` : ''}.`);
+    parts.push(`They didn't buy from you ${since(ix.data.meta.firstDate)} — you bought ${rupeesShort(a.purchAmt, sym)} from them${sym === '¥' ? ' (China supplier, in RMB)' : ''}, last on ${day(a.lastPurchase)}${a.returnsAmt ? `, and returned goods worth ${rupeesShort(a.returnsAmt, sym)} (GR)` : ''}.`);
   } else {
-    parts.push('No goods bought or sold this year.');
+    parts.push(`No goods bought or sold ${since(ix.data.meta.firstDate)}.`);
   }
   return parts.join(' ');
 }

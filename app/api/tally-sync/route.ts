@@ -11,9 +11,9 @@ export const maxDuration = 60;
 // cookie, so the middleware lets this path through and the sync key — checked
 // on every call — is the only way in.
 
-const MAX_BYTES = 4_000_000; // gzipped upload; the year's books are ~1 MB
+const MAX_BYTES = 4_400_000; // gzipped upload (~1 MB a year); Vercel's own request limit is 4.5 MB
 
-/** "Has anyone tapped Sync now?" — asked every 20 seconds. */
+/** The program checking in (every 5 minutes; it never reads Tally in the daytime). */
 export async function GET(req: NextRequest) {
   if (!(await checkSyncKey(req.headers.get('authorization')))) return NextResponse.json({ error: 'Unknown sync key' }, { status: 401 });
   // Note the program is alive, at most every two minutes (keeps storage writes low).

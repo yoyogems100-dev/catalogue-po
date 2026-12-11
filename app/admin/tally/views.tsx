@@ -7,7 +7,7 @@ import {
   searchParties, searchStock, voucherKind, voucherLabel, type Answer, type ItemAgg, type Lines, type TallyIndex,
   SUGGESTIONS
 } from '@/lib/tally/query';
-import { ago, day, month, qty, qtyByUnit, rate, rupees, rupeesShort } from '@/lib/tally/format';
+import { ago, day, month, qty, qtyByUnit, rate, rupees, rupeesShort, since } from '@/lib/tally/format';
 import type { Go, Turn } from './TallyPortal';
 import { PartyDuesCard } from './dues';
 import { ChinaPriceCard, ChinaStockNote } from './china';
@@ -363,7 +363,7 @@ export function StockList({ ix, rows, go }: { ix: TallyIndex; rows: number[]; go
               <button className="tp-namelink" onClick={() => go({ item: s[0] })}>{s[0]}</button>
               <span className="tp-dim">{s[1]}</span>
               <span className="tp-stock-nums"><strong>{qty(s[5], s[2])}</strong> in stock · {rupees(s[6])}</span>
-              <span className="tp-dim">{s[10] ? `Last bought ${day(s[10])} at ${rate(s[9])}` : 'Not bought this year'}{s[14] ? ` · last sold ${day(s[14])} at ${rate(s[13])}` : ''}</span>
+              <span className="tp-dim">{s[10] ? `Last bought ${day(s[10])} at ${rate(s[9])}` : `Not bought ${since(ix.data.meta.firstDate)}`}{s[14] ? ` · last sold ${day(s[14])} at ${rate(s[13])}` : ''}</span>
               <ChinaStockNote ix={ix} name={s[0]} />
             </li>
           );
@@ -482,7 +482,7 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
       <div className="tp-tiles small">
         {(a.sales.length > 0 || !a.purchases.length) && <>
           <Tile label="Bought from you" value={rupeesShort(a.salesAmt, sym)} sub={`${a.orders} order${a.orders === 1 ? '' : 's'}`} />
-          <Tile label="Last order" value={a.lastSale ? day(a.lastSale) : '—'} sub={a.lastSale ? ago(a.lastSale, ix.today) : 'No order this year'} />
+          <Tile label="Last order" value={a.lastSale ? day(a.lastSale) : '—'} sub={a.lastSale ? ago(a.lastSale, ix.today) : `No order ${since(ix.data.meta.firstDate)}`} />
           <Tile label="Orders every" value={data.gap ? `${data.gap} days` : '—'} sub={data.gap ? 'on average' : 'Not enough orders'} />
         </>}
         <Tile label="Paid you" value={rupeesShort(p.receivedNoStock, sym)} sub="Money received" tone="owes-you" />

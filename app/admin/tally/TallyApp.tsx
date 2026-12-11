@@ -172,7 +172,8 @@ export function useLiveSync(onSynced: () => void) {
 
 /** Online = the sync program checked in within the last 3 minutes. */
 export function isOnline(info: SyncInfo | null) {
-  return Boolean(info?.lastSeenAt && Date.now() - Date.parse(info.lastSeenAt) < 180_000);
+  // The program checks in with the website every 5 minutes (it reads Tally only at night).
+  return Boolean(info?.lastSeenAt && Date.now() - Date.parse(info.lastSeenAt) < 15 * 60_000);
 }
 
 export function LiveSyncPanel({ onSynced }: { onSynced: () => void }) {
@@ -200,7 +201,7 @@ export function LiveSyncPanel({ onSynced }: { onSynced: () => void }) {
         {info?.lastSyncAt
           ? <>Last synced <strong>{minutesAgo(info.lastSyncAt)}</strong> from <strong>{info.computer}</strong>. The sync program is <strong className={online ? 'tp-ok' : 'tp-error'}>{online ? 'running' : 'not running'}</strong>{info.lastSeenAt && !online ? ` (last seen ${minutesAgo(info.lastSeenAt)})` : ''}.</>
           : info?.hasKey ? 'A sync key exists, but nothing has synced yet. Start the sync program on the Tally computer.'
-          : 'A small program on the Tally computer reads Tally every minute and sends changes here. It only reads — it can never change your books. Make a sync key to connect it.'}
+          : 'A small program on the Tally computer reads Tally once a night (11 PM – 6 AM, the last three financial years) and sends it here, so it never slows Tally while you work. It only reads — it can never change your books. Make a sync key to connect it.'}
       </p>
       {key && (
         <div className="tp-key">
