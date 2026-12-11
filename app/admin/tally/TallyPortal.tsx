@@ -80,7 +80,7 @@ export default function TallyPortal({ ix, onReload, onRefresh, onLock }: { ix: T
           <p className="tp-sub">{m.company} · entries from {day(m.firstDate)} to {day(m.lastDate)}</p>
           {live.info?.hasKey ? (
             <p className={`tp-live-badge ${isOnline(live.info) ? 'on' : 'off'}`}>
-              <i aria-hidden /> {isOnline(live.info) ? 'Live from Tally' : 'Sync program offline'}
+              <i aria-hidden /> {isOnline(live.info) ? 'Synced from Tally every night' : 'Sync program offline'}
               {live.info.lastSyncAt && <> · updated {minutesAgo(live.info.lastSyncAt)}</>}
               {live.info.computer && <span className="tp-dim"> · {live.info.computer}</span>}
             </p>
@@ -89,11 +89,6 @@ export default function TallyPortal({ ix, onReload, onRefresh, onLock }: { ix: T
           )}
         </div>
         <div className="tp-head-actions">
-          {live.info?.hasKey && (
-            <button className="btn" onClick={live.syncNow} disabled={live.waiting || !isOnline(live.info)} title={isOnline(live.info) ? 'Read Tally again now' : 'The sync program on the Tally computer is not running'}>
-              {live.waiting ? 'Syncing…' : 'Sync now'}
-            </button>
-          )}
           <button className="btn-ghost" onClick={() => setSettings(true)}>Sync settings</button>
           <button className="btn-ghost" onClick={onLock} title="Lock the Tally accounts on this device">Lock</button>
         </div>

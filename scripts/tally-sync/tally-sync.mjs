@@ -2,9 +2,10 @@
 // YOYO GEMS — Tally live sync.
 //
 // Runs on a computer that can reach TallyPrime (best: the Tally PC itself).
-// Every minute it asks Tally one tiny question — "has anything changed?" —
-// and only when something changed (or when "Sync now" is tapped on the
-// website) does it read the books and send them to the private Tally portal
+// NIGHT ONLY: it talks to Tally once a night, between 11 PM and 6 AM, so it
+// never slows Tally while people are working. During the day it sends Tally
+// nothing at all. It reads the last three financial years (this one and the
+// two before), one year at a time, and sends them to the private Tally portal
 // at /admin/tally.
 //
 // READ ONLY: every request sent to Tally is an Export request; the program
@@ -15,8 +16,8 @@
 // Needs Node.js 18 or newer. No other installs.
 //
 //   node tally-sync.mjs setup     save the website address, sync key and Tally address
-//   node tally-sync.mjs           keep syncing (leave it running)
-//   node tally-sync.mjs once      sync one time and stop
+//   node tally-sync.mjs           keep running; syncs once a night (leave it running)
+//   node tally-sync.mjs once      sync one time now and stop (reads Tally straight away)
 //   node tally-sync.mjs check     only test the Tally connection
 //   node tally-sync.mjs install   Windows: keep it running in the background (no admin needed)
 //   node tally-sync.mjs uninstall Windows: stop it and remove it from startup
@@ -30,10 +31,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 
 const CONFIG = process.env.YOYO_TALLY_SYNC_CONFIG || join(homedir(), '.yoyo-tally-sync.json');
-const CHECK_EVERY_MS = 60_000; // "has anything changed?"
-const POLL_EVERY_MS = 20_000; // "did someone tap Sync now?"
-const FULL_EVERY_MS = 3 * 3600_000; // full re-read now and then (catches deleted entries)
-const TALLY_TIMEOUT_MS = 120_000;
+// Only talk to Tally between these hours (computer's own clock), once a night.
+const NIGHT_FROM = 23; // 11 PM
+const NIGHT_TO = 6; // 6 AM
+const YEARS = 3; // this financial year and the two before it
+const TRY_EVERY_MS = 15 * 60_000; // at night: try again if Tally was closed
+const MAX_UPLOAD = 4_300_000; // bytes, gzipped (the website's limit)
+const CHECK_IN_EVERY_MS = 5 * 60_000; // tell the website we're alive (website only, never Tally)
+const TALLY_TIMEOUT_MS = 10 * 60_000; // night reads can take a while; nobody is waiting on them
 
 const log = (...a) => console.log(new Date().toLocaleString('en-IN'), '·', ...a);
 
@@ -165,75 +170,95 @@ async function site(cfg, method, body) {
 
 /* ---------------- the sync loop ---------------- */
 
-function fyRange() {
-  const now = new Date();
-  const y = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  return [`${y}0401`, `${y + 1}0331`];
+/** Is this hour inside the night window? (from > to means the window crosses midnight.) */
+function inNight(date, from = NIGHT_FROM, to = NIGHT_TO) {
+  const h = date.getHours();
+  return from > to ? h >= from || h < to : h >= from && h < to;
 }
 
-const state = { marker: null, masters: null, vouchers: new Map(), maxAlter: 0, lastFull: 0, lastRequest: '' };
+/** The night a moment belongs to, named by the evening it started (so 2 AM counts as the night before). */
+function nightOf(date, to = NIGHT_TO) {
+  const d = new Date(date);
+  if (d.getHours() < to) d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
 
-async function sync(cfg, { full = false, reason = '' } = {}) {
-  const t0 = Date.now();
-  const [from, to] = cfg.from ? [cfg.from, fyRange()[1]] : fyRange();
-  const marker = await changeMarker(cfg);
-  const fullNow = full || !state.masters || Date.now() - state.lastFull > FULL_EVERY_MS;
-  const vchChanged = !state.marker || marker.vch !== state.marker.vch;
-  const mstChanged = !state.marker || marker.mst !== state.marker.mst;
-  if (!fullNow && !vchChanged && !mstChanged) return false;
+/** First day of the oldest year to read, and last day of this financial year (YYYYMMDD). */
+function syncRange(now = new Date(), years = YEARS) {
+  const y = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return [`${y - Math.max(1, years) + 1}0401`, `${y + 1}0331`];
+}
 
-  if (fullNow || mstChanged) state.masters = await readMasters(cfg);
-  if (fullNow) {
-    const all = await readVouchers(cfg, from, to);
-    state.vouchers = new Map(all.map((x) => [x.v[0], x.v]));
-    state.maxAlter = Math.max(0, ...all.map((x) => x.alter));
-    state.lastFull = Date.now();
-  } else if (vchChanged) {
-    const changed = await readVouchers(cfg, from, to, state.maxAlter);
-    for (const x of changed) { state.vouchers.set(x.v[0], x.v); state.maxAlter = Math.max(state.maxAlter, x.alter); }
+/** The period split into financial years, so Tally is asked for one year at a time. */
+function yearChunks(from, to) {
+  const out = [];
+  let y = Number(from.slice(0, 4)) - (Number(from.slice(4, 6)) < 4 ? 1 : 0);
+  for (; `${y}0401` <= to; y++) {
+    const a = `${y}0401` > from ? `${y}0401` : from;
+    const b = `${y + 1}0331` < to ? `${y + 1}0331` : to;
+    if (a <= b) out.push([a, b]);
   }
-  state.marker = marker;
+  return out;
+}
+
+async function sync(cfg, reason = '') {
+  const t0 = Date.now();
+  const range = syncRange(new Date(), Number(cfg.years) || YEARS);
+  let [from, to] = /^\d{8}$/.test(cfg.from || '') ? [cfg.from, range[1]] : range;
+  const marker = await changeMarker(cfg);
+  const masters = await readMasters(cfg);
+  const vouchers = new Map();
+  for (const [a, b] of yearChunks(from, to)) {
+    for (const x of await readVouchers(cfg, a, b)) vouchers.set(x.v[0], x.v);
+  }
 
   // Never replace the portal's data with an empty copy (e.g. Tally opened without the company).
-  if (!state.masters.ledgers.length) throw new Error('Tally sent no ledgers, so nothing was uploaded. Is the right company open in Tally?');
-  if (!state.vouchers.size) throw new Error('Tally sent no entries for this year, so nothing was uploaded. Is the right company open in Tally?');
+  if (!masters.ledgers.length) throw new Error('Tally sent no ledgers, so nothing was uploaded. Is the right company open in Tally?');
+  if (!vouchers.size) throw new Error('Tally sent no entries for these years, so nothing was uploaded. Is the right company open in Tally?');
 
-  const raw = {
+  const build = () => ({
     format: 'yoyo-tally-raw-1', company: marker.company, computer: cfg.computer || hostname(), syncedAt: new Date().toISOString(),
-    fromDate: from, toDate: to, ...state.masters, vouchers: [...state.vouchers.values()]
-  };
-  const gz = gzipSync(JSON.stringify(raw));
-  const res = await site(cfg, 'POST', gz);
-  log(`Synced ${raw.vouchers.length} entries, ${raw.ledgers.length} ledgers${reason ? ` (${reason})` : ''} in ${((Date.now() - t0) / 1000).toFixed(1)}s, ${(gz.length / 1024).toFixed(0)} KB.`);
-  if (res.requestedAt) state.lastRequest = res.requestedAt;
-  return true;
+    fromDate: from, toDate: to, ...masters, vouchers: [...vouchers.values()].filter((v) => v[1] >= from)
+  });
+  let raw = build();
+  let gz = gzipSync(JSON.stringify(raw));
+  // The website takes at most ~4 MB. If the years don't fit, leave out the oldest year (no extra Tally reads).
+  while (gz.length > MAX_UPLOAD && yearChunks(from, to).length > 1) {
+    from = yearChunks(from, to)[1][0];
+    log(`Too much to send in one go — leaving out entries before ${from}.`);
+    raw = build();
+    gz = gzipSync(JSON.stringify(raw));
+  }
+  await site(cfg, 'POST', gz);
+  log(`Synced ${raw.vouchers.length} entries (${from}–${to}), ${raw.ledgers.length} ledgers${reason ? ` (${reason})` : ''} in ${((Date.now() - t0) / 1000).toFixed(1)}s, ${(gz.length / 1024).toFixed(0)} KB.`);
 }
 
 async function run(cfg, once) {
-  log(`Tally live sync started on ${cfg.computer || hostname()}. Tally: ${cfg.tally} → ${cfg.site}`);
-  if (once) { await sync(cfg, { full: true, reason: 'one-off' }); return; }
+  if (once) { log('One-off sync: reading Tally now.'); await sync(cfg, 'one-off'); return; }
   if (!takeLock()) { log('Already running on this computer — leaving it to the other copy.'); return; }
-  // When Tally is closed or the company isn't open yet, keep waiting instead of stopping.
-  await sync(cfg, { full: true, reason: 'start' }).catch((e) => log('Problem:', e.message));
-  let lastCheck = Date.now();
+  const nf = Number.isInteger(cfg.nightFrom) ? cfg.nightFrom : NIGHT_FROM;
+  const nt = Number.isInteger(cfg.nightTo) ? cfg.nightTo : NIGHT_TO;
+  log(`Tally night sync started on ${cfg.computer || hostname()}. Reads Tally once a night between ${nf}:00 and ${nt}:00 only. Tally: ${cfg.tally} → ${cfg.site}`);
+  let doneFor = '';
   let busy = false;
-  setInterval(async () => {
-    if (busy) return;
+  const tick = async () => {
+    const now = new Date();
+    // Daytime: send Tally nothing at all.
+    if (busy || !inNight(now, nf, nt) || doneFor === nightOf(now, nt)) return;
     busy = true;
     try {
-      const { requestedAt } = await site(cfg, 'GET');
-      if (requestedAt && requestedAt !== state.lastRequest) {
-        state.lastRequest = requestedAt;
-        await sync(cfg, { full: true, reason: 'Sync now' });
-        lastCheck = Date.now();
-      } else if (Date.now() - lastCheck >= CHECK_EVERY_MS) {
-        await sync(cfg, { reason: 'Tally changed' });
-        lastCheck = Date.now();
-      }
+      await sync(cfg, 'night');
+      doneFor = nightOf(now, nt);
     } catch (e) {
-      log('Problem:', e.message);
+      // When Tally is closed or the company isn't open, try again later tonight.
+      log('Problem:', e.message, '— will try again in 15 minutes (until', `${nt}:00).`);
     } finally { busy = false; }
-  }, POLL_EVERY_MS);
+  };
+  const checkIn = () => site(cfg, 'GET').catch((e) => log('Website:', e.message));
+  checkIn();
+  setInterval(checkIn, CHECK_IN_EVERY_MS);
+  await tick();
+  setInterval(tick, TRY_EVERY_MS);
 }
 
 async function setup() {
@@ -295,7 +320,7 @@ function uninstall() {
 }
 
 // Exported for tests: turning Tally's XML into the upload format.
-export { parseGroups, parseLedgers, parseStock, parseVouchers };
+export { parseGroups, parseLedgers, parseStock, parseVouchers, inNight, nightOf, syncRange, yearChunks };
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) main();

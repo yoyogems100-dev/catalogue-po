@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fromTally, isRawSync, type RawSync } from '../lib/tally/from-tally';
-import { buildIndex, ask, voucherLabel } from '../lib/tally/query';
+import { buildIndex, ask, voucherLabel, dateRangeIn } from '../lib/tally/query';
 import { homeStats, moneyIn, change } from '../lib/tally/home';
 // The sync program is plain JavaScript that runs on the Tally computer.
 import * as sync from '../scripts/tally-sync/tally-sync.mjs';
@@ -173,4 +173,35 @@ test('only the synced year is read and kept, never every year back to 2002', () 
   const data = fromTally({ ...r, vouchers: [...r.vouchers, old] });
   assert.ok(data.meta.firstDate >= '2026-04-01', 'a 2002 entry is dropped');
   assert.deepEqual(data, fromTally(r));
+});
+
+test('the sync reads Tally only at night, once a night, for the last three financial years', () => {
+  const at = (s: string) => new Date(s);
+  assert.equal(sync.inNight(at('2026-12-11T23:30:00')), true);
+  assert.equal(sync.inNight(at('2026-12-12T02:00:00')), true);
+  assert.equal(sync.inNight(at('2026-12-12T05:59:00')), true);
+  assert.equal(sync.inNight(at('2026-12-12T06:00:00')), false);
+  assert.equal(sync.inNight(at('2026-12-11T14:00:00')), false, 'never in working hours');
+  assert.equal(sync.inNight(at('2026-12-11T22:59:00')), false);
+  // 11:30 PM and 2 AM are the same night, so Tally is read once, not twice.
+  assert.equal(sync.nightOf(at('2026-12-11T23:30:00')), sync.nightOf(at('2026-12-12T02:00:00')));
+  assert.notEqual(sync.nightOf(at('2026-12-11T23:30:00')), sync.nightOf(at('2026-12-12T23:30:00')));
+
+  assert.deepEqual(sync.syncRange(at('2026-12-11T23:30:00')), ['20240401', '20270331']);
+  assert.deepEqual(sync.syncRange(at('2027-02-01T23:30:00')), ['20240401', '20270331'], 'Jan–Mar is still the same financial year');
+  assert.deepEqual(sync.syncRange(at('2027-04-02T23:30:00')), ['20250401', '20280331']);
+  // Tally is asked for one financial year at a time.
+  assert.deepEqual(sync.yearChunks('20240401', '20270331'), [['20240401', '20250331'], ['20250401', '20260331'], ['20260401', '20270331']]);
+  assert.deepEqual(sync.yearChunks('20250115', '20260331'), [['20250115', '20250331'], ['20250401', '20260331']]);
+
+  const src = readFileSync(path.join(process.cwd(), 'scripts/tally-sync/tally-sync.mjs'), 'utf8');
+  assert.ok(!/requestedAt && requestedAt !== state/.test(src), '"Sync now" no longer makes the program read Tally in the daytime');
+});
+
+test('"this year" in a question means this financial year, even with three years of data', () => {
+  const r = dateRangeIn('sales this year', '2026-12-11')!;
+  assert.equal(r.from, '2026-04-01');
+  assert.equal(r.to, '2026-12-11');
+  assert.equal(dateRangeIn('sales so far', '2026-12-11'), null, '"so far" is everything synced');
+  assert.equal(dateRangeIn('sales this year', '2027-02-01')!.from, '2026-04-01');
 });

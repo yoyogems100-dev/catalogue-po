@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { chinaPrices, saleRates, rmbRate, type ChinaPrice } from '@/lib/tally/china';
 import type { TallyIndex } from '@/lib/tally/query';
-import { day, qty, qtyByUnit, rate } from '@/lib/tally/format';
+import { day, qty, qtyByUnit, rate, since } from '@/lib/tally/format';
 import type { Go } from './TallyPortal';
 import './china.css';
 
@@ -51,7 +51,7 @@ export function ChinaPriceCard({ ix, items, go }: { ix: TallyIndex; items: numbe
         <dl className="tp-china-facts">
           <div><dt>Range</dt><dd>{c.min === c.max ? rate(c.min, '¥') : `${rate(c.min, '¥')} – ${rate(c.max, '¥')}`}</dd></div>
           <div><dt>Average</dt><dd>{rate(c.avg, '¥')} <span className="tp-dim">over {c.buys.length} buy{c.buys.length === 1 ? '' : 's'}</span></dd></div>
-          <div><dt>Bought this year</dt><dd>{qtyByUnit(c.qty)}</dd></div>
+          <div><dt>Bought {since(ix.data.meta.firstDate)}</dt><dd>{qtyByUnit(c.qty)}</dd></div>
           {sold && <div><dt>You sell it at</dt><dd>{sold.min === sold.max ? rate(sold.min) : `${rate(sold.min)} – ${rate(sold.max)}`}{u} <span className="tp-dim">last {rate(sold.rate)} on {day(sold.date)}</span></dd></div>}
         </dl>
         {c.suppliers.length > 1 && (

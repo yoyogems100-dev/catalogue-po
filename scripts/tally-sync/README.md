@@ -2,7 +2,11 @@
 
 Keeps **Admin → Tally accounts** (`/admin/tally`) up to date with TallyPrime.
 
-The website can't reach Tally because Tally sits on the office network, so this small program does the reaching. It runs on a computer that can see Tally. Every minute it asks Tally whether anything has changed, which takes about 20 ms. When something has changed, or when **Sync now** is tapped on the website, it reads the books and sends them up.
+The website can't reach Tally because Tally sits on the office network, so this small program does the reaching. It runs on a computer that can see Tally.
+
+- **Night only.** It reads Tally once a night, between 11 PM and 6 AM (the computer's own clock), so it never slows Tally while people are working. In the daytime it sends Tally nothing; it only checks in with the website every 5 minutes. Tally must be open with the company loaded at night, or that night is skipped and the website keeps the last copy.
+- **Last three financial years.** This year and the two before, read one year at a time. To read from a different date, add `"from": "20250401"` (or `"years": 2`) to `.yoyo-tally-sync.json` in your home folder.
+- `node tally-sync.mjs once` reads Tally straight away — only run it when nobody is working in Tally.
 
 - **Read only.** It only sends *Export* requests to Tally and refuses to send anything else. It can't change your books.
 - **Safe on Tally.** It never asks Tally to calculate closing stock, because that calculation can freeze Tally for minutes. Stock in hand is worked out on the website from opening stock plus every entry.

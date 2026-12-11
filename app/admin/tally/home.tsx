@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import type { TallyIndex } from '@/lib/tally/query';
 import { change, homeStats, prevMonthOf } from '@/lib/tally/home';
-import { day, daysBetween, month, qty, rupeesShort } from '@/lib/tally/format';
+import { day, daysBetween, month, qty, rupeesShort, since } from '@/lib/tally/format';
 import { MonthChart, PartyButton, Recent, Tile } from './views';
 import type { Go } from './TallyPortal';
 
@@ -25,6 +25,7 @@ function Empty({ children }: { children: React.ReactNode }) {
 
 export function HomeTab({ ix, go, onAsk }: { ix: TallyIndex; go: Go; onAsk: (q: string) => void }) {
   const h = useMemo(() => homeStats(ix), [ix]);
+  const sinceStart = since(ix.data.meta.firstDate);
   const [q, setQ] = useState('');
   const { parties, items, stock } = ix.data;
   const lastM = short(h.prevMonth);
@@ -71,7 +72,7 @@ export function HomeTab({ ix, go, onAsk }: { ix: TallyIndex; go: Go; onAsk: (q: 
                   <li key={c.party}>
                     <span className="tp-rank-name"><PartyButton ix={ix} i={c.party} go={go} />
                       <span className={`tp-dim${days === null || days >= 60 ? ' tp-late' : ''}`}>
-                        {days === null ? 'No payment this year' : `Last paid ${day(c.lastPaid)} · ${days} days ago`}
+                        {days === null ? `No payment ${sinceStart}` : `Last paid ${day(c.lastPaid)} · ${days} days ago`}
                         {c.billedSince > 0 && ` · ${rupeesShort(c.billedSince)} billed since`}
                       </span></span>
                     <span className="tp-rank-val owes-you">{rupeesShort(c.balance)}</span>
@@ -92,7 +93,7 @@ export function HomeTab({ ix, go, onAsk }: { ix: TallyIndex; go: Go; onAsk: (q: 
                 <li key={r.party}>
                   <span className="tp-rank-name"><PartyButton ix={ix} i={r.party} go={go} />
                     <span className="tp-dim">Usually every {r.gap} day{r.gap === 1 ? '' : 's'} · last order {r.days} days ago</span></span>
-                  <span className="tp-rank-val">{rupeesShort(r.salesAmt)}<small>this year</small></span>
+                  <span className="tp-rank-val">{rupeesShort(r.salesAmt)}<small>{sinceStart}</small></span>
                 </li>
               ))}
             </ol>
@@ -101,14 +102,14 @@ export function HomeTab({ ix, go, onAsk }: { ix: TallyIndex; go: Go; onAsk: (q: 
 
         <section className="tp-card">
           <h2>Gone quiet</h2>
-          <p className="tp-card-sub">Bought from you this year, nothing in the last 45 days. Biggest buyers first.</p>
+          <p className="tp-card-sub">Bought from you {sinceStart}, nothing in the last 45 days. Biggest buyers first.</p>
           {h.quiet.length ? (
             <ol className="tp-rank">
               {h.quiet.map((r) => (
                 <li key={r.party}>
                   <span className="tp-rank-name"><PartyButton ix={ix} i={r.party} go={go} />
                     <span className="tp-dim">Last bought {day(r.lastSale)} · {r.days} days ago</span></span>
-                  <span className="tp-rank-val">{rupeesShort(r.salesAmt)}<small>this year</small></span>
+                  <span className="tp-rank-val">{rupeesShort(r.salesAmt)}<small>{sinceStart}</small></span>
                 </li>
               ))}
             </ol>
@@ -118,7 +119,7 @@ export function HomeTab({ ix, go, onAsk }: { ix: TallyIndex; go: Go; onAsk: (q: 
 
         <section className="tp-card">
           <h2>Top customers · last 30 days</h2>
-          <p className="tp-card-sub">{day(h.recent.from)} to {day(h.today)}.{h.recent.newCustomers.length > 0 && <> New this year: {h.recent.newCustomers.slice(0, 3).map((p, k) => <span key={p}>{k ? ', ' : ' '}<PartyButton ix={ix} i={p} go={go} /></span>)}{h.recent.newCustomers.length > 3 && ` and ${h.recent.newCustomers.length - 3} more`}.</>}</p>
+          <p className="tp-card-sub">{day(h.recent.from)} to {day(h.today)}.{h.recent.newCustomers.length > 0 && <> New customers: {h.recent.newCustomers.slice(0, 3).map((p, k) => <span key={p}>{k ? ', ' : ' '}<PartyButton ix={ix} i={p} go={go} /></span>)}{h.recent.newCustomers.length > 3 && ` and ${h.recent.newCustomers.length - 3} more`}.</>}</p>
           {h.topCustomers.length ? (
             <ol className="tp-rank">
               {h.topCustomers.map((c, k) => (
@@ -159,7 +160,7 @@ export function HomeTab({ ix, go, onAsk }: { ix: TallyIndex; go: Go; onAsk: (q: 
                 return (
                   <li key={si}>
                     <span className="tp-rank-name"><button className="tp-namelink" onClick={() => go({ item: s[0] })}>{s[0]}</button>
-                      <span className="tp-dim">{qty(s[5], s[2])} in stock · {lastSold ? `last sold ${day(lastSold)}` : 'not sold this year'}</span></span>
+                      <span className="tp-dim">{qty(s[5], s[2])} in stock · {lastSold ? `last sold ${day(lastSold)}` : `not sold ${sinceStart}`}</span></span>
                     <span className="tp-rank-val">{rupeesShort(s[6])}</span>
                   </li>
                 );

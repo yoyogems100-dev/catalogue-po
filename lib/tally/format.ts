@@ -47,6 +47,11 @@ export function day(d: string): string {
   return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
+/** The start of the synced data, for labels: 2024-04-01 → "since Apr 2024". */
+export function since(firstDate: string): string {
+  return firstDate ? `since ${month(firstDate)}` : 'so far';
+}
+
 /** 2026-04 → Apr 2026 */
 export function month(ym: string): string {
   const m = ym.match(/^(\d{4})-(\d{2})/);
