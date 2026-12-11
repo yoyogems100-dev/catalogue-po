@@ -9,6 +9,7 @@ import {
 } from '@/lib/tally/query';
 import { ago, day, month, qty, qtyByUnit, rate, rupees, rupeesShort, since } from '@/lib/tally/format';
 import type { Go, Turn } from './TallyPortal';
+import { useKept } from './kept';
 import { PartyDuesCard } from './dues';
 import { ChinaPriceCard, ChinaStockNote } from './china';
 import { symOf } from '@/lib/tally/china';
@@ -651,10 +652,10 @@ type PFilter = 'all' | 'customers' | 'suppliers' | 'owes' | 'owe' | 'bad';
 type PSort = 'balance' | 'bought' | 'recent' | 'name';
 
 export function CustomersTab({ ix, go }: { ix: TallyIndex; go: Go }) {
-  const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<PFilter>('customers');
-  const [sort, setSort] = useState<PSort>('balance');
-  const [n, setN] = useState(40);
+  const [q, setQ] = useKept('customers.q', '');
+  const [filter, setFilter] = useKept<PFilter>('customers.filter', 'customers');
+  const [sort, setSort] = useKept<PSort>('customers.sort', 'balance');
+  const [n, setN] = useKept('customers.n', 40);
 
   const rows = useMemo(() => {
     const base = q.trim() ? searchParties(ix, q, 400) : ix.data.parties.map((_, i) => i);
@@ -730,9 +731,9 @@ export function CustomersTab({ ix, go }: { ix: TallyIndex; go: Go }) {
 /* ================= Items tab ================= */
 
 export function ItemsTab({ ix, go }: { ix: TallyIndex; go: Go }) {
-  const [q, setQ] = useState('');
-  const [group, setGroup] = useState('');
-  const [onlyInStock, setOnlyInStock] = useState(true);
+  const [q, setQ] = useKept('items.q', '');
+  const [group, setGroup] = useKept('items.group', '');
+  const [onlyInStock, setOnlyInStock] = useKept('items.inStock', true);
   const groups = useMemo(() => [...new Set(ix.data.stock.map((s) => s[1]).filter(Boolean))].sort(), [ix]);
 
   const rows = useMemo(() => {
@@ -777,8 +778,8 @@ export function ItemsTab({ ix, go }: { ix: TallyIndex; go: Go }) {
 export function DaybookTab({ ix, go }: { ix: TallyIndex; go: Go }) {
   const last = ix.data.meta.lastDate;
   const weekAgo = useMemo(() => { const d = new Date(`${last}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 6); return d.toISOString().slice(0, 10); }, [last]);
-  const [from, setFrom] = useState(weekAgo);
-  const [to, setTo] = useState(last);
+  const [from, setFrom] = useKept('daybook.from', weekAgo);
+  const [to, setTo] = useKept('daybook.to', last);
   const a = useMemo(() => periodAnswer(ix, from <= to ? from : to, from <= to ? to : from, `${day(from)} – ${day(to)}`), [ix, from, to]);
   const presets: [string, () => void][] = [
     ['Last day', () => { setFrom(last); setTo(last); }],
