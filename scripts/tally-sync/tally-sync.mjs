@@ -2,9 +2,10 @@
 // YOYO GEMS — Tally live sync.
 //
 // Runs on a computer that can reach TallyPrime (best: the Tally PC itself).
-// It reads Tally once a night, between 11 PM and 6 AM, and otherwise only
-// when someone taps "Sync now" on the website. Apart from that it sends Tally
-// nothing at all during the day. It reads the last three financial years (this one and the
+// It reads Tally ONLY when someone taps "Sync now" on the website (any time
+// of day). Every 30 seconds it asks the website whether that happened — that
+// question goes to the website, never to Tally — so otherwise Tally is left
+// completely alone. It reads the last three financial years (this one and the
 // two before), one year at a time, and sends them to the private Tally portal
 // at /admin/tally.
 //
@@ -16,7 +17,7 @@
 // Needs Node.js 18 or newer. No other installs.
 //
 //   node tally-sync.mjs setup     save the website address, sync key and Tally address
-//   node tally-sync.mjs           keep running; syncs once a night (leave it running)
+//   node tally-sync.mjs           keep running; syncs when Sync now is tapped (leave it running)
 //   node tally-sync.mjs once      sync one time now and stop (reads Tally straight away)
 //   node tally-sync.mjs check     only test the Tally connection
 //   node tally-sync.mjs install   Windows: keep it running in the background (no admin needed)
@@ -31,14 +32,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 
 const CONFIG = process.env.YOYO_TALLY_SYNC_CONFIG || join(homedir(), '.yoyo-tally-sync.json');
-// Only talk to Tally between these hours (computer's own clock), once a night.
-const NIGHT_FROM = 23; // 11 PM
-const NIGHT_TO = 6; // 6 AM
 const YEARS = 3; // this financial year and the two before it
-const TRY_EVERY_MS = 15 * 60_000; // at night: try again if Tally was closed
 const MAX_UPLOAD = 4_300_000; // bytes, gzipped (the website's limit)
 const CHECK_IN_EVERY_MS = 30_000; // ask the website "did someone tap Sync now?" (website only, never Tally)
-const TALLY_TIMEOUT_MS = 10 * 60_000; // night reads can take a while; nobody is waiting on them
+const TALLY_TIMEOUT_MS = 10 * 60_000; // three years can take a few minutes
 
 const log = (...a) => console.log(new Date().toLocaleString('en-IN'), '·', ...a);
 
@@ -170,19 +167,6 @@ async function site(cfg, method, body) {
 
 /* ---------------- the sync loop ---------------- */
 
-/** Is this hour inside the night window? (from > to means the window crosses midnight.) */
-function inNight(date, from = NIGHT_FROM, to = NIGHT_TO) {
-  const h = date.getHours();
-  return from > to ? h >= from || h < to : h >= from && h < to;
-}
-
-/** The night a moment belongs to, named by the evening it started (so 2 AM counts as the night before). */
-function nightOf(date, to = NIGHT_TO) {
-  const d = new Date(date);
-  if (d.getHours() < to) d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
-
 /** First day of the oldest year to read, and last day of this financial year (YYYYMMDD). */
 function syncRange(now = new Date(), years = YEARS) {
   const y = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
@@ -236,24 +220,8 @@ async function sync(cfg, reason = '') {
 async function run(cfg, once) {
   if (once) { log('One-off sync: reading Tally now.'); await sync(cfg, 'one-off'); return; }
   if (!takeLock()) { log('Already running on this computer — leaving it to the other copy.'); return; }
-  const nf = Number.isInteger(cfg.nightFrom) ? cfg.nightFrom : NIGHT_FROM;
-  const nt = Number.isInteger(cfg.nightTo) ? cfg.nightTo : NIGHT_TO;
-  log(`Tally night sync started on ${cfg.computer || hostname()}. Reads Tally once a night between ${nf}:00 and ${nt}:00, and when Sync now is tapped on the website. Tally: ${cfg.tally} → ${cfg.site}`);
-  let doneFor = '';
+  log(`Tally sync started on ${cfg.computer || hostname()}. Reads Tally only when Sync now is tapped on the website. Tally: ${cfg.tally} → ${cfg.site}`);
   let busy = false;
-  const tick = async () => {
-    const now = new Date();
-    // Daytime: send Tally nothing at all.
-    if (busy || !inNight(now, nf, nt) || doneFor === nightOf(now, nt)) return;
-    busy = true;
-    try {
-      await sync(cfg, 'night');
-      doneFor = nightOf(now, nt);
-    } catch (e) {
-      // When Tally is closed or the company isn't open, try again later tonight.
-      log('Problem:', e.message, '— will try again in 15 minutes (until', `${nt}:00).`);
-    } finally { busy = false; }
-  };
   // "Sync now" on the website: read Tally straight away, whatever the time.
   // A tap made before this program started is not acted on.
   let lastRequest = null;
@@ -269,8 +237,6 @@ async function run(cfg, once) {
   };
   await checkIn();
   setInterval(checkIn, CHECK_IN_EVERY_MS);
-  await tick();
-  setInterval(tick, TRY_EVERY_MS);
 }
 
 async function setup() {
@@ -332,7 +298,7 @@ function uninstall() {
 }
 
 // Exported for tests: turning Tally's XML into the upload format.
-export { parseGroups, parseLedgers, parseStock, parseVouchers, inNight, nightOf, syncRange, yearChunks };
+export { parseGroups, parseLedgers, parseStock, parseVouchers, syncRange, yearChunks };
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) main();

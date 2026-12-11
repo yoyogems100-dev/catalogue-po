@@ -80,7 +80,7 @@ export default function TallyPortal({ ix, onReload, onRefresh, onLock }: { ix: T
           <p className="tp-sub">{m.company} · entries from {day(m.firstDate)} to {day(m.lastDate)}</p>
           {live.info?.hasKey ? (
             <p className={`tp-live-badge ${isOnline(live.info) ? 'on' : 'off'}`}>
-              <i aria-hidden /> {isOnline(live.info) ? 'Synced every night · or tap Sync now' : 'Sync program offline'}
+              <i aria-hidden /> {isOnline(live.info) ? 'Updates when you tap Sync now' : 'Sync program offline'}
               {live.info.lastSyncAt && <> · updated {minutesAgo(live.info.lastSyncAt)}</>}
               {live.info.computer && <span className="tp-dim"> · {live.info.computer}</span>}
             </p>
