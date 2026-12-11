@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { uploadMedia, replaceMedia, Thumb } from '@/components/admin/site/MediaPicker';
-import { mediaSrc, type MediaRow } from '@/lib/site/media-url';
+import { mediaSrc, mediaUrl, type MediaRow } from '@/lib/site/media-url';
+import { imageDownload } from '@/lib/image-download';
 import s from '@/components/admin/site/site-admin.module.css';
 import { confirmAction } from '@/components/admin/AdminDialogs';
 
@@ -159,6 +160,7 @@ export function MediaDetail({ media, links: initialLinks, options, onClose, onSa
             <img src={mediaSrc(media, 960)} alt={alt} />
             <p className={s.help}>{media.width}×{media.height}px · WebP · {Object.keys(media.variants || {}).length + 1} sizes</p>
             <div className={s.toolbar}>
+              <a className="btn-ghost" style={{ textDecoration: 'none' }} {...imageDownload(mediaUrl(media.storage_path), alt || `website-image-${media.id}`)}>Download</a>
               <button type="button" className="btn-ghost" disabled={busy} onClick={() => replaceRef.current?.click()}>Replace image</button>
               <button type="button" className="btn-danger" disabled={busy} onClick={remove}>Delete</button>
               <input ref={replaceRef} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => { replace(e.target.files?.[0]); e.target.value = ''; }} />

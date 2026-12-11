@@ -6,6 +6,7 @@ import ShapeIcon from '@/components/ShapeIcon';
 import ShapeReferenceImage from '@/components/ShapeReferenceImage';
 import ColorSwatch from '@/components/ColorSwatch';
 import { confirmAction } from '@/components/admin/AdminDialogs';
+import { imageDownload } from '@/lib/image-download';
 
 // Semi Precious Beads' own shapes, sizes and materials, in one place: the
 // materials never appear on the shared Colors page, and every name here
@@ -190,6 +191,7 @@ export default function CategoryMaterialsManager({
                   <input type="file" accept="image/png,image/webp,image/jpeg" disabled={busy}
                     onChange={(e) => { upload(`/api/admin/categories/${categoryId}/materials`, { color_id: String(m.id) }, e.target.files?.[0], `${label} photo saved.`); e.currentTarget.value = ''; }} />
                 </label>
+                {m.refPhotoUrl && <a className="materials-link" {...imageDownload(m.refPhotoUrl, m.name)}>Download photo</a>}
                 {m.refPhotoUrl && <button type="button" className="materials-link" disabled={busy} onClick={() => call({ action: 'remove_material_photo', id: m.id }, 'Photo removed.')}>Remove photo</button>}
                 <button type="button" className="materials-link-danger" disabled={busy}
                   onClick={() => { void confirmAction(`Delete ${m.name}?`).then((ok) => { if (ok) call({ action: 'delete_material', id: m.id }, `${label} deleted.`); }); }}>Delete</button>

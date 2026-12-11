@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { confirmAction } from '@/components/admin/AdminDialogs';
+import { imageDownload } from '@/lib/image-download';
 import {
   DEFAULT_PAGE_INTRO, DEFAULT_PAGE_TITLE, DEFAULT_WHATSAPP, effectiveCatalogue, effectiveSections, emptyOverrides, normalizeSections, orderedRanges, serializeOverrides,
   type AccessoryCatalogue, type AccessoryOverrides, type EffectiveRange, type EffectiveSection, type EffectiveStyle, type RangeEdit, type SectionsEdit, type StyleEdit
@@ -211,6 +213,7 @@ export default function AccessoriesEditor({ catalogue, initial }: { catalogue: A
             <button type="button" className="btn-ghost hs-icon" aria-label="Move earlier on the page" disabled={position === 0} onClick={() => move(opened.id, -1)}>&larr;</button>
             <button type="button" className="btn-ghost hs-icon" aria-label="Move later on the page" disabled={position === ranges.length - 1} onClick={() => move(opened.id, 1)}>&rarr;</button>
           </span>
+          {opened.cover && <a {...imageDownload(opened.cover, `${opened.series} ${opened.name} - cover`)}>Download cover photo</a>}
           <a href={`/po/accessories#${opened.id}`} target="_blank" rel="noopener">Open on the page ↗</a>
         </div>
       </section>
@@ -391,6 +394,7 @@ function RangeCard({ r, position, onOpen, onRename, onHide, onDelete, onRestore 
 
 function StyleCard({ s, rangeName, onChange, onDelete }: { s: EffectiveStyle; rangeName?: string; onChange: (patch: Partial<StyleEdit>) => void; onDelete: () => void }) {
   const set = (field: 'name' | 'code', v: string) => onChange({ [field]: v.trim() && v !== s.original[field] ? v : undefined });
+  const [photos, setPhotos] = useState(false);
   return (
     <div className={`accx-card${s.hidden ? ' is-hidden' : ''}${s.deleted ? ' is-deleted' : ''}`}>
       <a className="accx-thumb" href={`/po/accessories#${s.sku}`} target="_blank" rel="noopener" title="Open on the page">
@@ -415,9 +419,55 @@ function StyleCard({ s, rangeName, onChange, onDelete }: { s: EffectiveStyle; ra
               <button type="button" aria-pressed={s.hidden} onClick={() => onChange({ hidden: !s.hidden })}>{s.hidden ? 'Show' : 'Hide'}</button>
               <button type="button" className="accx-danger" onClick={onDelete}>Delete</button>
             </>}
+          <button type="button" onClick={() => setPhotos(true)}>Photos</button>
         </div>
       </div>
+      {photos && <StylePhotos s={s} onClose={() => setPhotos(false)} />}
     </div>
+  );
+}
+
+type StylePhoto = { label: string; src: string };
+
+// Every full-size photo of one style (each view and the colour strip), each
+// with its own Download link, named "Y54-01 Cocoa Lagoon - Flat lay.jpg".
+function StylePhotos({ s, onClose }: { s: EffectiveStyle; onClose: () => void }) {
+  const [list, setList] = useState<StylePhoto[] | null>(null);
+  const [error, setError] = useState('');
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/admin/accessories/photos?sku=${encodeURIComponent(s.sku)}`)
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Could not load the photos.'); return j.photos as StylePhoto[]; })
+      .then((p) => { if (live) setList(p); }, (e: Error) => { if (live) setError(e.message); });
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
+    window.addEventListener('keydown', onKey);
+    return () => { live = false; window.removeEventListener('keydown', onKey); };
+  }, [s.sku]);
+  const title = `${s.sku} ${s.name}`;
+  return createPortal(
+    <div className="accx-ph-backdrop" onClick={onClose}>
+      <div className="accx-ph" role="dialog" aria-modal="true" aria-label={`Photos of ${title}`} onClick={(e) => e.stopPropagation()}>
+        <div className="accx-ph-head">
+          <div><div className="accx-eyebrow">{s.sku} · {s.code}</div><strong>{s.name}</strong></div>
+          <button type="button" className="btn-ghost hs-icon" aria-label="Close" onClick={onClose}>✕</button>
+        </div>
+        {error ? <p className="accx-meta">{error}</p> : !list ? <p className="accx-meta">Loading photos…</p> : (
+          <ul className="accx-ph-grid">
+            {list.map((p) => (
+              <li key={p.src}>
+                <a href={p.src} target="_blank" rel="noopener" className="accx-ph-img" title="Open full size"><img src={p.src} alt={`${title} – ${p.label}`} loading="lazy" decoding="async" /></a>
+                <span>{p.label}</span>
+                <a className="btn-ghost accx-ph-dl" {...imageDownload(p.src, `${title} - ${p.label}`)}>Download</a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="accx-meta">Full-size originals as shown on the Accessories page. On a phone you can also press and hold a photo, then choose Save to Photos.</p>
+      </div>
+    </div>,
+    document.body
   );
 }
 
