@@ -4,7 +4,7 @@ Keeps **Admin → Tally accounts** (`/admin/tally`) up to date with TallyPrime.
 
 The website can't reach Tally because Tally sits on the office network, so this small program does the reaching. It runs on a computer that can see Tally.
 
-- **Night only.** It reads Tally once a night, between 11 PM and 6 AM (the computer's own clock), so it never slows Tally while people are working. In the daytime it sends Tally nothing; it only checks in with the website every 5 minutes. Tally must be open with the company loaded at night, or that night is skipped and the website keeps the last copy.
+- **Night, or when you ask.** It reads Tally once a night, between 11 PM and 6 AM (the computer's own clock), and whenever **Sync now** is tapped on the website (it asks the website every 30 seconds; that never touches Tally). Otherwise it sends Tally nothing. Tally must be open with the company loaded at night, or that night is skipped and the website keeps the last copy.
 - **Last three financial years.** This year and the two before, read one year at a time. To read from a different date, add `"from": "20250401"` (or `"years": 2`) to `.yoyo-tally-sync.json` in your home folder.
 - `node tally-sync.mjs once` reads Tally straight away — only run it when nobody is working in Tally.
 

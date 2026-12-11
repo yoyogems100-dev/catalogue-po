@@ -195,7 +195,8 @@ test('the sync reads Tally only at night, once a night, for the last three finan
   assert.deepEqual(sync.yearChunks('20250115', '20260331'), [['20250115', '20250331'], ['20250401', '20260331']]);
 
   const src = readFileSync(path.join(process.cwd(), 'scripts/tally-sync/tally-sync.mjs'), 'utf8');
-  assert.ok(!/requestedAt && requestedAt !== state/.test(src), '"Sync now" no longer makes the program read Tally in the daytime');
+  assert.match(src, /sync\(cfg, 'Sync now on the website'\)/, '"Sync now" on the website reads Tally at any time');
+  assert.match(src, /if \(lastRequest === null\) \{ lastRequest = requestedAt; return; \}/, 'an old tap is not acted on at start');
 });
 
 test('"this year" in a question means this financial year, even with three years of data', () => {
