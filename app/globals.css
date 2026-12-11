@@ -3319,6 +3319,7 @@ li.open .colour-pick-chevron { transform: rotate(180deg); }
 .notif-kind { font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; }
 .notif-kind-new_order { color: #1f6b3a; }
 .notif-kind-access_request, .notif-kind-catalogue_request { color: var(--gold); }
+.notif-kind-low_stock { color: #a3341f; }
 .notif-message { font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
 .notif-time { font-size: 11.5px; color: var(--text-dim); white-space: nowrap; }
 @media (max-width: 600px) {

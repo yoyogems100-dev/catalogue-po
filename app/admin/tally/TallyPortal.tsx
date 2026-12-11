@@ -7,9 +7,10 @@ import { LiveSyncPanel, UploadBox, changePassword, isOnline, minutesAgo, useLive
 import { AskTab, CustomersTab, DaybookTab, ItemsTab, ItemView, PartyView } from './views';
 import { HomeTab } from './home';
 import { DuesTab } from './dues';
+import { InventoryTab } from './inventory';
 
 export type Route =
-  | { tab: 'home' | 'ask' | 'dues' | 'customers' | 'items' | 'daybook' }
+  | { tab: 'home' | 'ask' | 'dues' | 'customers' | 'items' | 'inventory' | 'daybook' }
   | { party: string }
   | { item: string };
 
@@ -20,7 +21,7 @@ function parseHash(h: string): Route {
   const s = h.replace(/^#/, '');
   if (s.startsWith('party/')) return { party: decodeURIComponent(s.slice(6)) };
   if (s.startsWith('item/')) return { item: decodeURIComponent(s.slice(5)) };
-  if (s === 'ask' || s === 'dues' || s === 'customers' || s === 'items' || s === 'daybook') return { tab: s };
+  if (s === 'ask' || s === 'dues' || s === 'customers' || s === 'items' || s === 'inventory' || s === 'daybook') return { tab: s };
   return { tab: 'home' };
 }
 function toHash(r: Route) {
@@ -29,12 +30,13 @@ function toHash(r: Route) {
   return r.tab === 'home' ? '#home' : `#${r.tab}`;
 }
 
-const TABS: { key: 'home' | 'ask' | 'dues' | 'customers' | 'items' | 'daybook'; label: string }[] = [
+const TABS: { key: 'home' | 'ask' | 'dues' | 'customers' | 'items' | 'inventory' | 'daybook'; label: string }[] = [
   { key: 'home', label: 'Home' },
   { key: 'ask', label: 'Ask' },
   { key: 'dues', label: 'Dues' },
   { key: 'customers', label: 'Customers' },
   { key: 'items', label: 'Items & stock' },
+  { key: 'inventory', label: 'Inventory' },
   { key: 'daybook', label: 'Day book' }
 ];
 
@@ -117,6 +119,7 @@ export default function TallyPortal({ ix, onReload, onRefresh, onLock }: { ix: T
         : route.tab === 'dues' ? <DuesTab ix={ix} go={go} />
         : route.tab === 'customers' ? <CustomersTab ix={ix} go={go} />
         : route.tab === 'items' ? <ItemsTab ix={ix} go={go} />
+        : route.tab === 'inventory' ? <InventoryTab ix={ix} go={go} />
         : route.tab === 'daybook' ? <DaybookTab ix={ix} go={go} />
         : route.tab === 'home' ? <HomeTab ix={ix} go={go} onAsk={onAsk} />
         : <AskTab ix={ix} thread={thread} onAsk={onAsk} go={go} onClear={() => setThread([])} />}

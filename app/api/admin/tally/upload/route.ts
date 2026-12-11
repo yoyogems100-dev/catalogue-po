@@ -3,6 +3,7 @@ import { gzipSync } from 'zlib';
 import { tallyGate } from '@/lib/tally/auth';
 import { parseTallyWorkbook } from '@/lib/tally/parse';
 import { DATA_FILE, writeTallyFile } from '@/lib/tally/store';
+import { alertLowStock } from '@/lib/tally/inventory-store';
 
 export const maxDuration = 60;
 
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not save the data.' }, { status: 500 });
   }
+  await alertLowStock(data);
   return NextResponse.json({
     ok: true,
     counts: { parties: data.parties.length, sales: data.sales.length, purchases: data.purchases.length, vouchers: data.vouchers.length, stock: data.stock.length }

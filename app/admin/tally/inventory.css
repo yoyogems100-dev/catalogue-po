@@ -1,0 +1,38 @@
+/* Inventory tab (/admin/tally#inventory). Mobile first. */
+.tp-inv-kpis .tp-tile-value { font-size: 22px; }
+@media (min-width: 760px) { .tp-inv-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tp-inv-views { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 4px 0 10px; }
+.tp-inv-views::-webkit-scrollbar { display: none; }
+.tp-inv-views button { flex: none; background: var(--ivory-gold); color: var(--ink); border: 1px solid transparent; border-radius: 999px; padding: 8px 14px; font-size: 13px; min-height: 38px; cursor: pointer; white-space: nowrap; }
+.tp-inv-views button.on { background: var(--navy); color: #fff; }
+.tp-inv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tp-inv-row { padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tp-inv-row:last-child { border-bottom: 0; }
+.tp-inv-main { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.tp-inv-main .tp-namelink { overflow-wrap: anywhere; }
+.tp-inv-badge { flex: none; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--tp-soft); color: var(--text-dim); white-space: nowrap; }
+.tp-inv-badge.out { background: var(--tp-out-bg); color: var(--tp-out); }
+.tp-inv-badge.low { background: var(--tp-bad-bg); color: var(--tp-bad); }
+.tp-inv-badge.ok { background: var(--tp-in-bg); color: var(--tp-in); }
+.tp-inv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 0; }
+@media (min-width: 640px) { .tp-inv-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tp-inv-facts div { min-width: 0; }
+.tp-inv-facts dt { font-size: 11px; color: var(--text-dim); }
+.tp-inv-facts dd { margin: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--ink); overflow-wrap: anywhere; }
+.tp-inv-facts dd.neg { color: var(--tp-out); }
+.tp-inv-min { background: none; border: 1px dashed var(--line); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 13.5px; color: var(--navy); cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline; flex-wrap: wrap; min-height: 32px; text-align: left; }
+.tp-inv-min:hover { border-color: var(--gold); }
+.tp-inv-auto { font-size: 10.5px; color: var(--gold); text-transform: uppercase; letter-spacing: .04em; }
+.tp-inv-edit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tp .tp-inv-edit input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { width: 110px; padding: 6px 8px; }
+.tp-inv-edit .btn { padding: 6px 12px; min-height: 36px; font-size: 13px; }
+.tp-inv-hint { margin: 0; }
+.tp-inv-order { margin: 0; font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.tp-inv-order strong { color: var(--tp-bad); }
+.tp-inv-supplier .tp-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tp-inv-supplier h3 { margin: 0; }
+.tp-inv-copy { padding: 7px 12px; font-size: 13px; min-height: 38px; }
+.tp-inv-settings summary { cursor: pointer; font-weight: 600; color: var(--ink); font-size: 14px; min-height: 32px; }
+.tp-inv-settings[open] summary { margin-bottom: 10px; }
+.tp-inv-form { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 640px) { .tp-inv-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tp-inv-form .btn, .tp-inv-form p { grid-column: 1 / -1; justify-self: start; } }
