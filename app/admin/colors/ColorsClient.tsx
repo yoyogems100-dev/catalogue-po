@@ -12,6 +12,7 @@ import ColorSwatch from '@/components/ColorSwatch';
 import ReusePicker from '@/components/admin/ReusePicker';
 import { useDragReorder, moveItem } from '@/hooks/useDragReorder';
 import { confirmAction, notify } from '@/components/admin/AdminDialogs';
+import { imageDownload } from '@/lib/image-download';
 
 type ColorRow = { id: number; name: string; hex_value: string | null; ref_photo_url?: string | null; owner_category_id?: number | null; admin_code?: string | null };
 type Category = { id: number; num: number; name: string; slug: string | null };
@@ -372,6 +373,9 @@ export default function ColorsClient({
                 </label>
                 <ReusePicker kind="colour-photo" label="Use existing" current={c.ref_photo_url} className="btn-ghost shape-reuse-btn"
                   onPick={(url, photo) => reusePhoto(c.id, url, photo?.hex, photo?.label || 'chosen')} />
+                {c.ref_photo_url && (
+                  <a className="btn-ghost" style={{ fontSize: 11, textDecoration: 'none' }} {...imageDownload(c.ref_photo_url, `${c.name} colour`)}>Download</a>
+                )}
                 {c.ref_photo_url && (
                   <button className="btn-ghost" style={{ fontSize: 11, color: '#a3341f' }} onClick={() => removePhoto(c.id)}>Remove photo</button>
                 )}

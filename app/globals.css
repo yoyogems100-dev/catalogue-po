@@ -4171,6 +4171,22 @@ input.cp-cell::placeholder { color: #b9bec6; }
   .accx-card-actions button { flex-basis: 100%; min-height: 36px; }
   .accx-m { flex-direction: column; gap: 2px; }
 }
+/* Admin > Accessories: a style's photos, each with its own Download link */
+.accx-ph-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(18,35,63,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.accx-ph { background: #fff; border-radius: 12px; width: min(760px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 16px; box-shadow: 0 18px 50px rgba(18,35,63,.3); }
+.accx-ph-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.accx-ph-head strong { font-family: 'Playfair Display', Georgia, serif; font-size: 18px; color: var(--ink); }
+.accx-ph-grid { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.accx-ph-grid li { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.accx-ph-img { display: block; aspect-ratio: 1 / 1; background: var(--ivory, #FAF8F3); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.accx-ph-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.accx-ph-grid span { font-size: 12.5px; color: var(--charcoal); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.accx-ph-dl { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; min-height: 36px; font-size: 13px; text-decoration: none; }
+@media (max-width: 560px) {
+  .accx-ph-backdrop { padding: 0; align-items: flex-end; }
+  .accx-ph { border-radius: 14px 14px 0 0; max-height: 92dvh; }
+  .accx-ph-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
 /* The admin-wide input rule (bordered box, full width, 13.5px; 16px on phones)
    out-ranks the classes above; these keep the page's own look. Nothing here is
    under 16px on phones, so iOS still never zooms. */

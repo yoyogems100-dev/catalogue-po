@@ -11,6 +11,7 @@ import ReusePicker from '@/components/admin/ReusePicker';
 import { useDragReorder, moveItem } from '@/hooks/useDragReorder';
 import BulkActionBar from '@/components/admin/BulkActionBar';
 import { confirmAction, notify } from '@/components/admin/AdminDialogs';
+import { imageDownload } from '@/lib/image-download';
 
 type Shape = { id: number; name: string; icon_key?: string | null; ref_photo_url?: string | null; short_code?: string | null };
 type Size = { id: number; shape_id: number; size_mm: string; weight_ct: number | null };
@@ -365,6 +366,9 @@ export default function ShapesClient({
                         onPick={(url) => reuse(s.id, { ref_photo_url: url }, `${s.name} now uses that photo.`)} />
                       <ReusePicker kind="drawing" label="Drawing" current={s.icon_key} className="btn-ghost shape-reuse-btn"
                         onPick={(key) => reuse(s.id, { icon_key: key }, `${s.name} now uses that drawing.`)} />
+                      {s.ref_photo_url && (
+                        <a className="btn-ghost" style={{ fontSize: 10.5, padding: '2px 6px', textDecoration: 'none' }} {...imageDownload(s.ref_photo_url, `${s.name} shape`)}>Download</a>
+                      )}
                       {s.ref_photo_url && (
                         <button className="btn-ghost" style={{ fontSize: 10.5, color: '#a3341f', padding: '2px 6px' }} onClick={() => removePhoto(s.id)}>
                           Remove

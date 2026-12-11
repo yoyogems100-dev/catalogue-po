@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 // @ts-ignore -- plain .mjs helper shared with scripts/accessories-index.mjs
-import { extractAccessories } from '../lib/accessories/extract.mjs';
+import { extractAccessories, extractAccessoryPhotos } from '../lib/accessories/extract.mjs';
+import photoIndex from '../lib/accessories/photos.json';
+import { imageDownload, safeFileName } from '../lib/image-download';
 import { ACCESSORIES, effectiveCatalogue, effectiveSections, orderedRanges, parseOverrides, serializeOverrides, emptyOverrides } from '../lib/accessories/overrides';
 
 const html = fs.readFileSync(path.join(__dirname, '../public/po/accessories/index.html'), 'utf8');
@@ -16,6 +18,23 @@ test('the admin list matches the Accessories page (run npm run accessories:index
   const ids = new Set(fresh.ranges.map((r: any) => r.id));
   assert.equal(ids.size, fresh.ranges.length, 'range IDs are unique (a range pasted twice shows twice on the page)');
   assert.ok(fresh.styles.every((s: any) => ids.has(s.cat)), 'every style belongs to a range');
+});
+
+test('the admin photo list matches the Accessories page and every file exists', () => {
+  const fresh = extractAccessoryPhotos(html);
+  assert.deepEqual(JSON.parse(JSON.stringify(fresh)), photoIndex);
+  assert.ok(ACCESSORIES.styles.every((s) => (photoIndex as Record<string, unknown>)[s.sku]), 'every style has photos to download');
+  for (const list of Object.values(photoIndex as unknown as Record<string, [string, string][]>)) {
+    for (const [, file] of list) assert.ok(fs.existsSync(path.join(__dirname, '../public/po/accessories', file)), file);
+  }
+});
+
+test('image download links: same-origin files direct, other stores through the admin route, safe names', () => {
+  assert.deepEqual(imageDownload('/po/accessories/f/abc.jpg', 'Y54-01 Cocoa Lagoon - Flat lay'), { href: '/po/accessories/f/abc.jpg', download: 'Y54-01 Cocoa Lagoon - Flat lay.jpg' });
+  const remote = imageDownload('https://x.supabase.co/storage/v1/object/public/photos/a/b.webp?v=2', 'Rose / Pink');
+  assert.equal(remote.download, 'Rose Pink.webp');
+  assert.ok(remote.href.startsWith('/api/admin/image-download?src=https%3A%2F%2Fx.supabase.co'));
+  assert.equal(safeFileName('  <>:"|?*  '), 'photo');
 });
 
 test('saved edits keep only clean, known fields', () => {
