@@ -175,18 +175,8 @@ test('only the synced year is read and kept, never every year back to 2002', () 
   assert.deepEqual(data, fromTally(r));
 });
 
-test('the sync reads Tally only at night, once a night, for the last three financial years', () => {
-  const at = (s: string) => new Date(s);
-  assert.equal(sync.inNight(at('2026-12-11T23:30:00')), true);
-  assert.equal(sync.inNight(at('2026-12-12T02:00:00')), true);
-  assert.equal(sync.inNight(at('2026-12-12T05:59:00')), true);
-  assert.equal(sync.inNight(at('2026-12-12T06:00:00')), false);
-  assert.equal(sync.inNight(at('2026-12-11T14:00:00')), false, 'never in working hours');
-  assert.equal(sync.inNight(at('2026-12-11T22:59:00')), false);
-  // 11:30 PM and 2 AM are the same night, so Tally is read once, not twice.
-  assert.equal(sync.nightOf(at('2026-12-11T23:30:00')), sync.nightOf(at('2026-12-12T02:00:00')));
-  assert.notEqual(sync.nightOf(at('2026-12-11T23:30:00')), sync.nightOf(at('2026-12-12T23:30:00')));
-
+test('the sync reads Tally only when Sync now is tapped, for the last three financial years', () => {
+  const at = (x: string) => new Date(x);
   assert.deepEqual(sync.syncRange(at('2026-12-11T23:30:00')), ['20240401', '20270331']);
   assert.deepEqual(sync.syncRange(at('2027-02-01T23:30:00')), ['20240401', '20270331'], 'Jan–Mar is still the same financial year');
   assert.deepEqual(sync.syncRange(at('2027-04-02T23:30:00')), ['20250401', '20280331']);
@@ -195,6 +185,7 @@ test('the sync reads Tally only at night, once a night, for the last three finan
   assert.deepEqual(sync.yearChunks('20250115', '20260331'), [['20250115', '20250331'], ['20250401', '20260331']]);
 
   const src = readFileSync(path.join(process.cwd(), 'scripts/tally-sync/tally-sync.mjs'), 'utf8');
+  assert.ok(!/inNight|NIGHT_FROM/.test(src), 'no fixed night sync');
   assert.match(src, /sync\(cfg, 'Sync now on the website'\)/, '"Sync now" on the website reads Tally at any time');
   assert.match(src, /if \(lastRequest === null\) \{ lastRequest = requestedAt; return; \}/, 'an old tap is not acted on at start');
 });
