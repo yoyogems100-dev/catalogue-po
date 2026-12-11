@@ -118,8 +118,16 @@ const VCH_FIELDS = 'Date,VoucherTypeName,VoucherNumber,PartyLedgerName,Narration
   'AllInventoryEntries.StockItemName,AllInventoryEntries.ActualQty,AllInventoryEntries.Rate,AllInventoryEntries.Amount,AllInventoryEntries.IsDeemedPositive,' +
   'AllLedgerEntries.LedgerName,AllLedgerEntries.Amount';
 
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** 20260401 → 1-Apr-2026, the form a Tally formula reads. */
+const tallyDate = (d) => `${Number(d.slice(6, 8))}-${MON[Number(d.slice(4, 6)) - 1]}-${d.slice(0, 4)}`;
+
 async function readVouchers(cfg, fromDate, toDate, afterAlterId = 0) {
-  const filter = afterAlterId > 0 ? `$AlterId &gt; ${afterAlterId}` : '';
+  // Tally ignores SVFROMDATE/SVTODATE on collections, so the period is filtered by
+  // formula -- otherwise every year back to the first entry (2002) is read, which
+  // makes Tally slow for everyone using it.
+  const inPeriod = `$Date &gt;= $$Date:"${tallyDate(fromDate)}" AND $Date &lt;= $$Date:"${tallyDate(toDate)}"`;
+  const filter = afterAlterId > 0 ? `${inPeriod} AND $AlterId &gt; ${afterAlterId}` : inPeriod;
   const xml = await tally(cfg, collection('YyVch', 'Voucher', VCH_FIELDS, filter, `<SVFROMDATE>${fromDate}</SVFROMDATE><SVTODATE>${toDate}</SVTODATE>`));
   return parseVouchers(xml);
 }

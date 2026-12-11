@@ -163,3 +163,14 @@ test('Ask: quiet customers, stock and bank questions get real answers, in any ca
   assert.equal(ask(ix, 'Bank and cash').kind, 'ledgers');
   assert.equal(ask(ix, 'Who owes me money?').kind, 'parties');
 });
+
+test('only the synced year is read and kept, never every year back to 2002', () => {
+  const src = readFileSync(path.join(process.cwd(), 'scripts/tally-sync/tally-sync.mjs'), 'utf8');
+  assert.match(src, /\$Date &gt;= \$\$Date:/, 'the voucher read filters by date in a Tally formula');
+  const r = raw();
+  const old = [...r.vouchers[0]] as RawSync['vouchers'][number];
+  old[0] = 'old-guid'; old[1] = '20020126';
+  const data = fromTally({ ...r, vouchers: [...r.vouchers, old] });
+  assert.ok(data.meta.firstDate >= '2026-04-01', 'a 2002 entry is dropped');
+  assert.deepEqual(data, fromTally(r));
+});
