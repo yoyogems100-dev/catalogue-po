@@ -32,6 +32,10 @@ export type RawSync = {
   syncedAt: string; // ISO
   fromDate: string; // YYYYMMDD
   toDate: string;
+  /** First day the main company has entries for: balances and stock count from here (older years are history only). */
+  balancesFrom?: string;
+  /** [item, stock group] for items found only in an older company. */
+  olderItems?: [string, string][];
   groups: RawGroup[];
   ledgers: RawLedger[];
   stock: RawStock[];
@@ -126,6 +130,9 @@ export function fromTally(input: RawSync): TallyData {
 
       // Stock moves follow the same rule: goods billed to a customer go out,
       // whatever Tally's inward flag says (a GR keeps Tally's own direction).
+      // Older years (from another company) are history only: the main company's
+      // opening stock already includes them.
+      if (/^\d{8}$/.test(input.balancesFrom || '') && d < input.balancesFrom!) continue;
       const comesIn = isCustomerGroup(party.group) && !isGoodsReturn(vno) ? false : inward;
       const m = moves.get(item.toLowerCase()) || [0, 0, 0, 0, 0, '', 0, ''];
       if (comesIn) { m[0] += q; m[1] += amount; if (date >= m[5]) { m[4] = rate; m[5] = date; } }
@@ -170,8 +177,10 @@ export function fromTally(input: RawSync): TallyData {
       fileName: `Live sync from ${raw.computer}`,
       uploadedAt: raw.syncedAt,
       firstDate: dates[0] || isoDate(raw.fromDate),
-      lastDate: dates[dates.length - 1] || isoDate(raw.toDate)
+      lastDate: dates[dates.length - 1] || isoDate(raw.toDate),
+      ...(/^\d{8}$/.test(raw.balancesFrom || '') && isoDate(raw.balancesFrom!) > (dates[0] || '') ? { balancesFrom: isoDate(raw.balancesFrom!) } : {})
     },
+    ...(raw.olderItems?.length ? { itemGroups: raw.olderItems } : {}),
     parties, items, sales, purchases, returns, vouchers, stock, ledgers
   };
 }

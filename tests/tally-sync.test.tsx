@@ -197,3 +197,19 @@ test('"this year" in a question means this financial year, even with three years
   assert.equal(dateRangeIn('sales so far', '2026-12-11'), null, '"so far" is everything synced');
   assert.equal(dateRangeIn('sales this year', '2027-02-01')!.from, '2026-04-01');
 });
+
+test('older years from another company add history but never change stock or balances', () => {
+  const r = raw();
+  const old = [...r.vouchers.find((v) => v[6].some((i) => i[5]))!] as RawSync['vouchers'][number];
+  old[0] = 'old-co|1'; old[1] = '20250610';
+  const merged = fromTally({ ...r, fromDate: '20240401', balancesFrom: '20260401', vouchers: [...r.vouchers, old] });
+  const base = fromTally(r);
+  assert.deepEqual(merged.stock, base.stock, 'stock in hand counts only from the main company');
+  assert.equal(merged.purchases.length, base.purchases.length + 1, 'the older purchase is still history');
+  assert.equal(merged.meta.firstDate, '2025-06-10');
+  assert.equal(merged.meta.balancesFrom, '2026-04-01');
+  assert.equal(base.meta.balancesFrom, undefined);
+  const src = readFileSync(path.join(process.cwd(), 'scripts/tally-sync/tally-sync.mjs'), 'utf8');
+  assert.match(src, /OLDER_COMPANIES = \['Yo Yo Gems and Jewellers'\]/);
+  assert.match(src, /balancesFrom: balancesFrom \|\| from/);
+});

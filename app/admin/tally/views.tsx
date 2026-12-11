@@ -405,7 +405,7 @@ function BalanceHero({ ix, i }: { ix: TallyIndex; i: number }) {
       <span className="tp-hero-amt">{b.side === 'settled' ? 'Settled' : rupees(b.amount, sym)}</span>
       <span className="tp-hero-sub">
         {isBadDebt(p) ? 'Marked as bad debt in Tally · ' : ''}
-        {sym === '¥' ? 'China supplier — Tally figures in RMB · ' : ''}On {day(ix.data.meta.firstDate)}: {op.side === 'settled' ? 'settled' : `${op.side === 'owes-you' ? 'they owed you' : 'you owed them'} ${rupees(op.amount, sym)}`}
+        {sym === '¥' ? 'China supplier — Tally figures in RMB · ' : ''}On {day(ix.data.meta.balancesFrom || ix.data.meta.firstDate)}: {op.side === 'settled' ? 'settled' : `${op.side === 'owes-you' ? 'they owed you' : 'you owed them'} ${rupees(op.amount, sym)}`}
       </span>
     </div>
   );

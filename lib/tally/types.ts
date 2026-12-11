@@ -51,6 +51,8 @@ export type TallyData = {
     uploadedAt: string; // ISO
     firstDate: string;
     lastDate: string;
+    /** When older years come from another Tally company: balances and stock count from this date. */
+    balancesFrom?: string;
   };
   parties: TallyParty[]; // parties[i] referred to by index in lines/vouchers; extra names appended if a line names an unlisted party
   items: string[]; // item names referred to by index in lines
@@ -61,4 +63,6 @@ export type TallyData = {
   vouchers: TallyVoucher[];
   stock: TallyStock[];
   ledgers: TallyLedger[];
+  /** [item, stock group] for items only in an older company (not in stock). */
+  itemGroups?: [string, string][];
 };
