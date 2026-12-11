@@ -2,9 +2,9 @@
 // YOYO GEMS — Tally live sync.
 //
 // Runs on a computer that can reach TallyPrime (best: the Tally PC itself).
-// NIGHT ONLY: it talks to Tally once a night, between 11 PM and 6 AM, so it
-// never slows Tally while people are working. During the day it sends Tally
-// nothing at all. It reads the last three financial years (this one and the
+// It reads Tally once a night, between 11 PM and 6 AM, and otherwise only
+// when someone taps "Sync now" on the website. Apart from that it sends Tally
+// nothing at all during the day. It reads the last three financial years (this one and the
 // two before), one year at a time, and sends them to the private Tally portal
 // at /admin/tally.
 //
@@ -37,7 +37,7 @@ const NIGHT_TO = 6; // 6 AM
 const YEARS = 3; // this financial year and the two before it
 const TRY_EVERY_MS = 15 * 60_000; // at night: try again if Tally was closed
 const MAX_UPLOAD = 4_300_000; // bytes, gzipped (the website's limit)
-const CHECK_IN_EVERY_MS = 5 * 60_000; // tell the website we're alive (website only, never Tally)
+const CHECK_IN_EVERY_MS = 30_000; // ask the website "did someone tap Sync now?" (website only, never Tally)
 const TALLY_TIMEOUT_MS = 10 * 60_000; // night reads can take a while; nobody is waiting on them
 
 const log = (...a) => console.log(new Date().toLocaleString('en-IN'), '·', ...a);
@@ -238,7 +238,7 @@ async function run(cfg, once) {
   if (!takeLock()) { log('Already running on this computer — leaving it to the other copy.'); return; }
   const nf = Number.isInteger(cfg.nightFrom) ? cfg.nightFrom : NIGHT_FROM;
   const nt = Number.isInteger(cfg.nightTo) ? cfg.nightTo : NIGHT_TO;
-  log(`Tally night sync started on ${cfg.computer || hostname()}. Reads Tally once a night between ${nf}:00 and ${nt}:00 only. Tally: ${cfg.tally} → ${cfg.site}`);
+  log(`Tally night sync started on ${cfg.computer || hostname()}. Reads Tally once a night between ${nf}:00 and ${nt}:00, and when Sync now is tapped on the website. Tally: ${cfg.tally} → ${cfg.site}`);
   let doneFor = '';
   let busy = false;
   const tick = async () => {
@@ -254,8 +254,20 @@ async function run(cfg, once) {
       log('Problem:', e.message, '— will try again in 15 minutes (until', `${nt}:00).`);
     } finally { busy = false; }
   };
-  const checkIn = () => site(cfg, 'GET').catch((e) => log('Website:', e.message));
-  checkIn();
+  // "Sync now" on the website: read Tally straight away, whatever the time.
+  // A tap made before this program started is not acted on.
+  let lastRequest = null;
+  const checkIn = async () => {
+    try {
+      const { requestedAt = '' } = await site(cfg, 'GET');
+      if (lastRequest === null) { lastRequest = requestedAt; return; }
+      if (!requestedAt || requestedAt === lastRequest || busy) return;
+      lastRequest = requestedAt;
+      busy = true;
+      try { await sync(cfg, 'Sync now on the website'); } catch (e) { log('Problem:', e.message); } finally { busy = false; }
+    } catch (e) { log('Website:', e.message); }
+  };
+  await checkIn();
   setInterval(checkIn, CHECK_IN_EVERY_MS);
   await tick();
   setInterval(tick, TRY_EVERY_MS);
