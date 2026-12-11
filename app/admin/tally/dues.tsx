@@ -9,6 +9,7 @@ import { norm, type TallyIndex } from '@/lib/tally/query';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { day, rupees, rupeesShort } from '@/lib/tally/format';
 import type { Go } from './TallyPortal';
+import { useKept } from './kept';
 import './dues.css';
 
 const todayIso = () => {
@@ -74,11 +75,11 @@ export function DuesTab({ ix, go }: { ix: TallyIndex; go: Go }) {
   const asOf = useMemo(todayIso, []);
   const report = useMemo(() => duesReport(ix, asOf), [ix, asOf]);
   const contacts = useContacts();
-  const [bucket, setBucket] = useState<BucketKey | 'over90' | ''>('');
-  const [showBad, setShowBad] = useState(false);
-  const [sort, setSort] = useState<Sort>('overdue');
-  const [q, setQ] = useState('');
-  const [n, setN] = useState(30);
+  const [bucket, setBucket] = useKept<BucketKey | 'over90' | ''>('dues.bucket', '');
+  const [showBad, setShowBad] = useKept('dues.showBad', false);
+  const [sort, setSort] = useKept<Sort>('dues.sort', 'overdue');
+  const [q, setQ] = useKept('dues.q', '');
+  const [n, setN] = useKept('dues.n', 30);
   const [remind, setRemind] = useState<PartyDues | null>(null);
 
   const over90 = report.buckets.b180 + report.buckets.old;
