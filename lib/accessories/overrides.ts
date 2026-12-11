@@ -7,7 +7,7 @@ import catalogue from './catalogue.json';
 export const ACCESSORIES_SETTING_KEY = 'accessories_overrides';
 export const DEFAULT_PAGE_TITLE = 'Bracelet Collection';
 export const DEFAULT_PAGE_INTRO = 'Choose a category to see every colour, or search all styles by name, colour or code.';
-export const DEFAULT_WHATSAPP = '919079914601';
+export const DEFAULT_WHATSAPP = '919950560695';
 
 export type AccessoryRange = { id: string; series: string; name: string; text: string; finish: string; views: string[]; cover?: string };
 export type AccessoryStyle = { sku: string; cat: string; code: string; name: string; style: string; colours: string[]; dots: string[]; families: string[]; thumb?: string; pdfThumb?: string; swatch?: string; /** PDF only, one-style ranges: more views (lock, design) printed as extra tiles. */ pdfMore?: { thumb: string; label: string }[] };
