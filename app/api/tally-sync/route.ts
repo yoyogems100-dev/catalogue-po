@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { gunzipSync, gzipSync } from 'zlib';
 import { fromTally, isRawSync } from '@/lib/tally/from-tally';
 import { DATA_FILE, writeTallyFile } from '@/lib/tally/store';
+import { alertLowStock } from '@/lib/tally/inventory-store';
 import { checkSyncKey, readSyncStatus, syncRequestedAt, writeSyncStatus } from '@/lib/tally/sync';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
       lastSyncAt: now, lastSeenAt: now, computer: raw.computer,
       counts: { parties: data.parties.length, vouchers: data.vouchers.length, sales: data.sales.length, purchases: data.purchases.length, stock: data.stock.length }
     });
+    await alertLowStock(data); // notifies the admin about items newly below their minimum; never throws
     return NextResponse.json({ ok: true, requestedAt: await syncRequestedAt() });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not save.' }, { status: 500 });

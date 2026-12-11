@@ -9,6 +9,7 @@ import { change, homeStats, prevMonthOf } from '@/lib/tally/home';
 import { day, daysBetween, month, qty, rupeesShort, since } from '@/lib/tally/format';
 import { MonthChart, PartyButton, Recent, Tile } from './views';
 import type { Go } from './TallyPortal';
+import { InventoryTiles } from './inventory';
 
 const short = (ym: string) => month(ym).split(' ')[0];
 
@@ -52,6 +53,7 @@ export function HomeTab({ ix, go, onAsk }: { ix: TallyIndex; go: Go; onAsk: (q: 
         <Tile label="You owe" value={rupeesShort(h.youOwe)} sub={h.youOweRmb ? `+ ${rupeesShort(h.youOweRmb, '¥')} to China suppliers` : 'Tap to see who'} tone="you-owe" onClick={() => onAsk('Who do I owe?')} />
         <Tile label="Stock value" value={rupeesShort(h.stockValue)} sub="At cost" onClick={() => go({ tab: 'items' })} />
         <Tile label="Bad debts" value={rupeesShort(h.badDebt)} sub="Still unpaid" tone="bad" onClick={() => onAsk('Bad debts')} />
+        <InventoryTiles ix={ix} go={go} />
       </div>
 
       <section className="tp-card">

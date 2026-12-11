@@ -1,7 +1,7 @@
 // The admin's notification feed: what happened, and which page it opens.
 // Shared by the bell, the Overview and the Notifications page.
 
-export type NotificationType = 'new_order' | 'order_modified' | 'access_request' | 'catalogue_request';
+export type NotificationType = 'new_order' | 'order_modified' | 'access_request' | 'catalogue_request' | 'low_stock';
 
 export type AdminNotification = {
   id: number;
@@ -17,7 +17,8 @@ export const NOTIFICATION_KINDS: { type: NotificationType; label: string }[] = [
   { type: 'new_order', label: 'New orders' },
   { type: 'order_modified', label: 'Order changes' },
   { type: 'access_request', label: 'Sign-up requests' },
-  { type: 'catalogue_request', label: 'Catalogue requests' }
+  { type: 'catalogue_request', label: 'Catalogue requests' },
+  { type: 'low_stock', label: 'Low stock' }
 ];
 
 export function notificationLabel(type: string) {
@@ -26,6 +27,7 @@ export function notificationLabel(type: string) {
     case 'order_modified': return 'Order changed';
     case 'access_request': return 'Sign-up request';
     case 'catalogue_request': return 'Catalogue request';
+    case 'low_stock': return 'Low stock';
     default: return 'Update';
   }
 }
