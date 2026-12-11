@@ -33,6 +33,8 @@ import { createInterface } from 'node:readline/promises';
 
 const CONFIG = process.env.YOYO_TALLY_SYNC_CONFIG || join(homedir(), '.yoyo-tally-sync.json');
 const YEARS = 3; // this financial year and the two before it
+// Companies that hold your older years. Their entries fill years the main company has none for.
+const OLDER_COMPANIES = ['Yo Yo Gems and Jewellers'];
 const MAX_UPLOAD = 4_300_000; // bytes, gzipped (the website's limit)
 const CHECK_IN_EVERY_MS = 30_000; // ask the website "did someone tap Sync now?" (website only, never Tally)
 const TALLY_TIMEOUT_MS = 10 * 60_000; // three years can take a few minutes
@@ -90,6 +92,9 @@ async function changeMarker(cfg) {
   const want = (cfg.company || '').toLowerCase();
   const pick = all.find((c) => want && c.company.toLowerCase() === want) || all.find((c) => /yoyo/i.test(c.company)) || all[0];
   currentCompany = pick.company;
+  // Older years kept in another company (e.g. "Yo Yo Gems and Jewellers"), read only if it is open in Tally.
+  const older = (Array.isArray(cfg.olderCompanies) ? cfg.olderCompanies : OLDER_COMPANIES).map((n) => String(n).toLowerCase());
+  pick.older = all.filter((c) => c !== pick && older.includes(c.company.toLowerCase())).map((c) => c.company);
   return pick;
 }
 
@@ -192,9 +197,44 @@ async function sync(cfg, reason = '') {
   const marker = await changeMarker(cfg);
   const masters = await readMasters(cfg);
   const vouchers = new Map();
+  // Balances and stock come from the main company; they are correct from its first
+  // entry on. Older years only add history (sales, purchases, who bought what).
+  let balancesFrom = '';
+  const missing = [];
   for (const [a, b] of yearChunks(from, to)) {
-    for (const x of await readVouchers(cfg, a, b)) vouchers.set(x.v[0], x.v);
+    const got = await readVouchers(cfg, a, b);
+    if (got.length && !balancesFrom) balancesFrom = a;
+    if (!got.length) missing.push([a, b]);
+    for (const x of got) vouchers.set(x.v[0], x.v);
   }
+  const main = currentCompany;
+  for (const name of marker.older || []) {
+    const wanted = missing.filter(([a]) => !balancesFrom || a < balancesFrom);
+    if (!wanted.length) break;
+    currentCompany = name;
+    try {
+      let added = 0;
+      for (const [a, b] of wanted) {
+        const got = await readVouchers(cfg, a, b);
+        if (got.length) { missing.splice(missing.findIndex(([x]) => x === a), 1); added += got.length; }
+        for (const x of got) vouchers.set(`${name}|${x.v[0]}`, x.v);
+      }
+      if (added) {
+        // Names only from the older company (people and items no longer in the main one).
+        const old = await readMasters(cfg);
+        const haveLedger = new Set(masters.ledgers.map((l) => l[0].toLowerCase()));
+        const haveGroup = new Set(masters.groups.map((g) => g[0].toLowerCase()));
+        const haveItem = new Set(masters.stock.map((x) => x[0].toLowerCase()));
+        for (const g of old.groups) if (!haveGroup.has(g[0].toLowerCase())) masters.groups.push(g);
+        for (const l of old.ledgers) if (!haveLedger.has(l[0].toLowerCase())) masters.ledgers.push([l[0], l[1], l[2], l[3], 0, 0]);
+        masters.olderItems = old.stock.filter((x) => !haveItem.has(x[0].toLowerCase())).map((x) => [x[0], x[1]]);
+        log(`Read ${added} older entries from "${name}".`);
+      }
+    } catch (e) {
+      log(`Could not read "${name}": ${e.message}`);
+    } finally { currentCompany = main; }
+  }
+  if (missing.length && !(marker.older || []).length) log(`No entries for ${missing.map(([a]) => a.slice(0, 4)).join(', ')} in "${main}". If older years are in another company, open it in Tally too (Alt+F3) before tapping Sync now.`);
 
   // Never replace the portal's data with an empty copy (e.g. Tally opened without the company).
   if (!masters.ledgers.length) throw new Error('Tally sent no ledgers, so nothing was uploaded. Is the right company open in Tally?');
@@ -202,7 +242,7 @@ async function sync(cfg, reason = '') {
 
   const build = () => ({
     format: 'yoyo-tally-raw-1', company: marker.company, computer: cfg.computer || hostname(), syncedAt: new Date().toISOString(),
-    fromDate: from, toDate: to, ...masters, vouchers: [...vouchers.values()].filter((v) => v[1] >= from)
+    fromDate: from, toDate: to, balancesFrom: balancesFrom || from, ...masters, vouchers: [...vouchers.values()].filter((v) => v[1] >= from)
   });
   let raw = build();
   let gz = gzipSync(JSON.stringify(raw));
