@@ -36,7 +36,7 @@ test('saved edits keep only clean, known fields', () => {
 test('edits that repeat the original are dropped, so put-back means no edit', () => {
   const s = ACCESSORIES.styles[0];
   const r = ACCESSORIES.ranges[0];
-  const saved = JSON.parse(serializeOverrides({ page: { whatsapp: '919950560695' }, order: [], ranges: { [r.id]: { name: r.name } }, styles: { [s.sku]: { name: s.name, code: 'NEW' } } }));
+  const saved = JSON.parse(serializeOverrides({ page: { whatsapp: '919950760695' }, order: [], ranges: { [r.id]: { name: r.name } }, styles: { [s.sku]: { name: s.name, code: 'NEW' } } }));
   assert.deepEqual(saved, { page: {}, order: [], ranges: {}, styles: { [s.sku]: { code: 'NEW' } } });
 });
 

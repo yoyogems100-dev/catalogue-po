@@ -2584,7 +2584,7 @@ const ccard = (c, hits) => { const list = P.filter(p => p.cat === c.id); return 
       <div class="m"><span>${hits != null ? `${hits} of ${list.length} match` : `${list.length} ${list.length === 1 ? "style" : "styles"}`}</span><b>${hits != null ? "View matches" : "View all"} &rarr;</b></div></div>
   </button>${starBtn("c", c.id, c.name, STARC.has(c.id))}</div>` };
 /* Select styles (across categories) and send their codes on WhatsApp */
-const WA_NUMBER = /^\d{8,15}$/.test(OVP.whatsapp || "") ? OVP.whatsapp : "919950560695";
+const WA_NUMBER = /^\d{8,15}$/.test(OVP.whatsapp || "") ? OVP.whatsapp : "919950760695";
 let SEL = new Set(), selecting = false;
 try{ SEL = new Set(JSON.parse(localStorage.getItem("yoyo-sel") || "[]").filter(s => P.some(p => p.sku === s))) }catch(_){}
 function selSave(){ try{ localStorage.setItem("yoyo-sel", JSON.stringify([...SEL])) }catch(_){} }
