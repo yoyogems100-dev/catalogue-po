@@ -13,15 +13,22 @@ export async function PATCH(req: NextRequest, { params: paramsPromise }: { param
   const body = await req.json();
   const { prices } = body;
 
-  // { supplierForAll: id | null } -- one supplier on every line of the order.
-  // Only supplier_id changes; prices are left as they are.
+  // { supplierForAll: id | null, itemIds?: number[] } -- one supplier on every
+  // line of the order, or only on the listed lines (the ones a filter left
+  // showing). Only supplier_id changes; prices are left as they are.
   if (body && 'supplierForAll' in body) {
     const raw = body.supplierForAll;
     const supplierId = raw === null || raw === '' ? null : Number(raw);
     if (supplierId !== null && !(Number.isSafeInteger(supplierId) && supplierId > 0)) return NextResponse.json({ error: 'Choose a valid supplier.' }, { status: 400 });
     if (!Number.isSafeInteger(orderId) || orderId <= 0) return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
-    const { error } = await supabaseAdmin.from('order_items').update({ supplier_id: supplierId }).eq('order_id', orderId);
-    if (error) return NextResponse.json({ error: 'Could not set the supplier on every line.' }, { status: 500 });
+    const itemIds = body.itemIds;
+    if (itemIds !== undefined && !(Array.isArray(itemIds) && itemIds.length > 0 && itemIds.length <= 1000 && itemIds.every((n: unknown) => Number.isSafeInteger(n) && (n as number) > 0))) {
+      return NextResponse.json({ error: 'Choose the lines again and retry.' }, { status: 400 });
+    }
+    let query = supabaseAdmin.from('order_items').update({ supplier_id: supplierId }).eq('order_id', orderId);
+    if (itemIds) query = query.in('id', itemIds);
+    const { error } = await query;
+    if (error) return NextResponse.json({ error: itemIds ? 'Could not set the supplier on those lines.' : 'Could not set the supplier on every line.' }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
 

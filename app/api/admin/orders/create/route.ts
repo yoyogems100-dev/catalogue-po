@@ -77,6 +77,19 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Suppliers picked per line in the builder (internal only). Each must be a
+  // saved supplier that isn't in the Bin; a line without one stays unassigned.
+  const supplierByLine: (number | null)[] = (Array.isArray(body.cart) ? body.cart : []).map((item: any) => {
+    const n = Number(item?.supplierId);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  });
+  const pickedSupplierIds = [...new Set(supplierByLine.filter((n): n is number => n !== null))];
+  if (pickedSupplierIds.length) {
+    const { data: found, error: supplierError } = await supabaseAdmin.from('suppliers').select('id').in('id', pickedSupplierIds).is('deleted_at', null);
+    if (supplierError) return NextResponse.json({ error: 'Suppliers could not be checked. Please retry.' }, { status: 500 });
+    if ((found || []).length !== pickedSupplierIds.length) return NextResponse.json({ error: 'A supplier on one of the lines was removed. Pick the supplier again.' }, { status: 400 });
+  }
+
   const distinctCategoryIds = [...new Set(cart.map((i) => i.categoryId))].filter((id) => id !== ANY_CATEGORY_ID);
   const pricingByCategory = new Map(
     await Promise.all(distinctCategoryIds.map(async (id) => [id, await getCategoryPricing(id, supabaseAdmin)] as const))
@@ -107,7 +120,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: orderError?.message || 'Failed to create order' }, { status: 400 });
   }
 
-  const itemRows = cartWithPrices.map((item) => ({
+  const itemRows = cartWithPrices.map((item, n) => ({
     order_id: order.id,
     category_id: item.categoryId === ANY_CATEGORY_ID ? null : item.categoryId,
     shape_id: item.shapeId,
@@ -117,7 +130,8 @@ export async function POST(req: NextRequest) {
     order_specs: item.orderSpecs || null,
     request_type: item.requestType,
     note: cleanLineNote(item.note),
-    unit_price: item.unitPriceInr ?? null
+    unit_price: item.unitPriceInr ?? null,
+    ...(supplierByLine[n] ? { supplier_id: supplierByLine[n] } : {})
   }));
 
   const { error: itemsError, notesKept } = await insertOrderItems(supabaseAdmin, itemRows);

@@ -25,6 +25,8 @@ import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { milestoneLabel, statusChoices, renderStageMessage, orderPageUrl, stageUsesPin, stagesFor, type OrderStage } from '@/lib/order-milestones';
 import WhatsAppIcon from '@/components/admin/WhatsAppIcon';
 import { confirmAction } from '@/components/admin/AdminDialogs';
+import LineFilterBar from '@/components/admin/LineFilterBar';
+import { isFiltered, matchesLineFilter, NO_LINE_FILTER, type LineFilter } from '@/lib/line-filter';
 import { PAYMENT_STATUS_OPTIONS, normalizePaymentStatus } from '@/lib/payment-status';
 
 // Shown both as the disabled button's tooltip and as text beside it, so the
@@ -166,7 +168,7 @@ export default function OrderAdminClient({
   const [justUpdated, setJustUpdated] = useState(false);
 
   const [editingRowIds, setEditingRowIds] = useState<Set<number>>(new Set());
-  const [categoryFilter, setCategoryFilter] = useState<number | 'all'>('all');
+  const [lineFilter, setLineFilter] = useState<LineFilter>(NO_LINE_FILTER);
   const [quantities, setQuantities] = useState<Record<number, number>>(Object.fromEntries(items.map((i) => [i.id, i.quantity])));
   const [shapeIds, setShapeIds] = useState<Record<number, number>>(Object.fromEntries(items.filter((i) => i.shapeId).map((i) => [i.id, i.shapeId as number])));
   const [sizeIds, setSizeIds] = useState<Record<number, number>>(Object.fromEntries(items.filter((i) => i.sizeId).map((i) => [i.id, i.sizeId as number])));
@@ -298,11 +300,15 @@ export default function OrderAdminClient({
     setToast(d.existing ? `${d.name} picked. Save the line to keep it.` : `${d.name} added as a supplier${d.fromTally ? ' from Tally' : ''}. Save the line to keep it.`);
   }
   // One supplier for every line of the order (most orders go to one
-  // supplier). Saved straight away; only the supplier changes, never prices.
-  const savedLineSuppliers = [...new Set(items.map((i) => i.supplierId || 0))];
-  const orderSupplierId = savedLineSuppliers.length === 1 && savedLineSuppliers[0] ? savedLineSuppliers[0] : null;
+  // supplier), or, with the line filters set, for just the lines that match.
+  // Saved straight away; only the supplier changes, never prices.
   const [savingOrderSupplier, setSavingOrderSupplier] = useState(false);
   async function setOrderSupplier(choice: number | 'all' | { typed: string }) {
+    const targets = supplierTargets;
+    if (!targets.length) { setToast('No lines match the filters.'); return; }
+    const scoped = targets.length < items.length;
+    const lineWord = `${targets.length} line${targets.length === 1 ? '' : 's'}`;
+    const scope = scoped ? `the ${lineWord} shown` : `all ${lineWord}`;
     let id: number | null; let name = '';
     if (typeof choice === 'object') {
       const d = await resolveSupplier(choice.typed); if (!d) return; id = d.id; name = d.name;
@@ -313,24 +319,25 @@ export default function OrderAdminClient({
       id = choice === 'all' ? null : choice;
       name = id ? supplierList.find((s) => s.id === id)?.name || 'this supplier' : '';
     }
-    // While lines are being edited, apply to every line here and let
-    // "Save changes" save it with the rest (a save now would refresh the page
-    // and drop the other unsaved edits).
+    const targetIds = new Set(targets.map((i) => i.id));
+    const applyLocal = () => setSupplierIds((cur) => ({ ...cur, ...Object.fromEntries([...targetIds].map((tid) => [tid, id || ''])) }));
+    // While lines are being edited, apply here and let "Save changes" save it
+    // with the rest (a save now would refresh the page and drop other edits).
     if (editingRowIds.size > 0 || newLines.length > 0) {
-      setSupplierIds(Object.fromEntries(items.map((i) => [i.id, id || ''])));
-      setToast(id ? `${name} applied to all ${items.length} lines. Press Save changes to keep it.` : 'Supplier cleared on all lines. Press Save changes to keep it.');
+      applyLocal();
+      setToast(id ? `${name} applied to ${scope}. Press Save changes to keep it.` : `Supplier cleared on ${scope}. Press Save changes to keep it.`);
       return;
     }
-    if (id === orderSupplierId) return;
-    const differing = items.filter((i) => i.supplierId && i.supplierId !== id).length;
-    if (differing && !(await confirmAction(id ? `Use ${name} for all ${items.length} lines? ${differing} line${differing === 1 ? ' has' : 's have'} a different supplier now.` : `Remove the supplier from all ${items.length} lines?`, { label: id ? 'Use for all lines' : 'Remove' }))) return;
+    if (targets.every((i) => (i.supplierId || null) === id)) return;
+    const differing = targets.filter((i) => i.supplierId && i.supplierId !== id).length;
+    if (differing && !(await confirmAction(id ? `Use ${name} for ${scope}? ${differing} of them ${differing === 1 ? 'has' : 'have'} a different supplier now.` : `Remove the supplier from ${scope}?`, { label: id ? (scoped ? `Use for ${lineWord}` : 'Use for all lines') : 'Remove' }))) return;
     setSavingOrderSupplier(true);
     try {
-      const res = await fetch(`/api/admin/orders/${orderId}/prices`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplierForAll: id }) });
+      const res = await fetch(`/api/admin/orders/${orderId}/prices`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplierForAll: id, ...(scoped ? { itemIds: [...targetIds] } : {}) }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setToast(d.error || 'Could not set the supplier.'); return; }
-      setSupplierIds(Object.fromEntries(items.map((i) => [i.id, id || ''])));
-      setToast(id ? `${name} set as the supplier for all ${items.length} lines.` : 'Supplier removed from all lines.');
+      applyLocal();
+      setToast(id ? `${name} set as the supplier for ${scope}.` : `Supplier removed from ${scope}.`);
       router.refresh();
     } catch {
       setToast('Connection failed. Please check the order before retrying.');
@@ -339,9 +346,6 @@ export default function OrderAdminClient({
     }
   }
   const [supplierIds, setSupplierIds] = useState<Record<number, number | ''>>(Object.fromEntries(items.map((i) => [i.id, i.supplierId || ''])));
-  // The whole-order supplier as it stands with unsaved edits.
-  const localLineSuppliers = [...new Set(items.map((i) => supplierIds[i.id] || 0))];
-  const localOrderSupplierId = localLineSuppliers.length === 1 && localLineSuppliers[0] ? localLineSuppliers[0] : null;
   useEffect(() => {
     setPrices(Object.fromEntries(items.map((i) => [i.id, i.unitPrice != null ? String(i.unitPrice) : ''])));
     setCostPrices(Object.fromEntries(items.map((i) => [i.id, i.costPrice != null ? String(i.costPrice) : ''])));
@@ -454,7 +458,14 @@ export default function OrderAdminClient({
   }
   const hasPricing = items.some((i) => prices[i.id]);
   const grandTotal = items.reduce((sum, i) => sum + (parseFloat(prices[i.id]) || 0) * i.quantity, 0);
-  const visibleItems = items.filter((i) => categoryFilter === 'all' || i.categoryId === categoryFilter);
+  // Lines as the filters see them: supplier as it stands with unsaved edits.
+  const filterLines = items.map((i) => ({ ...i, supplierId: (supplierIds[i.id] || null) as number | null }));
+  const filtersOn = isFiltered(lineFilter);
+  const visibleItems = filtersOn ? items.filter((_, n) => matchesLineFilter(filterLines[n], lineFilter)) : items;
+  // The supplier picker above the lines applies to these: every line, or the filtered ones.
+  const supplierTargets = filtersOn ? visibleItems : items;
+  const targetSuppliers = [...new Set(supplierTargets.map((i) => (hasOpenEdits ? supplierIds[i.id] : i.supplierId) || 0))];
+  const targetSupplierId = targetSuppliers.length === 1 && targetSuppliers[0] ? targetSuppliers[0] : null;
   const regularItems = visibleItems.filter((i) => i.requestType !== 'Request Quotation');
   const quotationItems = visibleItems.filter((i) => i.requestType === 'Request Quotation');
 
@@ -880,32 +891,32 @@ export default function OrderAdminClient({
         {items.length > 0 && !editingAll && (
           <button type="button" className="btn admin-order-edit-all" onClick={startEditAll}>Edit order</button>
         )}
+        <LineFilterBar
+          lines={filterLines}
+          filter={lineFilter}
+          onChange={setLineFilter}
+          supplierName={(id) => supplierList.find((s) => s.id === id)?.name || 'Supplier'}
+          matchCount={visibleItems.length}
+        />
         {items.length > 1 && (
-          <div className="admin-order-supplier-all">
-            <span>Supplier for the whole order</span>
+          <div className={`admin-order-supplier-all${filtersOn ? ' is-scoped' : ''}`}>
+            <span>{filtersOn ? `Supplier for the ${visibleItems.length} filtered line${visibleItems.length === 1 ? '' : 's'}` : 'Supplier for the whole order'}</span>
             <IconSelect
               options={[
                 ...supplierList.map((s) => ({ id: s.id, name: s.name })),
                 ...tallyChoices.map((t, n) => ({ id: -(n + 1), name: `${t.name} · Tally${t.country ? ` (${t.country})` : ''}` }))
               ]}
-              value={(hasOpenEdits ? localOrderSupplierId : orderSupplierId) || 'all'}
+              value={targetSupplierId || 'all'}
               onChange={(v) => void setOrderSupplier(v)}
-              allLabel={savingOrderSupplier ? 'Saving…' : (hasOpenEdits ? localLineSuppliers.length : savedLineSuppliers.length) > 1 ? 'Different per line' : 'Not assigned'}
+              allLabel={savingOrderSupplier ? 'Saving…' : !visibleItems.length ? 'No lines match' : targetSuppliers.length > 1 ? 'Different per line' : 'Not assigned'}
               searchable
               onAddNew={(typed) => void setOrderSupplier({ typed })}
               addNewNoun="supplier"
             />
-            <small>{hasOpenEdits ? 'Applies to every line; saved with Save changes.' : 'Sets every line at once. A line can still be changed on its own.'}</small>
+            <small>{filtersOn
+              ? `Only the lines shown below change.${hasOpenEdits ? ' Saved with Save changes.' : ''}`
+              : hasOpenEdits ? 'Applies to every line; saved with Save changes.' : 'Sets every line at once. Use Filter lines to set a supplier for some lines only.'}</small>
           </div>
-        )}
-        {orderCategories.length > 1 && (
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, marginBottom: 10 }}>
-            Category
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))} style={rowInputStyle}>
-              <option value="all">All categories</option>
-              {orderCategories.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </label>
         )}
         {(() => {
           const renderRow = (i: Item) => {
@@ -1117,7 +1128,7 @@ export default function OrderAdminClient({
                     );
                   })}
                   {rowItems.length === 0 && !(includeNewLines && newLines.length > 0) && (
-                    <tr><td colSpan={10 + (hasPricing ? 1 : 0)} style={{ textAlign: 'center', color: '#756e5c', padding: 20 }}>No lines in this category.</td></tr>
+                    <tr><td colSpan={10 + (hasPricing ? 1 : 0)} style={{ textAlign: 'center', color: '#756e5c', padding: 20 }}>{filtersOn ? 'No lines match the filters.' : 'No lines yet.'}</td></tr>
                   )}
                 </tbody>
               </table>

@@ -33,6 +33,8 @@ import { confirmAction, notify } from '@/components/admin/AdminDialogs';
 import type { DraftPayload } from '@/lib/order-draft-payload';
 import { EARLIEST_ORDER_DATE, todayInIndia } from '@/lib/order-date';
 import OrderPhotoPicker from '@/components/OrderPhotoPicker';
+import LineFilterBar from '@/components/admin/LineFilterBar';
+import { isFiltered, matchesLineFilter, NO_LINE_FILTER, type LineFilter } from '@/lib/line-filter';
 import { categoriesForPicks, colorsBySizeRow, type CategoryCarries } from '@/lib/any-category-facets';
 
 type Category = { id: number; num: number; name: string; slug: string | null };
@@ -76,9 +78,12 @@ type CartItem = {
   colorCode?: string | null;
   qty: number;
   note?: string | null;
+  /** Internal only: who this line is bought from. Never shown to the buyer. */
+  supplierId?: number | null;
 };
+type SupplierChoice = { id: number; name: string; categoryIds: number[] };
 
-export default function AdminOrderBuilder({ allCategories: initialCategories, allCustomers, initialCustomerId = null, repeatItems = [], initialRequestType = 'Place Order', usualByCustomer = {}, initialDraft = null }: { allCategories: Category[]; allCustomers: Customer[]; initialCustomerId?: number | null; repeatItems?: CartItem[]; initialRequestType?: string; usualByCustomer?: Record<number, UsualSource>; initialDraft?: { id: number; payload: DraftPayload } | null }) {
+export default function AdminOrderBuilder({ allCategories: initialCategories, allCustomers, initialCustomerId = null, repeatItems = [], initialRequestType = 'Place Order', usualByCustomer = {}, initialDraft = null, suppliers = [], tallySuppliers = [] }: { suppliers?: SupplierChoice[]; tallySuppliers?: { name: string; country: string | null }[]; allCategories: Category[]; allCustomers: Customer[]; initialCustomerId?: number | null; repeatItems?: CartItem[]; initialRequestType?: string; usualByCustomer?: Record<number, UsualSource>; initialDraft?: { id: number; payload: DraftPayload } | null }) {
   const router = useRouter();
   const draft = initialDraft?.payload;
 
@@ -119,6 +124,61 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
     return () => window.clearTimeout(t);
   }, [cart]);
   const cartPieces = cart.reduce((n, i) => n + (i.qty || 0), 0);
+
+  // ---- Suppliers (internal; saved on each line when the order is created) ----
+  const [addedSuppliers, setAddedSuppliers] = useState<SupplierChoice[]>([]);
+  const supplierList = [...suppliers, ...addedSuppliers.filter((a) => !suppliers.some((x) => x.id === a.id))];
+  const savedSupplierNames = new Set(supplierList.map((x) => x.name.toLowerCase()));
+  const tallyChoices = tallySuppliers.filter((t) => !savedSupplierNames.has(t.name.toLowerCase()));
+  const supplierName = (id: number) => supplierList.find((x) => x.id === id)?.name || 'Supplier';
+  const supplierOptions = (categoryId?: number) => [
+    ...supplierList.filter((x) => categoryId === undefined || x.categoryIds.length === 0 || x.categoryIds.includes(categoryId)).map((x) => ({ id: x.id, name: x.name })),
+    ...tallyChoices.map((t, n) => ({ id: -(n + 1), name: `${t.name} · Tally${t.country ? ` (${t.country})` : ''}` }))
+  ];
+  const [addingSupplier, setAddingSupplier] = useState(false);
+  // A Tally ledger or a newly typed name is saved as a supplier first (the
+  // server returns the existing one for a name already saved).
+  async function resolveSupplier(choice: number | 'all' | { typed: string }): Promise<number | null | undefined> {
+    if (choice === 'all') return null;
+    if (typeof choice === 'number' && choice > 0) return choice;
+    const typed = typeof choice === 'object' ? choice.typed : tallyChoices[-choice - 1]?.name || '';
+    const name = (typed || window.prompt('New supplier name') || '').trim();
+    if (!name || addingSupplier) return undefined;
+    setAddingSupplier(true);
+    try {
+      const res = await fetch('/api/admin/suppliers/quick-add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.id) { setToast(d.error || 'Could not add the supplier.'); return undefined; }
+      setAddedSuppliers((list) => list.some((a) => a.id === d.id) ? list : [...list, { id: d.id, name: d.name, categoryIds: [] }]);
+      if (!d.existing) notify(`${d.name} added as a supplier.`, 'ok');
+      return d.id as number;
+    } catch {
+      setToast('Connection failed. Please retry.');
+      return undefined;
+    } finally {
+      setAddingSupplier(false);
+    }
+  }
+  const [lineFilter, setLineFilter] = useState<LineFilter>(NO_LINE_FILTER);
+  const filterLines = cart.map((i) => ({ categoryId: i.categoryId, categoryName: i.categoryName, shapeId: i.shapeId, shapeName: i.shapeName, sizeMm: i.sizeMm, colorId: i.colorId, colorName: i.colorName, supplierId: i.supplierId || null }));
+  const filtersOn = isFiltered(lineFilter);
+  const shownIds = new Set(cart.filter((_, n) => !filtersOn || matchesLineFilter(filterLines[n], lineFilter)).map((i) => i.id));
+  const targetLines = cart.filter((i) => shownIds.has(i.id));
+  const targetSuppliers = [...new Set(targetLines.map((i) => i.supplierId || 0))];
+  const targetSupplierId = targetSuppliers.length === 1 && targetSuppliers[0] ? targetSuppliers[0] : null;
+  async function setLinesSupplier(choice: number | 'all' | { typed: string }) {
+    if (!targetLines.length) { setToast('No lines match the filters.'); return; }
+    const id = await resolveSupplier(choice);
+    if (id === undefined) return;
+    setCart((current) => current.map((i) => shownIds.has(i.id) ? { ...i, supplierId: id } : i));
+    const scope = filtersOn ? `the ${targetLines.length} filtered line${targetLines.length === 1 ? '' : 's'}` : `all ${targetLines.length} lines`;
+    notify(id ? `${supplierName(id)} set for ${scope}.` : `Supplier cleared on ${scope}.`, 'ok');
+  }
+  async function setLineSupplier(lineId: string, choice: number | 'all' | { typed: string }) {
+    const id = await resolveSupplier(choice);
+    if (id === undefined) return;
+    setCart((current) => current.map((i) => i.id === lineId ? { ...i, supplierId: id } : i));
+  }
   const qtyLaterCount = cart.filter((i) => !i.qty).length;
   const [requestType, setRequestType] = useState(draft?.requestType ?? initialRequestType);
   const [comment, setComment] = useState(draft?.comment ?? '');
@@ -598,7 +658,8 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
           colorId: i.colorId,
           colorName: i.colorName,
           qty: i.qty,
-          note: i.note || null
+          note: i.note || null,
+          supplierId: i.supplierId || null
         }))
       })
     });
@@ -896,11 +957,30 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         </div>
 
         {cart.length > 0 && <TallyPartyBar customerId={tallyCustomerId} {...tally} />}
+        {cart.length > 1 && (
+          <div className="aob-supplier-tools">
+            <LineFilterBar lines={filterLines} filter={lineFilter} onChange={setLineFilter} supplierName={supplierName} matchCount={targetLines.length} />
+            <div className={`admin-order-supplier-all${filtersOn ? ' is-scoped' : ''}`}>
+              <span>{filtersOn ? `Supplier for the ${targetLines.length} filtered line${targetLines.length === 1 ? '' : 's'}` : 'Supplier for all lines'}</span>
+              <IconSelect
+                options={supplierOptions()}
+                value={targetSupplierId || 'all'}
+                onChange={(v) => void setLinesSupplier(v)}
+                allLabel={addingSupplier ? 'Adding…' : !targetLines.length ? 'No lines match' : targetSuppliers.length > 1 ? 'Different per line' : 'Not assigned'}
+                searchable
+                onAddNew={(typed) => void setLinesSupplier({ typed })}
+                addNewNoun="supplier"
+              />
+              <small>Internal only: never shown to the customer. {filtersOn ? 'Only the lines shown below change.' : 'Filter the lines to set a supplier for some of them only.'}</small>
+            </div>
+          </div>
+        )}
         {cart.length === 0 ? (
           <div className="po-empty po-empty-cart">No lines added yet. Lines you add appear here, newest first.</div>
         ) : (
           <div className="po-item-list aob-lines" ref={cartListRef} tabIndex={0} aria-label="Lines in this order, newest first">
-            {cart.map((item, index) => ({ item, index })).reverse().map(({ item, index }) => {
+            {filtersOn && !targetLines.length && <div className="po-empty">No lines match the filters.</div>}
+            {cart.map((item, index) => ({ item, index })).reverse().filter(({ item }) => shownIds.has(item.id)).map(({ item, index }) => {
               const unit = unitPriceInr(item);
               return (
                 <div key={item.id} className={`po-item-row po-item-row--simple${freshIds.has(item.id) ? ' aob-line-fresh' : ''}`}>
@@ -909,6 +989,19 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
                     <strong>{item.shapeName} · {shapeSizeLabel(item.shapeName, item.sizeMm)}</strong>
                     <span>{item.categoryName} · {adminColorLabel(item.colorName, item.colorCode)}{item.orderSpecs && <small style={{display:"block"}}>{specText(item.orderSpecs,item.qty)}</small>} · {orderQtyText(item.qty)}</span>
                     {item.note && <span className="po-line-note-text">Note: {item.note}</span>}
+                    <div className="aob-line-supplier">
+                      <span>Supplier</span>
+                      <IconSelect
+                        options={supplierOptions(item.categoryId > 0 ? item.categoryId : undefined)}
+                        value={item.supplierId || 'all'}
+                        onChange={(v) => void setLineSupplier(item.id, v)}
+                        allLabel="Not assigned"
+                        searchable
+                        onAddNew={(typed) => void setLineSupplier(item.id, { typed })}
+                        addNewNoun="supplier"
+                        fixedPanel
+                      />
+                    </div>
                     <TallyPriceHint prices={tally.reply?.results?.[item.id]} party={tally.reply?.party} />
                     {unit !== null && item.qty > 0 && (
                       <span className="mono po-item-price">&#8377;{unit.toFixed(2)} &times; {item.qty} = &#8377;{(unit * item.qty).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>

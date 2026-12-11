@@ -6,6 +6,8 @@ import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { hasUsual, usualFromCustomer, type UsualSource } from '@/lib/usual-picks';
 import { isMissingTable } from '@/lib/order-drafts';
 import { cleanDraftPayload, type DraftPayload } from '@/lib/order-draft-payload';
+import { supplierKey } from '@/lib/china-tracking';
+import { tallySuppliers } from '@/lib/tally/suppliers';
 
 // See app/admin/categories/page.tsx for why this is needed on every admin page.
 export const dynamic = 'force-dynamic';
@@ -14,12 +16,27 @@ export default async function NewAdminOrderPage({ searchParams }: { searchParams
   const params = await searchParams;
   const initialCustomerId = Number(params.customer) || null;
   const fromOrderId = Number(params.from) || null;
-  const [{ data: categories }, { data: customers }] = await Promise.all([
+  // Suppliers for the line supplier pickers (internal, never shown to buyers).
+  const tallyPromise = tallySuppliers().catch(() => []);
+  const [{ data: categories }, { data: customers }, { data: suppliers }, { data: supplierCategoryLinks }] = await Promise.all([
     supabaseAdmin.from('categories').select('id, num, name, slug').order('num'),
     // Binned customers stay out of the picker, and every page is read so the
     // list doesn't silently stop at Supabase's 1000-row response cap.
-    fetchAllRows((from, to) => supabaseAdmin.from('customers').select('id, name, phone, company, place, order_preferences, interest_category_ids', { count: 'exact' }).is('deleted_at', null).order('name').range(from, to))
+    fetchAllRows((from, to) => supabaseAdmin.from('customers').select('id, name, phone, company, place, order_preferences, interest_category_ids', { count: 'exact' }).is('deleted_at', null).order('name').range(from, to)),
+    supabaseAdmin.from('suppliers').select('id,name,tally_name').is('deleted_at', null).order('name'),
+    supabaseAdmin.from('supplier_categories').select('supplier_id,category_id')
   ]);
+  const supplierChoices = (suppliers || []).map((s: any) => ({
+    id: s.id,
+    name: s.name,
+    categoryIds: (supplierCategoryLinks || []).filter((l: any) => l.supplier_id === s.id).map((l: any) => l.category_id)
+  }));
+  // Creditor ledgers from the last Tally upload not saved as suppliers yet:
+  // listed in the pickers and saved on first pick.
+  const savedKeys = new Set((suppliers || []).flatMap((s: any) => [s.name, s.tally_name]).filter(Boolean).map(supplierKey));
+  const tallyOnlySuppliers = (await tallyPromise)
+    .filter((t) => t.active && !savedKeys.has(supplierKey(t.name)) && !savedKeys.has(supplierKey(t.tally_name)))
+    .map((t) => ({ name: t.name, country: t.country }));
   // Each regular buyer's go-to categories and usual picks, so the builder can
   // list them first once that buyer is chosen. Only buyers who have some.
   const usualByCustomer: Record<number, UsualSource> = {};
@@ -70,6 +87,8 @@ export default async function NewAdminOrderPage({ searchParams }: { searchParams
         repeatItems={repeatItems}
         initialRequestType={initialRequestType}
         initialDraft={initialDraft}
+        suppliers={supplierChoices}
+        tallySuppliers={tallyOnlySuppliers}
         key={initialDraft ? `draft-${initialDraft.id}` : 'new'}
       />
     </>

@@ -18,6 +18,8 @@ export type DraftLine = {
   qty: number;
   note?: string | null;
   orderSpecs?: Record<string, unknown>;
+  /** Internal supplier picked in the builder; left out when none. */
+  supplierId?: number | null;
 };
 
 export type DraftPayload = {
@@ -67,6 +69,7 @@ export function cleanDraftPayload(body: unknown): { payload: DraftPayload; custo
         note: l.note ? text(l.note, 1000) : null
       };
       if (l.orderSpecs && typeof l.orderSpecs === 'object' && !Array.isArray(l.orderSpecs)) line.orderSpecs = l.orderSpecs;
+      if (int(l.supplierId) > 0) line.supplierId = int(l.supplierId);
       return line;
     });
 
