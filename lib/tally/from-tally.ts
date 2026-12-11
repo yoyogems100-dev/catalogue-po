@@ -48,7 +48,11 @@ export function isRawSync(x: unknown): x is RawSync {
   return !!r && r.format === 'yoyo-tally-raw-1' && Array.isArray(r.ledgers) && Array.isArray(r.vouchers) && Array.isArray(r.groups) && Array.isArray(r.stock);
 }
 
-export function fromTally(raw: RawSync): TallyData {
+export function fromTally(input: RawSync): TallyData {
+  // Keep only the synced period: Tally ignores the date range on collections,
+  // so an older sync script can send every year back to 2002.
+  const inPeriod = (d: string) => (!/^\d{8}$/.test(input.fromDate) || d >= input.fromDate) && (!/^\d{8}$/.test(input.toDate) || d <= input.toDate);
+  const raw: RawSync = { ...input, vouchers: input.vouchers.filter((v) => inPeriod(v[1])) };
   // Walk each ledger's group up to its top so "China Sundry Creditors" counts as a creditor.
   const parentOf = new Map(raw.groups.map(([n, p]) => [n, p]));
   const chain = (g: string) => {
