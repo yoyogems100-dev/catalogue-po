@@ -9,6 +9,7 @@ import {
   DEFAULT_PAGE_INTRO, DEFAULT_PAGE_TITLE, DEFAULT_WHATSAPP, effectiveCatalogue, effectiveSections, emptyOverrides, normalizeSections, orderedRanges, serializeOverrides,
   type AccessoryCatalogue, type AccessoryOverrides, type EffectiveRange, type EffectiveSection, type EffectiveStyle, type RangeEdit, type SectionsEdit, type StyleEdit
 } from '@/lib/accessories/overrides';
+import { publishEdits } from './liveEdits';
 
 // Admin > Accessories: the Accessories page as buyers see it -- category
 // cards, then a category's style cards -- with every name, code and
@@ -50,6 +51,8 @@ export default function AccessoriesEditor({ catalogue, initial }: { catalogue: A
   const defaultOrder = useMemo(() => orderedRanges(emptyOverrides(), catalogue).map((r) => r.id), [catalogue]);
   const opened = ranges.find((r) => r.id === openId) || null;
 
+  // The Download PDF button prints exactly these edits, saved or not.
+  useEffect(() => { publishEdits({ ov, dirty }); }, [ov, dirty]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };

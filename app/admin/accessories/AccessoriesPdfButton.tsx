@@ -1,15 +1,17 @@
 'use client';
 
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { subscribeEdits } from './liveEdits';
 import PdfPreviewDialog, { saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 import { DEFAULT_WHATSAPP, type AccessoryCatalogue, type AccessoryOverrides } from '@/lib/accessories/overrides';
-import { pdfSelection, picturesOf, planCatalogue, type PdfOptions } from '@/lib/accessories/pdf/plan';
+import { COL_CHOICES, pdfSelection, picturesOf, planCatalogue, type Cols, type PdfOptions } from '@/lib/accessories/pdf/plan';
 
 // Admin > Accessories > Download PDF: pick whole shop sections or single
 // categories and get the catalogue PDF for just those -- cover, contents
 // (every look and category with its colours), colour finder, the category pages and a How to order page.
-// Built in this browser from the saved Accessories page (names, sections,
-// hidden and out-of-stock as buyers see them), so nothing runs on the server.
+// Built in this browser from the Accessories page as it stands in the editor below
+// (names, descriptions, sections, hidden and out-of-stock -- including edits not yet
+// saved), so nothing runs on the server.
 
 const DEFAULT_TITLE = 'Bracelets & Necklaces';
 const DEFAULT_SUB = 'Cords, braids, leather, charms and chains';
@@ -64,7 +66,11 @@ async function loadPng(url: string) {
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
 
-export default function AccessoriesPdfButton({ catalogue, overrides }: { catalogue: AccessoryCatalogue; overrides: AccessoryOverrides }) {
+export default function AccessoriesPdfButton({ catalogue, overrides: savedOv }: { catalogue: AccessoryCatalogue; overrides: AccessoryOverrides }) {
+  // Follow the editor: every name / description / section change shows up in the next PDF at once.
+  const [live, setLive] = useState<{ ov: AccessoryOverrides; dirty: boolean }>({ ov: savedOv, dirty: false });
+  useEffect(() => subscribeEdits(setLive), []);
+  const overrides = live.ov;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const uid = useId();
   // Everything the picker lists: sections as buyers see them, without hidden/deleted ranges and styles.
@@ -84,6 +90,7 @@ export default function AccessoriesPdfButton({ catalogue, overrides }: { catalog
   const [inc, setInc] = useState({ index: true, finder: true, howToOrder: true });
   const [includeOut, setIncludeOut] = useState(false);
   const [quality, setQuality] = useState<Quality>('standard');
+  const [cols, setCols] = useState<Cols>(5);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<PdfPreviewFile | null>(null);
@@ -112,7 +119,7 @@ export default function AccessoriesPdfButton({ catalogue, overrides }: { catalog
     try {
       const opt: PdfOptions = {
         title: title.trim() || autoTitle, subtitle: subtitle.trim() || autoSub, preparedFor: preparedFor.trim(), ...inc,
-        whatsapp: overrides.page.whatsapp || DEFAULT_WHATSAPP,
+        whatsapp: overrides.page.whatsapp || DEFAULT_WHATSAPP, cols,
         edition: `${new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} edition`
       };
       const sel = pdfSelection(catalogue, overrides, picked, includeOut);
@@ -245,10 +252,18 @@ export default function AccessoriesPdfButton({ catalogue, overrides }: { catalog
             <label><input type="radio" name={`${uid}-q`} checked={quality === 'small'} onChange={() => setQuality('small')} /> Smaller file, for WhatsApp &amp; email</label>
           </fieldset>
 
+          <fieldset className="accpdf-opts accpdf-row">
+            <legend>Photos in a line</legend>
+            {COL_CHOICES.map((n) => (
+              <label key={n}><input type="radio" name={`${uid}-c`} checked={cols === n} onChange={() => setCols(n)} /> {n} in a line{n === 3 ? ' (biggest photos)' : n === 5 ? ' (fewest pages)' : ''}</label>
+            ))}
+          </fieldset>
+
           <p className="price-list-note">
             {nCats ? `${plural(nCats, 'category', 'categories')} · ${plural(nStyles, 'style')}. ` : 'Nothing chosen yet. '}
-            Hidden styles never print. Uses the saved Accessories page: save first if you have changes.
+            Hidden styles never print. Uses the names and descriptions as they are on this page now.
           </p>
+          {live.dirty && <p className="price-list-note"><strong>Includes changes you have not saved yet.</strong> Press Save at the bottom so buyers see them on the site too.</p>}
           {progress && <p className="accpdf-progress" role="status">{progress}</p>}
           {error && <p className="price-list-error" role="alert">{error}</p>}
         </div>

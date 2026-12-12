@@ -6,7 +6,7 @@ import { Document, Font, Image, Link, Page, Path, Circle, Svg, Text, View } from
 import type { Style } from '@react-pdf/types';
 import type { EffectiveStyle } from '../overrides';
 import {
-  BOT, COLS, GUT, CONT_TOP, FIND, FNAME, GRID_TOP0, GRID_TOPN, H, HB, IDX_TOP, IMG, JUMP_ROW, jumpH, MX, RH, SEC_H, TW, W,
+  BOT, GUT, CONT_TOP, FIND, FNAME, GRID_TOP0, GRID_TOPN, H, HB, IDX_TOP, JUMP_ROW, jumpH, MX, SEC_H, W,
   coloursWord, coverOf, dotsOf, fams, prettyPhone, styleSummary, waLink, type CatPage, type Plan, type PdfOptions, type PdfSection
 } from './plan';
 
@@ -66,8 +66,8 @@ function Hot({ href, x0, y0, x1, y1 }: { href: string; x0: number; y0: number; x
 const go = (key: string) => `#${dest(key)}`;
 
 /** Invisible words so a viewer's Find (Ctrl/Cmd+F) finds colours and families without cluttering the page. */
-function Hidden({ x, y, s, bg = IVORY }: { x: number; y: number; s: string; bg?: string }) {
-  return <Text style={{ position: 'absolute', left: x, top: H - y, width: TW, height: 2, fontFamily: 'Jost', fontSize: 1, color: bg, lineHeight: 1 }}>{s}</Text>;
+function Hidden({ x, y, s, bg = IVORY, w = 96 }: { x: number; y: number; s: string; bg?: string; w?: number }) {
+  return <Text style={{ position: 'absolute', left: x, top: H - y, width: w, height: 2, fontFamily: 'Jost', fontSize: 1, color: bg, lineHeight: 1 }}>{s}</Text>;
 }
 
 function wedge(cx: number, cy: number, r: number, a0: number, a1: number) {
@@ -100,6 +100,7 @@ function Pic({ src, x, y, w, h, pad = 0 }: { src?: string; x: number; y: number;
 export type PdfProps = { plan: Plan; opt: PdfOptions; img: Record<string, string> };
 
 export default function CataloguePdf({ plan, opt, img }: PdfProps) {
+  const { COLS, TW, IMG, RH } = plan.g;
   const { sections, byCat, order, pg, total } = plan;
   // Several categories share a series (four are Y-38), so print the code their style numbers
   // start with instead: Y38S-04 is in Y-38S, Y72-R01 in Y-72R. A buyer quoting it is never ambiguous.
@@ -350,7 +351,7 @@ export default function CataloguePdf({ plan, opt, img }: PdfProps) {
             {p.out ? <Text style={{ ...FONT.J6, fontSize: 6.5, color: '#A23B2A', marginLeft: 5, lineHeight: 1.18 }}>OUT OF STOCK</Text> : null}
           </View>
         </View>
-        <Hidden x={x} y={ny - 26} s={words} />
+        <Hidden x={x} y={ny - 26} s={words} w={TW} />
       </>
     );
   }
