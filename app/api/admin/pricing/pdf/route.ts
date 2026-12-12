@@ -11,6 +11,7 @@ import { categoryDefaultEntries, customerListEntries } from '@/lib/customer-pric
 import { catalogueChanged } from '@/lib/catalogue-cache';
 import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
 import { allPriceListsPdf } from '@/lib/all-price-lists-pdf';
+import { parseRounding, roundMatrixUp, roundPriceUp, type PriceRounding } from '@/lib/price-adjust';
 
 async function gSeriesPdf(categoryId: number, options?: Partial<PriceListOptions> & { listId?: number | null }, extraHeaders: Record<string, string> = {}) {
   const data = await loadGSeriesPriceList(categoryId, options);
@@ -39,6 +40,10 @@ export async function POST(req: NextRequest) {
   const parsed = parsePriceListOptions(body, loaded ? { rows: loaded.grid.rows.length, columns: loaded.grid.columns.length } : null);
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const { options } = parsed;
+  // Rounded up for the copy (and the customer's saved prices, so they match
+  // what was sent). Rupees only: RMB supplier prices print as they are.
+  const rounding: PriceRounding = parseCurrency(body?.currency) === 'RMB' ? 'exact' : parseRounding(body?.round);
+  if (loaded && rounding !== 'exact') options.prices = roundMatrixUp(options.prices || loaded.grid.rows.map((r) => r.prices), rounding);
 
   const headers: Record<string, string> = {};
   if (body?.save_for_customer && options.customerName && loaded) {
@@ -72,14 +77,14 @@ export async function POST(req: NextRequest) {
         listId: sameCustomer ? source!.list.id : null,
         customerName: options.customerName,
         priceDate: options.date,
-        entries: source ? source.entries : await categoryDefaultEntries(categoryId)
+        entries: (source ? source.entries : await categoryDefaultEntries(categoryId)).map((e) => ({ ...e, price: roundPriceUp(e.price, rounding) }))
       });
       headers['X-Price-List-Id'] = String(listId);
     } catch {
       return NextResponse.json({ error: 'The customer’s prices could not be saved, so nothing was downloaded. Please retry.' }, { status: 500 });
     }
   }
-  return standardPdf(categoryId, { customerName: options.customerName, date: options.date, listId, currency: parseCurrency(body?.currency) }, headers);
+  return standardPdf(categoryId, { customerName: options.customerName, date: options.date, listId, currency: parseCurrency(body?.currency), rounding }, headers);
 }
 
 export async function GET(req: NextRequest) {
@@ -103,10 +108,16 @@ export async function GET(req: NextRequest) {
  * Prints the default prices, or a customer's saved copy (listId), with
  * their name and the date when given.
  */
-async function standardPdf(categoryId: number, opts: { customerName?: string | null; date?: string; listId?: number | null; currency?: PriceCurrency } = {}, extraHeaders: Record<string, string> = {}) {
+async function standardPdf(categoryId: number, opts: { customerName?: string | null; date?: string; listId?: number | null; currency?: PriceCurrency; rounding?: PriceRounding } = {}, extraHeaders: Record<string, string> = {}) {
   const loaded = await loadStandardPriceList(categoryId, opts);
   if ('error' in loaded) return NextResponse.json({ error: loaded.error }, { status: loaded.status });
   const { data } = loaded;
+  const rounding = opts.rounding || 'exact';
+  if (rounding !== 'exact' && data.currency !== 'RMB') {
+    for (const section of data.sections) for (const row of section.rows) {
+      for (const id of Object.keys(row.prices)) { const p = row.prices[Number(id)]; if (p !== null) row.prices[Number(id)] = roundPriceUp(p, rounding); }
+    }
+  }
 
   const buffer = await renderToBuffer(React.createElement(PriceListPdfDocument, { data }) as any);
 
