@@ -2684,7 +2684,7 @@ function catFromSlug(h){
 }
 let lastHash = location.hash.slice(1);
 function setHash(slug){ lastHash = slug; history.replaceState(null, "", slug ? "#" + slug : location.pathname + location.search) }
-/* The trade page (/po/accessories) needs a login; shared links go to the open page (/accessories) */
+/* The trade copy of this page needs a login; shared links go to the open copy at /accessories */
 function shareURL(){ const path = location.pathname.replace(/^\/po\/accessories/, "/accessories"); return location.origin + path + "#" + slugOf(st.cat) }
 /* Going back to all categories returns to the spot on the page you left, not the top */
 let landY = null;
