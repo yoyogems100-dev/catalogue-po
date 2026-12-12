@@ -4,12 +4,13 @@
 //   npx esbuild scripts/accessories-pdf-sample.tsx --bundle --platform=node --format=esm \
 //     --packages=external --jsx=automatic --outfile=.pdf-sample.mjs
 //   node .pdf-sample.mjs out.pdf [range ids, comma separated]   (then delete .pdf-sample.mjs)
+// PDF_COLS=3|4|5 sets photos a row; PDF_OV='{"ranges":{...}}' tries out admin edits.
 import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { execFileSync } from 'node:child_process';
 import { renderToFile } from '@react-pdf/renderer';
-import { ACCESSORIES, DEFAULT_WHATSAPP, emptyOverrides } from '../lib/accessories/overrides';
+import { ACCESSORIES, DEFAULT_WHATSAPP, parseOverrides } from '../lib/accessories/overrides';
 import { pdfSelection, picturesOf, planCatalogue } from '../lib/accessories/pdf/plan';
 import CataloguePdf, { registerPdfFonts } from '../lib/accessories/pdf/CataloguePdf';
 
@@ -30,8 +31,8 @@ function convertAll(jobs: [string, number, number][]) {
 
 (async () => {
   registerPdfFonts(path.join(root, 'public/po/pdf'));
-  const { sections, styles } = pdfSelection(ACCESSORIES, emptyOverrides(), picked, false);
-  const opt = { title: 'Bracelets & Necklaces', subtitle: 'Cords, braids, leather, charms and chains', preparedFor: '', index: true, finder: true, howToOrder: true, whatsapp: DEFAULT_WHATSAPP, edition: 'November 2026 edition' };
+  const { sections, styles } = pdfSelection(ACCESSORIES, parseOverrides(process.env.PDF_OV || null), picked, false);
+  const opt = { title: 'Bracelets & Necklaces', subtitle: 'Cords, braids, leather, charms and chains', preparedFor: '', index: true, finder: true, howToOrder: true, whatsapp: DEFAULT_WHATSAPP, edition: 'November 2026 edition', cols: (Number(process.env.PDF_COLS) || 5) as 3 | 4 | 5 };
   const plan = planCatalogue(sections, styles, opt);
   const pics = picturesOf(plan);
   const img: Record<string, string> = convertAll([...pics.covers.map((u) => [u, 560, 72]), ...pics.thumbs.map((u) => [u, 400, 72]), ...pics.swatches.map((u) => [u, 260, 76])] as [string, number, number][]);

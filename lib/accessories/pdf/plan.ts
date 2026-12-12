@@ -9,15 +9,23 @@ import { effectiveCatalogue, effectiveSections, type AccessoryCatalogue, type Ac
 export const W = 595.28, H = 841.89, MX = 36;
 // 5 photos a row (user, 2026-12-07): most categories of up to 20 colours fit on one page, and a phone
 // scrolls through ~40% fewer pages; photos are still ~64 css px wide on a phone screen.
-export const COLS = 5, GUT = 10;
-export const TW = (W - 2 * MX - (COLS - 1) * GUT) / COLS;
-export const IMG = TW;
-// Room under each photo for the swatch bar, the colour name (up to 2 lines) and the style code --
-// sized to stay readable when the page is shrunk to a phone screen.
-export const TILE_H = IMG + 50;
+// Since 2026-12-12 the admin picks 3, 4 or 5 photos a row in the Download PDF dialog (5 stays the default).
+export const GUT = 10;
+export type Cols = 3 | 4 | 5;
+export const COL_CHOICES: Cols[] = [3, 4, 5];
+/** Tile sizes for a number of photos a row. TILE_H leaves room under each photo for the swatch bar,
+ *  the colour name (up to 2 lines) and the style code -- sized to stay readable on a phone screen. */
+export function geom(cols: Cols = 5) {
+  const TW = (W - 2 * MX - (cols - 1) * GUT) / cols, IMG = TW, TILE_H = IMG + 50, RH = TILE_H + 6;
+  // Two small categories share a header row side by side when their photos fit in half the page.
+  let small = 0;
+  while ((small + 1) * TW + small * GUT <= HALF_X - 6) small++;
+  return { COLS: cols, TW, IMG, TILE_H, RH, SMALL: Math.min(2, small) };
+}
+export type Geom = ReturnType<typeof geom>;
 // HB is the category header band: compact (was 196, then 140; 112 since 2026-12-09 with the colour count moved
 // onto the code line) so a category of 5-8 styles leaves room for the next one to start below it.
-export const RH = TILE_H + 6, HB = 112, PAD = 14, BOT = 50, GAP = 16, CONT_TOP = H - 66;
+export const HB = 112, PAD = 14, BOT = 50, GAP = 16, CONT_TOP = H - 66;
 export const IDX_TOP = H - 118, IDX_BOT = 60, SEC_H = 30;
 /** Contents row heights to try: one line each -- photo, code, name, colour dots, count, page (was two lines, 7 pages). */
 export const ROW_HS = [22, 21, 20, 19, 18];
@@ -38,6 +46,8 @@ export type PdfOptions = {
   howToOrder: boolean;
   whatsapp: string;
   edition: string;
+  /** Photos a row on the category pages (default 5). */
+  cols?: Cols;
 };
 
 // ---- colour families for the finder grid and the "x solid · y multicolour" line ----
@@ -90,7 +100,6 @@ export type TileOp = { kind: 'tiles'; cat: string; styles: EffectiveStyle[]; yto
 export type CatOp = { kind: 'head'; cat: string; T: number; half?: 0 | 1 } | { kind: 'cont'; cat: string } | TileOp;
 /** Where the right half of a side-by-side pair starts, measured from the left margin. */
 export const HALF_X = W / 2 + 6 - MX;
-const SMALL = 2;
 export type CatPage = { sec: PdfSection; ops: CatOp[] };
 export type ListItem = { kind: 'sec'; sec: PdfSection } | { kind: 'cat'; cat: EffectiveRange };
 
@@ -103,6 +112,8 @@ export type Plan = {
   catPages: CatPage[];
   indexPages: ListItem[][];
   gridPages: ListItem[][];
+  /** Tile sizes used (3, 4 or 5 photos a row). */
+  g: Geom;
   /** Row height the Contents list and the Colour finder were laid out with (see `fewest`). */
   rowH: number;
   gridRow: number;
@@ -117,7 +128,8 @@ export type Plan = {
  * page order; `styles` every style that should print. Categories with no
  * styles left are dropped, then empty sections.
  */
-export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[], opt: Pick<PdfOptions, 'index' | 'finder' | 'howToOrder'>): Plan {
+export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[], opt: Pick<PdfOptions, 'index' | 'finder' | 'howToOrder' | 'cols'>): Plan {
+  const g = geom(opt.cols || 5), { COLS, TILE_H, RH, SMALL } = g;
   const byCat = new Map<string, EffectiveStyle[]>();
   for (const s of styles) { const l = byCat.get(s.cat); if (l) l.push(s); else byCat.set(s.cat, [s]); }
   const sections: PdfSection[] = sectionsIn
@@ -156,7 +168,7 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
       queue.shift(); final.push(cid);
       // A category of 1-2 styles shares its header row with the next small one in the section,
       // side by side, instead of each taking a full-width band over a mostly empty row.
-      const mate = tiles.get(cid)!.length <= SMALL ? queue.find((q) => tiles.get(q)!.length <= SMALL) : undefined;
+      const mate = SMALL && tiles.get(cid)!.length <= SMALL ? queue.find((q) => tiles.get(q)!.length <= SMALL) : undefined;
       if (mate) {
         queue.splice(queue.indexOf(mate), 1); final.push(mate);
         const ytop = T - HB - PAD;
@@ -217,7 +229,7 @@ export function planCatalogue(sectionsIn: PdfSection[], styles: EffectiveStyle[]
   if (opt.howToOrder) pg.order = n++;
   for (const s of sections) pg[`sec:${s.id}`] = pg[`cat:${s.cats[0].id}`];
 
-  return { sections, byCat, order, secOf, rangeOf, catPages, indexPages, gridPages, rowH: idx.h, gridRow: grid.h, pg, total: n - 1, styleCount: order.reduce((a, id) => a + byCat.get(id)!.length, 0) };
+  return { sections, byCat, order, secOf, rangeOf, catPages, indexPages, gridPages, g, rowH: idx.h, gridRow: grid.h, pg, total: n - 1, styleCount: order.reduce((a, id) => a + byCat.get(id)!.length, 0) };
 }
 
 /** Every picture the PDF needs, so the caller can load them before drawing. */
