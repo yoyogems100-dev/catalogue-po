@@ -71,7 +71,7 @@
   {
    "id": "y59",
    "series": "Y-59",
-   "name": "Braided Leather Bracelets",
+   "name": "Round-Braided Leather Magnetic Bracelets",
    "text": "Round-braided genuine leather with a hand-burnished finish, closed with a polished gold-tone magnetic barrel clasp.",
    "finish": "Gold-tone magnetic barrel clasp",
    "views": [
@@ -228,9 +228,9 @@
   {
    "id": "y1",
    "series": "Y-1",
-   "name": "Heart Lock Wrap Cords",
-   "text": "Smooth woven cord that wraps twice around the wrist, finished with polished gold-tone tips and a heart lock charm with a pearl-white inlay.",
-   "finish": "Gold-tone tips and heart lock charm",
+   "name": "Magnetic Wrap Cords with Heart Lock",
+   "text": "Smooth woven cord that wraps twice around the wrist, finished with polished gold-tone magnetic tips and a removable heart lock charm with a pearl-white inlay.",
+   "finish": "Gold-tone magnetic tips; removable heart lock charm",
    "views": [
     "Full view",
     "Heart lock charm",
@@ -372,7 +372,7 @@
   {
    "id": "y74",
    "series": "Y-74",
-   "name": "Multi-Strand Shimmer Bands",
+   "name": "Multi-Strand Shimmer Magnetic Bands",
    "text": "Bundles of fine shimmer cord gathered into a polished rose-gold-tone magnetic clasp.",
    "finish": "Rose-gold-tone magnetic clasp",
    "views": [
@@ -572,9 +572,9 @@
   {
    "id": "y5",
    "series": "Y-5",
-   "name": "Gold-Tip Wrap Cords",
-   "text": "Long woven cord with gold-tone tips that wraps around the wrist.",
-   "finish": "Gold-tone tips",
+   "name": "Magnetic Wrap Cords",
+   "text": "Long woven cord with gold-tone magnetic tips that wraps around the wrist.",
+   "finish": "Gold-tone magnetic tips",
    "views": [
     "Full view",
     "Angled view",
@@ -1555,9 +1555,9 @@
   {
    "id": "y1p",
    "series": "Y-1",
-   "name": "Heart Lock Wrap Cords — Patterns & Metallics",
-   "text": "Patterned and metallic woven cord that wraps twice around the wrist, finished with polished gold-tone tips and a heart lock charm with a pearl-white inlay.",
-   "finish": "Gold-tone tips and heart lock charm",
+   "name": "Magnetic Wrap Cords with Heart Lock — Patterns & Metallics",
+   "text": "Patterned and metallic woven cord that wraps twice around the wrist, finished with polished gold-tone magnetic tips and a removable heart lock charm with a pearl-white inlay.",
+   "finish": "Gold-tone magnetic tips; removable heart lock charm",
    "views": [
     "Full view",
     "Cord close-up",
@@ -36325,9 +36325,6 @@
    "name": "Cord Charm Bracelets",
    "sub": "Fine cords and wraps finished with a charm",
    "cats": [
-    "y1",
-    "y1p",
-    "y5",
     "y87",
     "y58r",
     "y58t",
@@ -36389,15 +36386,18 @@
   },
   {
    "id": "multi",
-   "name": "Multi-Strand & Magnetic Bands",
-   "sub": "Shimmer strands, twists and triple wraps, many with a magnetic clasp",
+   "name": "Magnetic Wraps & Multi-Strand Bands",
+   "sub": "Magnetic wrap cords, shimmer strands, twists and triple wraps",
    "cats": [
-    "cord",
-    "y35",
+    "y5",
+    "y1",
+    "y1p",
     "y74",
     "y26",
     "y62",
-    "y65"
+    "y65",
+    "cord",
+    "y35"
    ]
   },
   {
