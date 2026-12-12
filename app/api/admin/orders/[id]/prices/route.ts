@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthed } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { catalogueChanged } from '@/lib/catalogue-cache';
-import { parseSent, sentOf } from '@/lib/line-fulfilment';
+import { isLineStatus, lineStatusOf, parseSent, sentAfterStatus, sentOf, statusAfterSent } from '@/lib/line-fulfilment';
 
 // Prices are optional -- pass null/empty to clear a price back out.
 export async function PATCH(req: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
@@ -33,7 +33,7 @@ export async function PATCH(req: NextRequest, { params: paramsPromise }: { param
     return NextResponse.json({ ok: true });
   }
 
-  // { fulfilment: { itemIds, sentQty?: number | 'all', needsCheck?: boolean } }
+  // { fulfilment: { itemIds, sentQty?: number | 'all', needsCheck?: boolean, lineStatus?: 'placed' | 'dispatched' | 'sent' } }
   // -- "Update lines": the same sent amount / check flag on many lines at once.
   // A sent amount is capped at each line's own quantity; 'all' = fully sent.
   if (body && 'fulfilment' in body) {
@@ -43,20 +43,34 @@ export async function PATCH(req: NextRequest, { params: paramsPromise }: { param
     if (!(Array.isArray(itemIds) && itemIds.length > 0 && itemIds.length <= 1000 && itemIds.every((n: unknown) => Number.isSafeInteger(n) && (n as number) > 0))) {
       return NextResponse.json({ error: 'Choose the lines again and retry.' }, { status: 400 });
     }
-    const wantSent = 'sentQty' in f, wantCheck = 'needsCheck' in f;
-    if (!wantSent && !wantCheck) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
+    const wantSent = 'sentQty' in f, wantCheck = 'needsCheck' in f, wantStatus = 'lineStatus' in f;
+    if (!wantSent && !wantCheck && !wantStatus) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
+    if (wantStatus && !isLineStatus(f.lineStatus)) return NextResponse.json({ error: 'Choose a valid line status.' }, { status: 400 });
     const { data: lines, error: readError } = await supabaseAdmin.from('order_items').select('*').eq('order_id', orderId).in('id', itemIds);
     if (readError) return NextResponse.json({ error: 'Could not read the lines. Please retry.' }, { status: 500 });
     if (!lines?.length) return NextResponse.json({ error: 'Those lines are no longer on the order. Reload the page.' }, { status: 404 });
     if (wantSent && !('sent_qty' in lines[0])) return NextResponse.json({ error: 'Delivery tracking is not switched on yet (database update pending).' }, { status: 409 });
+    if (wantStatus && lineStatusOf(lines[0]) === null) return NextResponse.json({ error: 'Line status is not switched on yet (database update pending).' }, { status: 409 });
     let failed = 0;
     for (const line of lines) {
-      const patch: { sent_qty?: number; needs_check?: boolean } = {};
-      if (wantSent) {
-        const sent = f.sentQty === 'all' ? Number(line.quantity) || 0 : parseSent(f.sentQty, Number(line.quantity) || 0);
-        if (sent === null) return NextResponse.json({ error: 'Enter a whole number for the amount sent.' }, { status: 400 });
-        if (sent !== sentOf(line)) patch.sent_qty = sent;
+      const patch: { sent_qty?: number; needs_check?: boolean; line_status?: string } = {};
+      const qty = Number(line.quantity) || 0;
+      const currentStatus = lineStatusOf(line);
+      let sent = sentOf(line);
+      if (wantStatus) {
+        sent = sentAfterStatus(f.lineStatus, sent, qty);
+        if (f.lineStatus !== currentStatus) patch.line_status = f.lineStatus;
       }
+      if (wantSent) {
+        const s = f.sentQty === 'all' ? qty : parseSent(f.sentQty, qty);
+        if (s === null) return NextResponse.json({ error: 'Enter a whole number for the amount sent.' }, { status: 400 });
+        sent = s;
+        if (!wantStatus && currentStatus !== null) {
+          const next = statusAfterSent(currentStatus, s, qty);
+          if (next !== currentStatus) patch.line_status = next;
+        }
+      }
+      if (sent !== sentOf(line)) patch.sent_qty = sent;
       if (wantCheck && (f.needsCheck === true) !== !!line.needs_check) patch.needs_check = f.needsCheck === true;
       if (!Object.keys(patch).length) continue;
       const { error } = await supabaseAdmin.from('order_items').update(patch).eq('id', line.id).eq('order_id', orderId);

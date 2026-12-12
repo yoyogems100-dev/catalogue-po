@@ -36,6 +36,16 @@ test('each list only offers values left by the other filters, with counts', () =
   assert.equal(c.noSupplier, 2);
 });
 
+test('status and flag filters narrow lines too', () => {
+  const withStatus = [line({ lineStatus: 'placed', needsCheck: false }), line({ lineStatus: 'dispatched', needsCheck: true }), line({ lineStatus: 'sent', needsCheck: false }), line({ lineStatus: 'dispatched', needsCheck: false })];
+  assert.equal(withStatus.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, status: ['dispatched'] })).length, 2);
+  assert.equal(withStatus.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, status: ['placed', 'sent'] })).length, 2);
+  assert.equal(withStatus.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, flag: ['flagged'] })).length, 1);
+  const c = lineFilterChoices(withStatus, NO_LINE_FILTER);
+  assert.deepEqual(c.status.map((s) => [s.value, s.count]), [['placed', 1], ['dispatched', 2], ['sent', 1]]);
+  assert.deepEqual(c.flag.map((s) => [s.value, s.count]), [['flagged', 1], ['unflagged', 3]]);
+});
+
 test('a draft keeps each line supplier and drops junk', () => {
   const r = cleanDraftPayload({ cart: [{ id: 'a', categoryId: 1, shapeId: 1, sizeId: 1, colorId: 1, qty: 5, supplierId: 9 }, { id: 'b', supplierId: 'x' }] });
   assert.ok('payload' in r);
