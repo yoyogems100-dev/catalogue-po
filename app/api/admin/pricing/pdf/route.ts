@@ -10,6 +10,7 @@ import { parsePriceListOptions, priceListFileName, type PriceListOptions } from 
 import { categoryDefaultEntries, customerListEntries } from '@/lib/customer-prices';
 import { catalogueChanged } from '@/lib/catalogue-cache';
 import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
+import { allPriceListsPdf } from '@/lib/all-price-lists-pdf';
 
 async function gSeriesPdf(categoryId: number, options?: Partial<PriceListOptions> & { listId?: number | null }, extraHeaders: Record<string, string> = {}) {
   const data = await loadGSeriesPriceList(categoryId, options);
@@ -84,6 +85,8 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   if (!(await isAdminAuthed())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  // ?all=1: every priced category in one PDF.
+  if (req.nextUrl.searchParams.get('all') === '1') return allPriceListsPdf(parseCurrency(req.nextUrl.searchParams.get('currency')));
   const categoryId = Number(req.nextUrl.searchParams.get('category_id'));
   if (!categoryId) return NextResponse.json({ error: 'category_id required' }, { status: 400 });
   if (categoryId === 34) return NextResponse.redirect(new URL('/api/categories/34/size-chart?type=prices', req.url));

@@ -245,7 +245,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
   async function saveMultiplier() {
     setSavingCurrency(true);
     try {
-      const res = await fetch('/api/admin/pricing/currency', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ multiplier: multInput }) });
+      const res = await fetch('/api/pricing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ multiplier: multInput }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'The multiplier could not be saved.');
       setMultiplier(body.multiplier);
@@ -264,7 +264,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
     if (!window.confirm(msg)) return;
     setSavingCurrency(true);
     try {
-      const res = await fetch('/api/admin/pricing/currency', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category_id: categoryId, currency: next }) });
+      const res = await fetch('/api/pricing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category_id: categoryId, currency: next }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'Could not switch currency.');
       setCurrency(next);

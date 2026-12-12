@@ -1,24 +1,24 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import React from 'react';
 import { Document, renderToBuffer } from '@react-pdf/renderer';
-import { isAdminAuthed } from '@/lib/auth';
 import { PriceListPdfPage } from '@/lib/pdf/PriceListPdfDocument';
 import { GSeriesPriceListPage } from '@/lib/pdf/GSeriesPriceListDocument';
 import { loadGSeriesPriceList } from '@/lib/g-series-pdf';
 import { loadStandardPriceList, pricedCategories, MOISSANITE_CATEGORY_ID } from '@/lib/price-list-data';
-import { parseCurrency } from '@/lib/price-currency';
+import type { PriceCurrency } from '@/lib/price-currency';
 
 /**
  * Every category with saved prices in one PDF, in catalogue order: each
  * category's pages exactly as its own download prints them (Crushed Ice as
  * its G-Series sheet). Moissanite's illustrated chart stays its own download.
- * `?currency=RMB` prints RMB for categories priced in RMB; the rest stay in
- * rupees (each price shows its own sign), so nothing is left out.
+ * RMB prints RMB for categories priced in RMB; the rest stay in rupees (each
+ * price shows its own sign), so nothing is left out.
+ *
+ * Served by /api/admin/pricing/pdf?all=1 rather than a route of its own: the
+ * Vercel plan allows 12 functions per deployment, and that route already
+ * carries the photo traces the G-Series page needs.
  */
-export async function GET(req: NextRequest) {
-  if (!(await isAdminAuthed())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const currency = parseCurrency(req.nextUrl.searchParams.get('currency'));
+export async function allPriceListsPdf(currency: PriceCurrency) {
   const categories = (await pricedCategories()).filter((c) => c.id !== MOISSANITE_CATEGORY_ID);
   const pages: React.ReactElement[] = [];
   for (const c of categories) {

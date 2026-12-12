@@ -31,11 +31,11 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
               {anyRmb ? (
                 <>
                   <span>Download all ({inAllPdf.length})</span>
-                  <a className="btn" href="/api/admin/pricing/pdf/all" download>₹ Rupees</a>
-                  <a className="btn" href="/api/admin/pricing/pdf/all?currency=RMB" download title="RMB for categories priced in RMB; the rest in rupees">¥ RMB</a>
+                  <a className="btn" href="/api/admin/pricing/pdf?all=1" download>₹ Rupees</a>
+                  <a className="btn" href="/api/admin/pricing/pdf?all=1&currency=RMB" download title="RMB for categories priced in RMB; the rest in rupees">¥ RMB</a>
                 </>
               ) : (
-                <a className="btn" href="/api/admin/pricing/pdf/all" download>Download all ({inAllPdf.length})</a>
+                <a className="btn" href="/api/admin/pricing/pdf?all=1" download>Download all ({inAllPdf.length})</a>
               )}
             </div>
           )}
