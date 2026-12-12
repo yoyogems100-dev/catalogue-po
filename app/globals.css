@@ -4514,7 +4514,7 @@ tr.line-picked > td { background: #fdf6e3; }
 .price-adjust-panel input:not([type=checkbox]) { width: 130px; }
 .price-adjust-panel input:not([type=checkbox]), .price-adjust-panel select { min-height: 44px; padding: 8px 10px; font-size: 15px; border: 1px solid #d8d5cb; border-radius: 8px; background: #fff; color: var(--ink); box-sizing: border-box; }
 .price-adjust-panel > .btn { min-height: 44px; }
-.price-adjust-panel .gs-dim { flex-basis: 100%; margin: 0; }
+.price-adjust-panel .gs-dim, .price-adjust-panel .price-list-error { flex-basis: 100%; margin: 0; }
 @media (max-width: 600px) {
   .price-adjust-panel > label { flex: 1 1 40%; }
   .price-adjust-panel input:not([type=checkbox]), .price-adjust-panel select { width: 100%; }

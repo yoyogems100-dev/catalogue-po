@@ -58,6 +58,7 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
   const [adjOpen, setAdjOpen] = useState(false);
   const [adjCols, setAdjCols] = useState<number[]>([]);
   const [adjPct, setAdjPct] = useState('');
+  const [adjError, setAdjError] = useState('');
   const [adjRound, setAdjRound] = useState<PriceRounding>('whole');
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2500); return () => clearTimeout(t); }, [toast]);
@@ -114,13 +115,19 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
   }
 
   function applyPercent() {
-    const pct = parsePercent(adjPct);
-    if (pct === null) { setError('Type a percent, like 25 to raise or -10 to lower.'); return; }
-    if (!adjCols.length) { setError('Tick the columns to change.'); return; }
-    setError('');
-    setCells((cur) => adjustColumns(cur, adjCols, pct, adjRound));
+    // An empty percent (or 0) only rounds the ticked columns.
+    const roundOnly = /^[+-]?0*\.?0*%?$/.test(adjPct.trim());
+    const pct = roundOnly ? 0 : parsePercent(adjPct);
+    if (!adjCols.length) { setAdjError('Tick at least one column (A to E) first.'); return; }
+    if (pct === null) { setAdjError('Type a percent like 25 or -10, or leave it empty to only round.'); return; }
+    if (roundOnly && adjRound === 'exact') { setAdjError('Type a percent, or choose how to round.'); return; }
+    const next = adjustColumns(cells, adjCols, pct, adjRound);
+    const changed = next.reduce((n, row, ri) => n + row.filter((v, ci) => v !== cells[ri][ci]).length, 0);
+    if (!changed) { setAdjError('Nothing to change: these prices are already at that rounding.'); return; }
+    setAdjError('');
+    setCells(next);
     const letters = adjCols.map((ci) => data?.grid.columns[ci]?.letter).filter(Boolean).join(', ');
-    setToast(`${letters} ${pct > 0 ? '+' : ''}${pct}% on screen. Check, then Save.`);
+    setToast(`${letters}: ${changed} price${changed === 1 ? '' : 's'} ${roundOnly ? 'rounded up' : `changed ${pct > 0 ? '+' : ''}${pct}%`}. Check, then Save.`);
     setAdjOpen(false);
   }
 
@@ -227,9 +234,9 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
       )}
 
       <div className="price-adjust">
-        <button type="button" className="btn-ghost" aria-expanded={adjOpen} onClick={() => setAdjOpen((o) => !o)} disabled={saving || loading}>Change by %</button>
+        <button type="button" className="btn-ghost" aria-expanded={adjOpen} onClick={() => { setAdjError(''); setAdjOpen((o) => !o); }} disabled={saving || loading}>Change by % / Round</button>
         {adjOpen && (
-          <div className="price-adjust-panel" role="group" aria-label="Change prices by percent">
+          <div className="price-adjust-panel" role="group" aria-label="Change prices by percent or round them">
             <fieldset>
               <legend>Columns</legend>
               {grid.columns.map((c, ci) => (
@@ -240,7 +247,7 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
               ))}
             </fieldset>
             <label>
-              <span>Percent</span>
+              <span>Percent (optional)</span>
               <input inputMode="decimal" value={adjPct} onChange={(e) => setAdjPct(e.target.value.replace(/[^\d.+-]/g, ''))} placeholder="25 or -10" />
             </label>
             <label>
@@ -250,7 +257,8 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
               </select>
             </label>
             <button type="button" className="btn" onClick={applyPercent}>Apply</button>
-            <p className="gs-dim">Changes every size in the ticked columns of {isCustomer ? `${customerName || 'this customer'}’s prices` : 'the All customers list'}, on screen only. Nothing is saved until you press Save.</p>
+            {adjError && <p className="price-list-error" role="alert">{adjError}</p>}
+            <p className="gs-dim">Leave Percent empty to only round. Changes every size in the ticked columns of {isCustomer ? `${customerName || 'this customer'}’s prices` : 'the All customers list'}, on screen only. Nothing is saved until you press Save.</p>
           </div>
         )}
       </div>
