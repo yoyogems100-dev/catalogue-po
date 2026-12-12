@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import { CUSTOMER_NAME_MAX, todayIso } from '@/lib/price-list-options';
+import { ROUNDING_OPTIONS, type PriceRounding } from '@/lib/price-adjust';
 import PdfPreviewDialog, { fetchPdf, saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 
 type SavedList = { id: number; customerName: string; priceDate: string };
@@ -40,6 +41,8 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   const [error, setError] = useState('');
   const [currency, setCurrency] = useState<'INR' | 'RMB'>('INR');
   const inRmb = rmbAvailable && currency === 'RMB';
+  // Prices print rounded UP (21.25 → 22 or 21.5); rupees only.
+  const [rounding, setRounding] = useState<PriceRounding>('whole');
   const [preview, setPreview] = useState<PdfPreviewFile | null>(null);
   const [previewing, setPreviewing] = useState(false);
 
@@ -59,6 +62,9 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
       const res = await fetch(`/api/admin/pricing/grid?category_id=${categoryId}`);
       if (!res.ok) throw new Error();
       let data = await res.json();
+      // Crushed Ice prints whole rupees by default; small prices elsewhere
+      // (Swiss at ₹0.75) would be distorted, so they default to as saved.
+      const roundByDefault = Boolean(data.grid);
       // Every other category: its saved customers and the buyer accounts.
       if (!data.grid) {
         const plain = await fetch(`/api/admin/pricing/customer?category_id=${categoryId}`);
@@ -71,6 +77,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
       setDate(current?.date || todayIso());
       setSave(true);
       setCurrency('INR');
+      setRounding(roundByDefault ? 'whole' : 'exact');
       dialogRef.current?.showModal();
     } catch {
       // The dialog is a convenience; the saved list must still be one click away.
@@ -95,7 +102,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
     return fetchPdf('/api/admin/pricing/pdf', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category_id: categoryId, customer_name: name, date, save_for_customer: saveForCustomer && !inRmb, currency: inRmb ? 'RMB' : 'INR', ...body })
+      body: JSON.stringify({ category_id: categoryId, customer_name: name, date, save_for_customer: saveForCustomer && !inRmb, currency: inRmb ? 'RMB' : 'INR', round: inRmb ? 'exact' : rounding, ...body })
     });
   }
 
@@ -178,6 +185,14 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
               <label><input type="radio" name={`${nameListId}-cur`} checked={currency === 'RMB'} onChange={() => setCurrency('RMB')} /> ¥ RMB</label>
             </fieldset>
           )}
+          {!inRmb && (
+            <label className="price-list-round">
+              <span>Round prices</span>
+              <select value={rounding} onChange={(e) => setRounding(e.target.value as PriceRounding)}>
+                {ROUNDING_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+          )}
           <p className="price-list-note">
             {inRmb
               ? 'Prints the supplier RMB prices.'
@@ -188,6 +203,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
               : match
                 ? `Uses ${match.customerName}’s saved prices (last updated ${new Date(match.priceDate + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}).`
                 : 'Uses the default prices. To change prices first, open Pricing.'}
+            {!inRmb && rounding !== 'exact' && ' Prices are rounded up; if you save them for the customer, the rounded prices are saved.'}
           </p>
           {name.trim() !== '' && !inRmb && (
             <label className="price-list-save">

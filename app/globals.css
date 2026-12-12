@@ -4511,7 +4511,8 @@ tr.line-picked > td { background: #fdf6e3; }
 .price-adjust-panel fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
 .price-adjust-panel legend, .price-adjust-panel label > span { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 500; color: var(--gold); text-transform: uppercase; letter-spacing: .4px; }
 .price-adjust-col { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid #d8d5cb; border-radius: 8px; background: #fff; cursor: pointer; }
-.price-adjust-panel input:not([type=checkbox]), .price-adjust-panel select { min-height: 44px; padding: 8px 10px; font-size: 15px; border: 1px solid #d8d5cb; border-radius: 8px; background: #fff; color: var(--ink); box-sizing: border-box; width: 130px; }
+.price-adjust-panel input:not([type=checkbox]) { width: 130px; }
+.price-adjust-panel input:not([type=checkbox]), .price-adjust-panel select { min-height: 44px; padding: 8px 10px; font-size: 15px; border: 1px solid #d8d5cb; border-radius: 8px; background: #fff; color: var(--ink); box-sizing: border-box; }
 .price-adjust-panel > .btn { min-height: 44px; }
 .price-adjust-panel .gs-dim { flex-basis: 100%; margin: 0; }
 @media (max-width: 600px) {
@@ -4519,3 +4520,5 @@ tr.line-picked > td { background: #fdf6e3; }
   .price-adjust-panel input:not([type=checkbox]), .price-adjust-panel select { width: 100%; }
   .price-adjust-panel > .btn { flex: 1 1 100%; }
 }
+.price-list-round { display: flex; flex-direction: column; gap: 5px; margin: 12px 0 0; font-size: 12px; font-weight: 500; color: var(--gold); text-transform: uppercase; letter-spacing: .4px; }
+.price-list-round select { min-height: 44px; padding: 8px 10px; font-size: 15px; text-transform: none; letter-spacing: 0; border: 1px solid #d8d5cb; border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }

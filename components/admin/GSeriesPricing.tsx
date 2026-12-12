@@ -8,7 +8,7 @@ import type { GSeriesGrid } from '@/lib/g-series-grid';
 import { topView } from '@/lib/three-view';
 import { todayIso } from '@/lib/price-list-options';
 import { colourMatches, searchTokens, sizeMatches } from '@/lib/price-filter';
-import { adjustColumns, parsePercent, type PriceRounding } from '@/lib/price-adjust';
+import { adjustColumns, parsePercent, ROUNDING_OPTIONS, type PriceRounding } from '@/lib/price-adjust';
 
 type SavedList = { id: number; customerName: string; priceDate: string; updatedAt: string };
 type Colour = { code: string; name: string; url: string | null };
@@ -58,7 +58,7 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
   const [adjOpen, setAdjOpen] = useState(false);
   const [adjCols, setAdjCols] = useState<number[]>([]);
   const [adjPct, setAdjPct] = useState('');
-  const [adjRound, setAdjRound] = useState<PriceRounding>('exact');
+  const [adjRound, setAdjRound] = useState<PriceRounding>('whole');
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2500); return () => clearTimeout(t); }, [toast]);
 
@@ -244,10 +244,9 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
               <input inputMode="decimal" value={adjPct} onChange={(e) => setAdjPct(e.target.value.replace(/[^\d.+-]/g, ''))} placeholder="25 or -10" />
             </label>
             <label>
-              <span>Round</span>
+              <span>Round up</span>
               <select value={adjRound} onChange={(e) => setAdjRound(e.target.value as PriceRounding)}>
-                <option value="exact">Paise (21.25)</option>
-                <option value="whole">Whole ₹ (21)</option>
+                {ROUNDING_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </label>
             <button type="button" className="btn" onClick={applyPercent}>Apply</button>
