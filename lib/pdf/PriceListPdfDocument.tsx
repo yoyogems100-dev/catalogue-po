@@ -80,9 +80,9 @@ const styles = StyleSheet.create({
 // symbol in every cell of a whole page of prices only adds noise. (When one is
 // needed it is "Rs." not "₹" -- the default Helvetica PDF font has no glyph for
 // the Rupee sign (U+20B9) and renders it as a broken/superscript character.)
-function money(n: number | null) {
+function money(n: number | null, paise = false) {
   if (n === null) return null;
-  return n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return n.toLocaleString('en-IN', { minimumFractionDigits: paise ? 2 : 0, maximumFractionDigits: 2 });
 }
 
 // Rows a table can hold and still fit on one landscape page beneath the
@@ -103,14 +103,17 @@ function chunkRows(rows: PriceListRow[]): PriceListRow[][] {
   return chunks;
 }
 
-export default function PriceListPdfDocument({ data }: { data: PriceListData }) {
+/** One category's pages, so several can share one document (the all-categories download). */
+export function PriceListPdfPage({ data }: { data: PriceListData }) {
   // A single price column stretched to 88% of a landscape page put one number
   // adrift in the middle of it. Two columns split evenly instead.
   const sizeColW = data.groups.length <= 1 ? 50 : 12;
   const groupColW = data.groups.length > 0 ? (100 - sizeColW) / data.groups.length : 0;
+  // When any price has paise, every price shows two decimals (1.00, 1.10,
+  // 0.75) so the column lines up instead of mixing 1, 1.1 and 0.75.
+  const paise = data.sections.some((sec) => sec.rows.some((r) => Object.values(r.prices).some((v) => v !== null && !Number.isInteger(v))));
 
   return (
-    <Document>
       <Page size="A4" orientation="landscape" style={styles.page}>
         <PageWatermark landscape />
         <View style={styles.headerRow}>
@@ -185,7 +188,7 @@ export default function PriceListPdfDocument({ data }: { data: PriceListData }) 
                         {price === null ? (
                           <Text style={styles.dash}>--</Text>
                         ) : (
-                          <Text style={styles.priceInr}>{money(price)}</Text>
+                          <Text style={styles.priceInr}>{money(price, paise)}</Text>
                         )}
                       </View>
                     );
@@ -201,6 +204,13 @@ export default function PriceListPdfDocument({ data }: { data: PriceListData }) 
           {'\n'}Prices are indicative and subject to change without notice. This is a computer-generated document from YOYO GEMS.
         </Text>
       </Page>
+  );
+}
+
+export default function PriceListPdfDocument({ data }: { data: PriceListData }) {
+  return (
+    <Document>
+      <PriceListPdfPage data={data} />
     </Document>
   );
 }

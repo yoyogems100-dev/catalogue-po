@@ -141,7 +141,8 @@ function Swatch({ c }: { c: GSeriesSwatch }) {
   );
 }
 
-export default function GSeriesPriceListDocument({ data }: { data: GSeriesPriceListData }) {
+/** The G-Series sheet's page, so it can share a document with other categories. */
+export function GSeriesPriceListPage({ data }: { data: GSeriesPriceListData }) {
   const { grid } = data;
   // Size columns take what the five price columns leave, split evenly.
   const famW = grid.families.length ? Math.min(96, (W * 0.42) / grid.families.length) : 0;
@@ -149,7 +150,6 @@ export default function GSeriesPriceListDocument({ data }: { data: GSeriesPriceL
   const hasRound = grid.families.some((f) => f.shapes.some((sh) => sh.name === 'Round'));
 
   return (
-    <Document title="Crushed Ice G-Series price list" author="YOYO GEMS">
       <Page size="A4" style={s.page}>
         <View style={s.mast}>
           <View style={s.brand}>
@@ -234,6 +234,13 @@ export default function GSeriesPriceListDocument({ data }: { data: GSeriesPriceL
           <Text>{[data.contactWhatsapp ? `WhatsApp ${data.contactWhatsapp}` : null, data.contactLocation].filter(Boolean).join(' · ')}</Text>
         </View>
       </Page>
+  );
+}
+
+export default function GSeriesPriceListDocument({ data }: { data: GSeriesPriceListData }) {
+  return (
+    <Document title="Crushed Ice G-Series price list" author="YOYO GEMS">
+      <GSeriesPriceListPage data={data} />
     </Document>
   );
 }
