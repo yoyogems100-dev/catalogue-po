@@ -20,7 +20,8 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     .from('orders')
     .select('id, status, payment_status, created_at, comment, customer_id')
     .eq('id', orderId)
-    .single();
+    .is('deleted_at', null)
+    .maybeSingle();
 
   if (!order || order.customer_id !== customerId) {
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });

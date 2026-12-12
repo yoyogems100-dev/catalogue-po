@@ -14,6 +14,7 @@ export async function GET() {
     .from('orders')
     .select('id, status, created_at, payment_status')
     .eq('customer_id', customerId)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
 
   const orderIds = (orders || []).map((o: any) => o.id);

@@ -30,7 +30,8 @@ export default async function AccountOrderDetailPage({ params: paramsPromise }: 
     .from('orders')
     .select('id, status, payment_status, created_at, comment, customer_id, pdf_url')
     .eq('id', orderId)
-    .single();
+    .is('deleted_at', null)
+    .maybeSingle();
 
   if (!order) notFound();
   if (order.customer_id !== customerId) {

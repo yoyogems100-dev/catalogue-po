@@ -25,7 +25,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
   const tab = requested === 'orders' || requested === 'colours' || requested === 'discussions' ? requested : 'details';
   const [{ data: customer }, { data: orders }, creds, usedPlaces, discussions, discussionPlaces] = await Promise.all([
     supabaseAdmin.from('customers').select('*').eq('id', customerId).maybeSingle(),
-    supabaseAdmin.from('orders').select('id,status,payment_status,request_type,created_at').eq('customer_id', customerId).order('created_at', { ascending: false }),
+    supabaseAdmin.from('orders').select('id,status,payment_status,request_type,created_at').eq('customer_id', customerId).is('deleted_at', null).order('created_at', { ascending: false }),
     getCredentials(customerId),
     getUsedPlaces(),
     getDiscussions(customerId),

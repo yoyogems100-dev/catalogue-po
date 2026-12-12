@@ -26,6 +26,7 @@ import { milestoneLabel, statusChoices, renderStageMessage, orderPageUrl, stageU
 import WhatsAppIcon from '@/components/admin/WhatsAppIcon';
 import { confirmAction } from '@/components/admin/AdminDialogs';
 import LineFilterBar from '@/components/admin/LineFilterBar';
+import LineBulkUpdate from '@/components/admin/LineBulkUpdate';
 import { isFiltered, matchesLineFilter, NO_LINE_FILTER, type LineFilter } from '@/lib/line-filter';
 import { PAYMENT_STATUS_OPTIONS, normalizePaymentStatus } from '@/lib/payment-status';
 
@@ -462,8 +463,21 @@ export default function OrderAdminClient({
   const filterLines = items.map((i) => ({ ...i, supplierId: (supplierIds[i.id] || null) as number | null }));
   const filtersOn = isFiltered(lineFilter);
   const visibleItems = filtersOn ? items.filter((_, n) => matchesLineFilter(filterLines[n], lineFilter)) : items;
-  // The supplier picker above the lines applies to these: every line, or the filtered ones.
-  const supplierTargets = filtersOn ? visibleItems : items;
+  // Ticked lines, kept only while they are still on the order.
+  const [pickedLineIds, setPickedLineIds] = useState<Set<number>>(new Set());
+  const pickedItems = items.filter((i) => pickedLineIds.has(i.id));
+  const togglePicked = (ids: number[], on: boolean) => setPickedLineIds((cur) => {
+    const next = new Set(cur);
+    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+    return next;
+  });
+  const allShownPicked = visibleItems.length > 0 && visibleItems.every((i) => pickedLineIds.has(i.id));
+  // The supplier picker and "Update lines" apply to these: the ticked lines,
+  // else the filtered ones, else every line.
+  const supplierTargets = pickedItems.length ? pickedItems : filtersOn ? visibleItems : items;
+  const targetScope = pickedItems.length
+    ? `the ${pickedItems.length} ticked line${pickedItems.length === 1 ? '' : 's'}`
+    : filtersOn ? `the ${visibleItems.length} filtered line${visibleItems.length === 1 ? '' : 's'}` : `all ${items.length} line${items.length === 1 ? '' : 's'}`;
   const targetSuppliers = [...new Set(supplierTargets.map((i) => (hasOpenEdits ? supplierIds[i.id] : i.supplierId) || 0))];
   const targetSupplierId = targetSuppliers.length === 1 && targetSuppliers[0] ? targetSuppliers[0] : null;
   const regularItems = visibleItems.filter((i) => i.requestType !== 'Request Quotation');
@@ -816,6 +830,11 @@ export default function OrderAdminClient({
           sections with their own "Update" buttons) -- both selects auto-save
           on change, and the old Update-button slot is now the manual
           WhatsApp notify with its preview tucked directly below. */}
+      {statusValue === 'cancelled' && (
+        <p role="status" style={{ background: '#f8e2e0', color: '#a3372c', border: '1px solid #e9c1bc', borderRadius: 8, padding: '10px 14px', fontSize: 14, margin: '0 0 14px' }}>
+          <strong>Cancelled and archived.</strong> Hidden from the Orders list and its filters. Pick another status below to reopen it.
+        </p>
+      )}
       <section style={{ marginBottom: 24 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-end' }}>
           <div>
@@ -824,6 +843,18 @@ export default function OrderAdminClient({
               {statusChoices(stages, statusValue).map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
             </select>
           </div>
+          {statusValue !== 'cancelled' && (
+            <button
+              type="button"
+              className="btn-danger"
+              disabled={busy}
+              onClick={async () => {
+                if (await confirmAction(`Cancel order #${orderId} and archive it? It leaves the Orders list and its filters; find it under “Archived (cancelled)”. Change the status back any time to reopen it.`, { label: 'Cancel & archive', danger: true })) updateStatus('cancelled');
+              }}
+            >
+              Cancel &amp; archive
+            </button>
+          )}
           <div>
             <h3 className="section-label">Courier</h3>
             <select
@@ -899,8 +930,8 @@ export default function OrderAdminClient({
           matchCount={visibleItems.length}
         />
         {items.length > 1 && (
-          <div className={`admin-order-supplier-all${filtersOn ? ' is-scoped' : ''}`}>
-            <span>{filtersOn ? `Supplier for the ${visibleItems.length} filtered line${visibleItems.length === 1 ? '' : 's'}` : 'Supplier for the whole order'}</span>
+          <div className={`admin-order-supplier-all${filtersOn || pickedItems.length ? ' is-scoped' : ''}`}>
+            <span>{filtersOn || pickedItems.length ? `Supplier for ${targetScope}` : 'Supplier for the whole order'}</span>
             <IconSelect
               options={[
                 ...supplierList.map((s) => ({ id: s.id, name: s.name })),
@@ -913,10 +944,39 @@ export default function OrderAdminClient({
               onAddNew={(typed) => void setOrderSupplier({ typed })}
               addNewNoun="supplier"
             />
-            <small>{filtersOn
+            <small>{pickedItems.length
+              ? `Only the ticked lines change.${hasOpenEdits ? ' Saved with Save changes.' : ''}`
+              : filtersOn
               ? `Only the lines shown below change.${hasOpenEdits ? ' Saved with Save changes.' : ''}`
-              : hasOpenEdits ? 'Applies to every line; saved with Save changes.' : 'Sets every line at once. Use Filter lines to set a supplier for some lines only.'}</small>
+              : hasOpenEdits ? 'Applies to every line; saved with Save changes.' : 'Sets every line at once. Use Filter lines or tick lines to set a supplier for some lines only.'}</small>
           </div>
+        )}
+        {items.length > 0 && (
+          <>
+            <div className="line-bulk-pick">
+              <label>
+                <input type="checkbox" checked={allShownPicked} onChange={(e) => togglePicked(visibleItems.map((i) => i.id), e.target.checked)} />
+                {filtersOn ? `Tick all ${visibleItems.length} shown` : `Tick all ${items.length} lines`}
+              </label>
+              {pickedItems.length > 0 && (
+                <button type="button" className="link-button" onClick={() => setPickedLineIds(new Set())}>Clear {pickedItems.length} ticked</button>
+              )}
+            </div>
+            <LineBulkUpdate
+              orderId={orderId}
+              targets={supplierTargets.map((i) => ({
+                id: i.id,
+                quantity: i.quantity,
+                unitPrice: i.unitPrice ?? null,
+                costPrice: i.costPrice ?? null,
+                supplierId: i.supplierId || null,
+                specialQty: isRainbowStrip(i.orderSpecs) || i.orderSpecs?.kind === 'carat'
+              }))}
+              scopeText={targetScope}
+              disabledReason={hasOpenEdits ? 'Save or cancel the lines being edited first.' : undefined}
+              onDone={(message, ok) => { setToast(message); if (ok) { setJustUpdated(true); router.refresh(); } }}
+            />
+          </>
         )}
         {(() => {
           const renderRow = (i: Item) => {
@@ -930,8 +990,15 @@ export default function OrderAdminClient({
             const usualHere = usualInCategory(usual, rowCategory);
             const lastHere = lastOrderInCategory(usual, rowCategory);
             return (
-              <tr key={i.id}>
-                <td>
+              <tr key={i.id} className={pickedLineIds.has(i.id) ? 'line-picked' : undefined}>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  <input
+                    type="checkbox"
+                    className="line-pick-box"
+                    checked={pickedLineIds.has(i.id)}
+                    onChange={(e) => togglePicked([i.id], e.target.checked)}
+                    aria-label={`Tick ${i.shapeName} ${i.sizeMm}mm ${i.colorName}`}
+                  />
                   {/* Several lines open: one "Save changes" for all of them (a
                       single-line save would refresh and drop the others). */}
                   {rowEditing && (editingRowIds.size > 1 || newLines.length > 0) ? null : <button
@@ -946,6 +1013,14 @@ export default function OrderAdminClient({
                   </button>}
                 </td>
                 <td>
+                  {/* Phones hide the first column; the tick sits in the pinned Category cell there. */}
+                  <input
+                    type="checkbox"
+                    className="line-pick-box line-pick-box--phone"
+                    checked={pickedLineIds.has(i.id)}
+                    onChange={(e) => togglePicked([i.id], e.target.checked)}
+                    aria-label={`Tick ${i.shapeName} ${i.sizeMm}mm ${i.colorName}`}
+                  />
                   {rowEditing ? (
                     <select aria-label="Category" value={rowCategory} onChange={(e) => changeRowCategory(i, Number(e.target.value))} style={rowInputStyle}>
                       <UsualOptions options={categoryChoiceList} usualIds={usualCategoryIds(usual)} recentIds={usual.lastOrder?.categoryIds} render={(c) => <option key={c.id} value={c.id}>{c.name}</option>} />

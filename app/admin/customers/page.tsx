@@ -69,7 +69,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const customerIds = (customers || []).map((customer: any) => customer.id);
   const { data: orders } = customerIds.length
     ? await fetchAllRows<{ id: number; customer_id: number; status: string; created_at: string }>((from, to) =>
-        supabaseAdmin.from('orders').select('id,customer_id,status,created_at', { count: 'exact' }).in('customer_id', customerIds).order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to))
+        supabaseAdmin.from('orders').select('id,customer_id,status,created_at', { count: 'exact' }).in('customer_id', customerIds).is('deleted_at', null).order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to))
     : { data: [] };
   const stats = new Map<number, { count: number; latest?: any }>();
   for (const order of orders || []) {
