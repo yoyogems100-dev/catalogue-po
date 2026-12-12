@@ -45,3 +45,7 @@ test('only the chosen columns change; empty and junk cells stay', () => {
   assert.deepEqual(adjustColumns(cells, [0], 25, 'whole')[0][0], '22');
   assert.deepEqual(cells[0], ['17', '19', '23', '41'], 'input not mutated');
 });
+
+test('rounding alone (no percent) rounds the chosen columns up', () => {
+  assert.deepEqual(adjustColumns([['21.3', '23.8', '28.8', '41'], ['22', '', '30.1', '61']], [0, 1, 2], 0, 'whole'), [['22', '24', '29', '41'], ['22', '', '31', '61']]);
+});
