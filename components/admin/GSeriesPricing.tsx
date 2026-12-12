@@ -8,6 +8,7 @@ import type { GSeriesGrid } from '@/lib/g-series-grid';
 import { topView } from '@/lib/three-view';
 import { todayIso } from '@/lib/price-list-options';
 import { colourMatches, searchTokens, sizeMatches } from '@/lib/price-filter';
+import { adjustColumns, parsePercent, type PriceRounding } from '@/lib/price-adjust';
 
 type SavedList = { id: number; customerName: string; priceDate: string; updatedAt: string };
 type Colour = { code: string; name: string; url: string | null };
@@ -53,6 +54,11 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
   const [colourQuery, setColourQuery] = useState('');
   const [shapeFilter, setShapeFilter] = useState('');
   const [sizeQuery, setSizeQuery] = useState('');
+  // Change by %: whole columns up or down at once (A, B, C +25%, say).
+  const [adjOpen, setAdjOpen] = useState(false);
+  const [adjCols, setAdjCols] = useState<number[]>([]);
+  const [adjPct, setAdjPct] = useState('');
+  const [adjRound, setAdjRound] = useState<PriceRounding>('exact');
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2500); return () => clearTimeout(t); }, [toast]);
 
@@ -107,6 +113,17 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
     setCells((cur) => cur.map((row, r) => (r !== ri ? row : row.map((v, c) => (c === ci ? value.replace(/[^\d.]/g, '') : v)))));
   }
 
+  function applyPercent() {
+    const pct = parsePercent(adjPct);
+    if (pct === null) { setError('Type a percent, like 25 to raise or -10 to lower.'); return; }
+    if (!adjCols.length) { setError('Tick the columns to change.'); return; }
+    setError('');
+    setCells((cur) => adjustColumns(cur, adjCols, pct, adjRound));
+    const letters = adjCols.map((ci) => data?.grid.columns[ci]?.letter).filter(Boolean).join(', ');
+    setToast(`${letters} ${pct > 0 ? '+' : ''}${pct}% on screen. Check, then Save.`);
+    setAdjOpen(false);
+  }
+
   async function save() {
     if (!data) return;
     if (badCell) { setError('Check the highlighted prices: each should be a number, or empty for “–”.'); return; }
@@ -124,7 +141,7 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'The prices could not be saved. Please retry.');
       await load(body.listId ?? null);
-      setToast(isCustomer ? (customerNames.length > 1 ? `Saved for ${customerNames.length} customers.` : `Saved ${customerName.trim()}’s prices.`) : 'Default prices saved.');
+      setToast(isCustomer ? (customerNames.length > 1 ? `Saved for ${customerNames.length} customers.` : `Saved ${customerName.trim()}’s prices.`) : 'All customers prices saved.');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -177,7 +194,7 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
             options={lists.map((l) => ({ id: l.id, name: `${l.customerName} · ${shortDate(l.priceDate)}` }))}
             value={creating ? 'all' : listId ?? 'all'}
             onChange={choose}
-            allLabel="Default prices"
+            allLabel="All customers (default)"
             leading="none"
             searchable
           />
@@ -206,8 +223,38 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
           <p className="gs-dim">{creating ? 'Starts from the default prices. Change what this customer pays, then Save.' : `Only ${data.list?.customerName}’s prices change here. Last saved ${shortDate(lists.find((l) => l.id === listId)?.updatedAt || priceDate)}.`}</p>
         </div>
       ) : (
-        <p className="gs-dim gs-default-note">Default prices — the starting point for every customer. {lists.length ? `${lists.length} customer${lists.length === 1 ? ' has' : 's have'} their own prices; pick one above.` : 'Use “+ Customer prices” to keep different prices for one buyer.'}</p>
+        <p className="gs-dim gs-default-note">All customers: the default price list, and the starting point for any customer’s own prices. {lists.length ? `${lists.length} other price list${lists.length === 1 ? '' : 's'} for chosen buyers; pick one above.` : 'Use “+ Customer prices” to keep different prices for some buyers.'}</p>
       )}
+
+      <div className="price-adjust">
+        <button type="button" className="btn-ghost" aria-expanded={adjOpen} onClick={() => setAdjOpen((o) => !o)} disabled={saving || loading}>Change by %</button>
+        {adjOpen && (
+          <div className="price-adjust-panel" role="group" aria-label="Change prices by percent">
+            <fieldset>
+              <legend>Columns</legend>
+              {grid.columns.map((c, ci) => (
+                <label key={c.id} className="price-adjust-col">
+                  <input type="checkbox" checked={adjCols.includes(ci)} onChange={(e) => setAdjCols((cur) => (e.target.checked ? [...cur, ci].sort((a, b) => a - b) : cur.filter((x) => x !== ci)))} />
+                  <b>{c.letter}</b>
+                </label>
+              ))}
+            </fieldset>
+            <label>
+              <span>Percent</span>
+              <input inputMode="decimal" value={adjPct} onChange={(e) => setAdjPct(e.target.value.replace(/[^\d.+-]/g, ''))} placeholder="25 or -10" />
+            </label>
+            <label>
+              <span>Round</span>
+              <select value={adjRound} onChange={(e) => setAdjRound(e.target.value as PriceRounding)}>
+                <option value="exact">Paise (21.25)</option>
+                <option value="whole">Whole ₹ (21)</option>
+              </select>
+            </label>
+            <button type="button" className="btn" onClick={applyPercent}>Apply</button>
+            <p className="gs-dim">Changes every size in the ticked columns of {isCustomer ? `${customerName || 'this customer'}’s prices` : 'the All customers list'}, on screen only. Nothing is saved until you press Save.</p>
+          </div>
+        )}
+      </div>
 
       <div className="price-filter" role="search" aria-label="Find in price list">
         <label>

@@ -4503,3 +4503,19 @@ tr.line-picked > td { background: #fdf6e3; }
   .line-bulk-quick { display: grid; grid-template-columns: 1fr 1fr; }
   .line-bulk-quick > .btn { grid-column: 1 / -1; order: -1; }
 }
+
+/* Change by % (Pricing, Crushed Ice G-Series) */
+.price-adjust { margin: 0 0 12px; }
+.price-adjust > .btn-ghost { min-height: 44px; }
+.price-adjust-panel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-top: 8px; padding: 12px; border: 1px solid #e8dfc4; border-radius: 10px; background: #fdf9ee; }
+.price-adjust-panel fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+.price-adjust-panel legend, .price-adjust-panel label > span { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 500; color: var(--gold); text-transform: uppercase; letter-spacing: .4px; }
+.price-adjust-col { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid #d8d5cb; border-radius: 8px; background: #fff; cursor: pointer; }
+.price-adjust-panel input:not([type=checkbox]), .price-adjust-panel select { min-height: 44px; padding: 8px 10px; font-size: 15px; border: 1px solid #d8d5cb; border-radius: 8px; background: #fff; color: var(--ink); box-sizing: border-box; width: 130px; }
+.price-adjust-panel > .btn { min-height: 44px; }
+.price-adjust-panel .gs-dim { flex-basis: 100%; margin: 0; }
+@media (max-width: 600px) {
+  .price-adjust-panel > label { flex: 1 1 40%; }
+  .price-adjust-panel input:not([type=checkbox]), .price-adjust-panel select { width: 100%; }
+  .price-adjust-panel > .btn { flex: 1 1 100%; }
+}
