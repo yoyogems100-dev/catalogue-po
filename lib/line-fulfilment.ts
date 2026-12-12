@@ -29,3 +29,40 @@ export function parseSent(value: unknown, quantity: number): number | null {
   if (!Number.isSafeInteger(n) || n < 0) return null;
   return quantity > 0 ? Math.min(n, quantity) : n;
 }
+
+// ---------------------------------------------------------------------------
+// Each line's own status (order_items.line_status), apart from the order's.
+
+export const LINE_STATUSES = ['placed', 'dispatched', 'sent'] as const;
+export type LineStatus = (typeof LINE_STATUSES)[number];
+export const LINE_STATUS_LABEL: Record<LineStatus, string> = {
+  placed: 'Placed',
+  dispatched: 'Dispatched from China',
+  sent: 'Sent to customer'
+};
+
+export function isLineStatus(value: unknown): value is LineStatus {
+  return typeof value === 'string' && (LINE_STATUSES as readonly string[]).includes(value);
+}
+
+/** A row's line status, or null before the line-status migration has run. */
+export function lineStatusOf(row: { line_status?: string | null } | null | undefined): LineStatus | null {
+  if (!row || !('line_status' in row)) return null;
+  return isLineStatus(row.line_status) ? row.line_status : 'placed';
+}
+
+/**
+ * Keeps the status and the sent amount telling the same story:
+ * fully sent means "Sent to customer"; a line marked Sent that is then
+ * set back below its quantity was at least dispatched.
+ */
+export function statusAfterSent(current: LineStatus, sent: number, quantity: number): LineStatus {
+  if (quantity > 0 && sent >= quantity) return 'sent';
+  if (current === 'sent') return 'dispatched';
+  return current;
+}
+
+/** Marking a line "Sent to customer" counts its whole quantity as sent. */
+export function sentAfterStatus(status: LineStatus, currentSent: number, quantity: number): number {
+  return status === 'sent' && quantity > 0 ? quantity : currentSent;
+}

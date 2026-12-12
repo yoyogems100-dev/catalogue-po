@@ -4486,3 +4486,20 @@ tr.line-picked > td { background: #fdf6e3; }
 }
 .line-filter .line-filter-menu > label { flex-direction: row; align-items: center; gap: 8px; }
 .line-filter .line-filter-menu > label > span { font-size: 13px; color: var(--charcoal); text-transform: none; letter-spacing: 0; }
+/* Each order line's own status (Placed / Dispatched from China / Sent to customer) and flag. */
+.line-status { min-height: 32px; padding: 4px 8px; border-radius: 999px; border: 1px solid; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 100%; }
+.line-status--placed { background: #fff6e5; color: #8a5300; border-color: #e8cf9c; }
+.line-status--dispatched { background: #e8eef8; color: #1B3A6B; border-color: #b8c7e0; }
+.line-status--sent { background: #e5f3ea; color: #1f6b3a; border-color: #b4dcc2; }
+.line-flag { min-height: 32px; padding: 4px 10px; border: 1px solid #d9d2c1; border-radius: 999px; background: #fff; color: #756e5c; font: inherit; font-size: 12px; cursor: pointer; }
+.line-flag.is-on { background: #fbe9e6; color: #a3341f; border-color: #e6b5ac; font-weight: 600; }
+.line-status-counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.line-status-count { min-height: 34px; padding: 5px 12px; border-radius: 999px; border: 1px solid; font: inherit; font-size: 12.5px; cursor: pointer; }
+.line-status-count strong { margin-left: 4px; }
+.line-status-count:disabled { opacity: 0.45; cursor: default; }
+.line-status-count.is-on { box-shadow: 0 0 0 2px var(--navy, #1B3A6B); }
+.line-status--flag { background: #fbe9e6; color: #a3341f; border-color: #e6b5ac; }
+@media (max-width: 700px) {
+  .line-bulk-quick { display: grid; grid-template-columns: 1fr 1fr; }
+  .line-bulk-quick > .btn { grid-column: 1 / -1; order: -1; }
+}

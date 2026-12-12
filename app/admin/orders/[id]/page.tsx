@@ -1,4 +1,4 @@
-import { hasFulfilmentColumns, sentOf } from '@/lib/line-fulfilment';
+import { hasFulfilmentColumns, lineStatusOf, sentOf } from '@/lib/line-fulfilment';
 import { supplierKey } from '@/lib/china-tracking';
 import { tallySuppliers } from '@/lib/tally/suppliers';
 import { adminColorLabel, fetchAdminColorCodes } from '@/lib/color-admin-codes';
@@ -171,6 +171,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise, sear
     sentQty: sentOf(it),
     needsCheck: !!it.needs_check,
     tracked: hasFulfilmentColumns(it),
+    lineStatus: lineStatusOf(it),
     note: it.note || null,
     quantity: it.quantity,
     qtyUnit: fieldOf(it.category_id).unit,

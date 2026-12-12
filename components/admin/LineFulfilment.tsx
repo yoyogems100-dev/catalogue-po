@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { balanceOf, lineState } from '@/lib/line-fulfilment';
+import { balanceOf, lineState, LINE_STATUSES, LINE_STATUS_LABEL, type LineStatus } from '@/lib/line-fulfilment';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 
@@ -14,6 +14,7 @@ export default function LineFulfilment({
   quantity,
   initialSent,
   initialCheck,
+  initialStatus = null,
   unit,
   compact = false,
   onSaved,
@@ -22,6 +23,8 @@ export default function LineFulfilment({
   quantity: number;
   initialSent: number;
   initialCheck: boolean;
+  /** The line's own status; null hides the picker (before the migration). */
+  initialStatus?: LineStatus | null;
   unit?: string | null;
   compact?: boolean;
   onSaved?: (sent: number, check: boolean) => void;
@@ -29,10 +32,11 @@ export default function LineFulfilment({
   const [sent, setSent] = useState(initialSent);
   const [draft, setDraft] = useState(String(initialSent || ''));
   const [check, setCheck] = useState(initialCheck);
+  const [status, setStatus] = useState<LineStatus | null>(initialStatus);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  async function save(patch: { sentQty?: number; needsCheck?: boolean }) {
+  async function save(patch: { sentQty?: number; needsCheck?: boolean; lineStatus?: LineStatus }) {
     setSaving(true);
     setError('');
     try {
@@ -46,6 +50,7 @@ export default function LineFulfilment({
       setSent(data.sentQty);
       setDraft(String(data.sentQty || ''));
       setCheck(data.needsCheck);
+      if (data.lineStatus) setStatus(data.lineStatus);
       onSaved?.(data.sentQty, data.needsCheck);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save');
@@ -67,7 +72,18 @@ export default function LineFulfilment({
   const left = balanceOf(quantity, sent);
   const u = unit ? ` ${unit}` : '';
   return (
-    <div className={`line-fulfil line-fulfil--${state}${compact ? ' line-fulfil--compact' : ''}`} aria-busy={saving || undefined}>
+    <div className={`line-fulfil line-fulfil--${state}${compact ? ' line-fulfil--compact' : ''}${check ? ' is-flagged' : ''}`} aria-busy={saving || undefined}>
+      {status && (
+        <select
+          className={`line-status line-status--${status}`}
+          value={status}
+          disabled={saving}
+          onChange={(e) => save({ lineStatus: e.target.value as LineStatus })}
+          aria-label="Line status"
+        >
+          {LINE_STATUSES.map((s) => <option key={s} value={s}>{LINE_STATUS_LABEL[s]}</option>)}
+        </select>
+      )}
       <label className="line-fulfil-sent">
         <span>Sent</span>
         <input
@@ -88,10 +104,16 @@ export default function LineFulfilment({
       {state !== 'sent' && quantity > 0 && (
         <button type="button" className="line-fulfil-all" disabled={saving} onClick={() => save({ sentQty: quantity })}>All sent</button>
       )}
-      <label className="line-fulfil-check" title="Flag this line to check (stock, quality, sample)">
-        <input type="checkbox" checked={check} disabled={saving} onChange={(e) => save({ needsCheck: e.target.checked })} />
-        Check
-      </label>
+      <button
+        type="button"
+        className={`line-flag${check ? ' is-on' : ''}`}
+        aria-pressed={check}
+        disabled={saving}
+        title="Flag this line to check (stock, quality, sample)"
+        onClick={() => save({ needsCheck: !check })}
+      >
+        <span aria-hidden="true">🚩</span> {check ? 'Flagged' : 'Flag'}
+      </button>
       {error && <span className="line-fulfil-error" role="alert">{error}</span>}
     </div>
   );

@@ -1,6 +1,7 @@
 'use client';
 import OrderPhotosEditor from '@/components/admin/OrderPhotosEditor';
 import LineFulfilment from '@/components/admin/LineFulfilment';
+import { LINE_STATUSES, LINE_STATUS_LABEL, type LineStatus } from '@/lib/line-fulfilment';
 import PdfPreviewDialog, { fetchPdf, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 import SpecialOrderComposer from '@/components/SpecialOrderComposer';
 import PacketWeights from '@/components/admin/PacketWeights';
@@ -39,6 +40,7 @@ type Item = {
   orderSpecs?: OrderSpecs;
   sentQty?: number;
   needsCheck?: boolean;
+  lineStatus?: LineStatus | null;
   /** False until the delivery-tracking columns exist in the database. */
   tracked?: boolean;
   note?: string | null;
@@ -953,6 +955,30 @@ export default function OrderAdminClient({
         )}
         {items.length > 0 && (
           <>
+            {items.some((i) => i.lineStatus) && (
+              <div className="line-status-counts" role="group" aria-label="Lines by status">
+                {LINE_STATUSES.map((s) => {
+                  const count = items.filter((i) => (i.lineStatus || 'placed') === s).length;
+                  const on = lineFilter.status.length === 1 && lineFilter.status[0] === s;
+                  return (
+                    <button key={s} type="button" className={`line-status-count line-status--${s}${on ? ' is-on' : ''}`} aria-pressed={on} disabled={!count && !on}
+                      onClick={() => setLineFilter({ ...lineFilter, status: on ? [] : [s] })}>
+                      {LINE_STATUS_LABEL[s]} <strong>{count}</strong>
+                    </button>
+                  );
+                })}
+                {(() => {
+                  const flagged = items.filter((i) => i.needsCheck).length;
+                  const on = lineFilter.flag.length === 1 && lineFilter.flag[0] === 'flagged';
+                  return flagged > 0 || on ? (
+                    <button type="button" className={`line-status-count line-status--flag${on ? ' is-on' : ''}`} aria-pressed={on}
+                      onClick={() => setLineFilter({ ...lineFilter, flag: on ? [] : ['flagged'] })}>
+                      🚩 Flagged <strong>{flagged}</strong>
+                    </button>
+                  ) : null;
+                })()}
+              </div>
+            )}
             <div className="line-bulk-pick">
               <label>
                 <input type="checkbox" checked={allShownPicked} onChange={(e) => togglePicked(visibleItems.map((i) => i.id), e.target.checked)} />
@@ -973,6 +999,7 @@ export default function OrderAdminClient({
                 specialQty: isRainbowStrip(i.orderSpecs) || i.orderSpecs?.kind === 'carat'
               }))}
               scopeText={targetScope}
+              statusReady={items.some((i) => i.lineStatus)}
               disabledReason={hasOpenEdits ? 'Save or cancel the lines being edited first.' : undefined}
               onDone={(message, ok) => { setToast(message); if (ok) { setJustUpdated(true); router.refresh(); } }}
             />
@@ -1071,7 +1098,7 @@ export default function OrderAdminClient({
                     <>
                       {i.quantity === 0 ? <em style={{ color: 'var(--gold)' }}>{orderQtyText(0)}</em> : orderQtyText(i.quantity, i.qtyUnit)}
                       {i.tracked && i.quantity > 0 && i.requestType !== 'Request Quotation' && (
-                        <LineFulfilment itemId={i.id} quantity={i.quantity} initialSent={i.sentQty || 0} initialCheck={!!i.needsCheck} unit={i.qtyUnit} compact />
+                        <LineFulfilment key={`${i.id}-${i.sentQty}-${i.needsCheck}-${i.lineStatus}`} itemId={i.id} quantity={i.quantity} initialSent={i.sentQty || 0} initialCheck={!!i.needsCheck} initialStatus={i.lineStatus ?? null} unit={i.qtyUnit} compact />
                       )}
                     </>
                   )}

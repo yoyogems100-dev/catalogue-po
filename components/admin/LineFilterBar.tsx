@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { isFiltered, lineFilterChoices, NO_LINE_FILTER, type FilterLine, type LineFilter } from '@/lib/line-filter';
+import { isLineStatus, LINE_STATUS_LABEL } from '@/lib/line-fulfilment';
 
 type Choice<V> = { value: V; label: string; count: number };
 
@@ -76,12 +77,15 @@ export default function LineFilterBar({
     ...c.supplier.map((s) => ({ ...s, label: supplierName(s.value) })).sort((a, b) => a.label.localeCompare(b.label))
   ];
   const active = isFiltered(filter);
-  const anyList = show(c.category.length, 'category') || show(c.shape.length, 'shape') || show(c.size.length, 'size') || show(c.color.length, 'color') || show(supplierChoices.length, 'supplier');
+  const statusChoices = c.status.map((s) => ({ ...s, label: isLineStatus(s.value) ? LINE_STATUS_LABEL[s.value] : s.value }));
+  const anyList = show(statusChoices.length, 'status') || show(c.flag.length, 'flag') || show(c.category.length, 'category') || show(c.shape.length, 'shape') || show(c.size.length, 'size') || show(c.color.length, 'color') || show(supplierChoices.length, 'supplier');
   if (!anyList) return null;
 
   return (
     <div className="line-filter" role="group" aria-label="Filter lines">
       <span className="line-filter-title">Filter lines <small>— tick one or more in each list</small></span>
+      {show(statusChoices.length, 'status') && <PickList title="Line status" choices={statusChoices} picked={filter.status} onChange={(status) => set({ status })} />}
+      {show(c.flag.length, 'flag') && <PickList title="Flag" choices={c.flag} picked={filter.flag} onChange={(flag) => set({ flag })} />}
       {show(supplierChoices.length, 'supplier') && <PickList title="Supplier" choices={supplierChoices} picked={filter.supplier} onChange={(supplier) => set({ supplier })} />}
       {show(c.category.length, 'category') && <PickList title="Category" choices={c.category} picked={filter.category} onChange={(category) => set({ category })} />}
       {show(c.shape.length, 'shape') && <PickList title="Shape" choices={c.shape} picked={filter.shape} onChange={(shape) => set({ shape })} />}

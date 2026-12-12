@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { confirmAction } from '@/components/admin/AdminDialogs';
+import { LINE_STATUSES, LINE_STATUS_LABEL, type LineStatus } from '@/lib/line-fulfilment';
 
 export type BulkLine = {
   id: number;
@@ -25,44 +26,56 @@ export default function LineBulkUpdate({
   targets,
   scopeText,
   disabledReason,
+  statusReady = false,
   onDone,
 }: {
   orderId: number;
   targets: BulkLine[];
   scopeText: string;
   disabledReason?: string;
+  /** Lines carry a status (the line-status migration has run). */
+  statusReady?: boolean;
   onDone: (message: string, ok: boolean) => void;
 }) {
   const [qty, setQty] = useState(keep);
   const [sent, setSent] = useState<'' | 'all' | 'none' | 'set'>(keep);
   const [sentValue, setSentValue] = useState('');
   const [check, setCheck] = useState<'' | 'on' | 'off'>(keep);
+  const [status, setStatus] = useState<'' | LineStatus>(keep);
   const [sp, setSp] = useState('');
   const [cp, setCp] = useState('');
   const [saving, setSaving] = useState(false);
 
   const n = targets.length;
   const lineWord = `${n} line${n === 1 ? '' : 's'}`;
-  const anything = qty !== '' || sent !== '' || check !== '' || sp.trim() !== '' || cp.trim() !== '';
+  const anything = qty !== '' || sent !== '' || check !== '' || status !== '' || sp.trim() !== '' || cp.trim() !== '';
   const priceOk = (v: string) => v.trim() === '' || /^\d+(\.\d+)?$/.test(v.trim());
 
   function reset() {
-    setQty(keep); setSent(keep); setSentValue(''); setCheck(keep); setSp(''); setCp('');
+    setQty(keep); setSent(keep); setSentValue(''); setCheck(keep); setStatus(keep); setSp(''); setCp('');
   }
 
-  // One tap: every chosen line fully sent, or back to nothing sent.
-  async function quickSent(kind: 'all' | 'none') {
+  // One tap on every chosen line: sent / not sent / dispatched / flag.
+  const QUICK = {
+    all: { ask: `Mark ${lineWord} as sent to the customer (fully sent)?`, label: 'Mark sent', body: { sentQty: 'all' }, done: `${lineWord} marked as sent.` },
+    none: { ask: `Mark ${lineWord} as not sent?`, label: 'Mark not sent', body: { sentQty: 0 }, done: `${lineWord} marked as not sent.` },
+    dispatched: { ask: `Mark ${lineWord} as dispatched from China?`, label: 'Mark dispatched', body: { lineStatus: 'dispatched' }, done: `${lineWord} marked as dispatched.` },
+    flag: { ask: `Flag ${lineWord}?`, label: 'Flag', body: { needsCheck: true }, done: `${lineWord} flagged.` },
+    unflag: { ask: `Remove the flag from ${lineWord}?`, label: 'Remove flag', body: { needsCheck: false }, done: `Flag removed from ${lineWord}.` }
+  } as const;
+  async function quickSent(kind: keyof typeof QUICK) {
     if (!n || saving) return;
-    if (!(await confirmAction(kind === 'all' ? `Mark ${lineWord} as fully sent?` : `Mark ${lineWord} as not sent?`, { label: kind === 'all' ? 'Mark sent' : 'Mark not sent' }))) return;
+    const q = QUICK[kind];
+    if (!(await confirmAction(q.ask, { label: q.label }))) return;
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/orders/${orderId}/prices`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fulfilment: { itemIds: targets.map((t) => t.id), sentQty: kind === 'all' ? 'all' : 0 } })
+        body: JSON.stringify({ fulfilment: { itemIds: targets.map((t) => t.id), ...q.body } })
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { onDone(d.error || 'Could not save. Review the lines and retry.', false); return; }
-      onDone(kind === 'all' ? `${lineWord} marked as sent.` : `${lineWord} marked as not sent.`, true);
+      onDone(q.done, true);
     } catch {
       onDone('Connection failed. Please check the lines before retrying.', false);
     } finally {
@@ -81,8 +94,9 @@ export default function LineBulkUpdate({
     if (sent === 'all') parts.push('all sent');
     if (sent === 'none') parts.push('nothing sent');
     if (sent === 'set') parts.push(`sent ${Number(sentValue).toLocaleString('en-IN')} (never more than a line's quantity)`);
-    if (check === 'on') parts.push('flag to check');
-    if (check === 'off') parts.push('clear the check flag');
+    if (status) parts.push(`status “${LINE_STATUS_LABEL[status]}”`);
+    if (check === 'on') parts.push('flag');
+    if (check === 'off') parts.push('remove the flag');
     if (cp.trim()) parts.push(`CP ₹${cp.trim()}`);
     if (sp.trim()) parts.push(`SP ${sp.trim()}`);
     if (!(await confirmAction(`Update ${lineWord}: ${parts.join(', ')}?${skippedQty ? ` ${skippedQty} strip/carat line${skippedQty === 1 ? '' : 's'} keep their quantity.` : ''}`, { label: `Update ${lineWord}` }))) return;
@@ -98,13 +112,14 @@ export default function LineBulkUpdate({
         });
         if (!res.ok) { const d = await res.json().catch(() => ({})); onDone(d.error || 'Quantities could not be saved. Nothing was changed.', false); return; }
       }
-      if (sent !== '' || check !== '') {
+      if (sent !== '' || check !== '' || status !== '') {
         const res = await fetch(`/api/admin/orders/${orderId}/prices`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ fulfilment: {
             itemIds: ids,
             ...(sent === 'all' ? { sentQty: 'all' } : sent === 'none' ? { sentQty: 0 } : sent === 'set' ? { sentQty: Number(sentValue) } : {}),
-            ...(check !== '' ? { needsCheck: check === 'on' } : {})
+            ...(check !== '' ? { needsCheck: check === 'on' } : {}),
+            ...(status !== '' ? { lineStatus: status } : {})
           } })
         });
         if (!res.ok) { const d = await res.json().catch(() => ({})); onDone(d.error || 'Sent amounts could not be saved. Review the lines and retry.', false); return; }
@@ -135,8 +150,11 @@ export default function LineBulkUpdate({
     <div className="line-bulk" role="group" aria-label="Update lines">
       <span className="line-bulk-title">Update {scopeText}</span>
       <div className="line-bulk-quick">
+        {statusReady && <button type="button" className="btn-ghost" disabled={off} onClick={() => quickSent('dispatched')}>Mark dispatched</button>}
         <button type="button" className="btn" disabled={off} onClick={() => quickSent('all')}>✓ Mark all sent</button>
         <button type="button" className="btn-ghost" disabled={off} onClick={() => quickSent('none')}>Mark not sent</button>
+        <button type="button" className="btn-ghost" disabled={off} onClick={() => quickSent('flag')}>🚩 Flag</button>
+        <button type="button" className="btn-ghost" disabled={off} onClick={() => quickSent('unflag')}>Remove flag</button>
       </div>
       <label><span>Qty</span>
         <input type="text" inputMode="numeric" value={qty} placeholder="Keep" disabled={off} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} aria-label="Set quantity" />
@@ -154,11 +172,19 @@ export default function LineBulkUpdate({
           <input type="text" inputMode="numeric" value={sentValue} placeholder="0" disabled={off} onChange={(e) => setSentValue(e.target.value.replace(/\D/g, ''))} aria-label="Amount sent" />
         </label>
       )}
-      <label><span>Check</span>
-        <select value={check} disabled={off} onChange={(e) => setCheck(e.target.value as typeof check)} aria-label="Check flag">
+      {statusReady && (
+        <label><span>Status</span>
+          <select value={status} disabled={off} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Set line status">
+            <option value="">Keep</option>
+            {LINE_STATUSES.map((s) => <option key={s} value={s}>{LINE_STATUS_LABEL[s]}</option>)}
+          </select>
+        </label>
+      )}
+      <label><span>Flag</span>
+        <select value={check} disabled={off} onChange={(e) => setCheck(e.target.value as typeof check)} aria-label="Flag">
           <option value="">Keep</option>
-          <option value="on">Flag</option>
-          <option value="off">Clear</option>
+          <option value="on">🚩 Flag</option>
+          <option value="off">Remove</option>
         </select>
       </label>
       <label><span>CP (₹)</span>

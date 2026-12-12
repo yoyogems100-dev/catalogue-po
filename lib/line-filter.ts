@@ -11,6 +11,9 @@ export type FilterLine = {
   colorId: number | null;
   colorName: string;
   supplierId: number | null;
+  /** The line's own status, when the order page knows it. */
+  lineStatus?: string | null;
+  needsCheck?: boolean;
 };
 
 /**
@@ -23,14 +26,16 @@ export type LineFilter = {
   size: string[];
   color: number[];
   supplier: (number | 'none')[];
+  status: string[];
+  flag: ('flagged' | 'unflagged')[];
 };
 
 export type FilterKey = keyof LineFilter;
 
-export const NO_LINE_FILTER: LineFilter = { category: [], shape: [], size: [], color: [], supplier: [] };
+export const NO_LINE_FILTER: LineFilter = { category: [], shape: [], size: [], color: [], supplier: [], status: [], flag: [] };
 
 export function isFiltered(f: LineFilter): boolean {
-  return f.category.length > 0 || f.shape.length > 0 || f.size.length > 0 || f.color.length > 0 || f.supplier.length > 0;
+  return f.category.length > 0 || f.shape.length > 0 || f.size.length > 0 || f.color.length > 0 || f.supplier.length > 0 || f.status.length > 0 || f.flag.length > 0;
 }
 
 function keep(line: FilterLine, f: LineFilter, skip?: FilterKey): boolean {
@@ -41,6 +46,8 @@ function keep(line: FilterLine, f: LineFilter, skip?: FilterKey): boolean {
   if (skip !== 'supplier' && f.supplier.length) {
     if (!(line.supplierId ? f.supplier.includes(line.supplierId) : f.supplier.includes('none'))) return false;
   }
+  if (skip !== 'status' && f.status.length && !f.status.includes(line.lineStatus || 'placed')) return false;
+  if (skip !== 'flag' && f.flag.length && !f.flag.includes(line.needsCheck ? 'flagged' : 'unflagged')) return false;
   return true;
 }
 
@@ -62,6 +69,9 @@ export type FilterChoices = {
   /** Supplier ids on the lines (names come from the caller), plus how many lines have none. */
   supplier: { value: number; count: number }[];
   noSupplier: number;
+  /** Line status values present (only when lines carry a status). */
+  status: { value: string; count: number }[];
+  flag: { value: 'flagged' | 'unflagged'; label: string; count: number }[];
 };
 
 // Each list holds only values found in lines that pass the *other* filters,
@@ -90,6 +100,20 @@ export function lineFilterChoices(lines: FilterLine[], f: LineFilter): FilterCho
     size: tally('size', (l) => l.sizeMm, (l) => l.sizeMm).sort((a, b) => sizeOrder(a.value, b.value)),
     color: byLabel(tally('color', (l) => l.colorId, (l) => l.colorName)),
     supplier: [...supplierCounts.entries()].map(([value, count]) => ({ value, count })),
-    noSupplier: supplierLines.filter((l) => !l.supplierId).length
+    noSupplier: supplierLines.filter((l) => !l.supplierId).length,
+    status: (() => {
+      const order = ['placed', 'dispatched', 'sent'];
+      const counts = new Map<string, number>();
+      for (const l of lines) if (l.lineStatus !== undefined && l.lineStatus !== null && keep(l, f, 'status')) counts.set(l.lineStatus, (counts.get(l.lineStatus) || 0) + 1);
+      return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => order.indexOf(a.value) - order.indexOf(b.value));
+    })(),
+    flag: (() => {
+      const on = lines.filter((l) => l.needsCheck !== undefined && keep(l, f, 'flag'));
+      const flagged = on.filter((l) => l.needsCheck).length;
+      return [
+        ...(flagged ? [{ value: 'flagged' as const, label: '🚩 Flagged', count: flagged }] : []),
+        ...(on.length - flagged ? [{ value: 'unflagged' as const, label: 'Not flagged', count: on.length - flagged }] : [])
+      ];
+    })()
   };
 }
