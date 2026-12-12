@@ -175,6 +175,10 @@ footer img{height:38px; width:auto}
   .ccard .m{font-size:11px} .ccard .m b{display:none}
   .bar{position:static}
 }
+.introbtns{display:flex; gap:18px; align-items:center; flex-wrap:wrap}
+.sharebtn[hidden]{display:none}
+.sharebtn{background:none; border:1px solid var(--navy); border-radius:999px; padding:5px 14px; color:var(--navy); cursor:pointer; font:inherit; font-size:13px; display:inline-flex; gap:6px; align-items:center}
+.sharebtn:hover{background:var(--navy); color:#fff}
 .back{align-self:flex-start; background:none; border:0; padding:4px 0; color:var(--navy); cursor:pointer; font:inherit; font-size:13px; text-decoration:underline; text-underline-offset:3px}
 .meta{flex-wrap:wrap}
 .seltools{display:flex; gap:10px; align-items:center; margin-left:auto}
@@ -240,7 +244,7 @@ body.selecting main{padding-bottom:80px}
   <div class="eyebrow" id="iEye">Bracelet Collection</div>
   <h1 id="iTitle">Bracelet Collection</h1>
   <p id="iText">Choose a category to see every colour, or search all styles by name, colour or code.</p>
-  <button class="back" id="back" hidden>&larr; All Accessories</button>
+  <div class="introbtns"><button class="back" id="back" hidden>&larr; All Accessories</button><button type="button" class="sharebtn" id="shareCat" hidden aria-label="Share a link to this category"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Share this category</button></div>
   <div class="tabs" id="tabs" role="group" aria-label="Category"></div>
 </section>
 
@@ -2516,7 +2520,7 @@ function kick(){ const h = innerHeight + 900; document.querySelectorAll(".card[d
 let kickT = 0; addEventListener("scroll", () => { if(!kickT) kickT = requestAnimationFrame(() => { kickT = 0; kick() }) }, {passive: true}); addEventListener("resize", kick);
 const thumb = (p,k) => { const f = FILES[`${p.sku}/${k}`]; return f ? "t/" + f.replace(/\.\w+$/, ".webp") : BLANK };
 const $ = id => document.getElementById(id);
-const st = {cat:"", q:"", fam:"", style:"", sort:"look", flat:false};
+const st = {cat:"", q:"", fam:"", style:"", sort:"look", flat:false, ser:""};
 try{ const v = localStorage.getItem("yoyo-view"); if(v === "asc" || v === "desc") st.sort = v }catch(_){}
 
 /* Sort by number: series number for categories (Y-1, Y-12 ... Y-95; lettered series like Y-X, Y-Y after the numbers), then the style's own number */
@@ -2548,7 +2552,7 @@ const starBtn = (kind, key, label, on) => `<button type="button" class="star${on
 
 const hay = p => [CAT[p.cat].name, CAT[p.cat].series, GNAME[grpOf(CAT[p.cat])], p.sku, p.sku.replace("-",""), p.code, p.name, p.style, ...p.colours, ...p.fam.map(f => FAM[f])].join(" ").toLowerCase();
 const hit = (p,q) => { q = q.trim().toLowerCase(); return !q || q.split(/\s+/).every(t => hay(p).includes(t)) };
-const shown = () => P.filter(p => (!st.cat || p.cat === st.cat) && hit(p, st.q) && (!st.fam || p.fam.includes(st.fam)) && (!st.style || p.style === st.style));
+const shown = () => P.filter(p => (!st.cat || p.cat === st.cat) && (!st.ser || CAT[p.cat].series === st.ser) && hit(p, st.q) && (!st.fam || p.fam.includes(st.fam)) && (!st.style || p.style === st.style));
 
 /* Category tabs */
 function drawTabs(){
@@ -2557,9 +2561,9 @@ function drawTabs(){
   const c = CAT[st.cat];
   $("iEye").textContent = c ? `Series ${c.series}` : `${CATS.length} categories · ${P.length} styles`;
   $("iTitle").textContent = c ? c.name : PAGE_TITLE;
-  $("iText").textContent = c ? c.text : PAGE_INTRO; $("back").hidden = false; $("back").innerHTML = c ? "&larr; All Accessories" : "&larr; All categories"; $("hero").hidden = !!c; $("tabs").hidden = true;
+  $("iText").textContent = c ? c.text : PAGE_INTRO; $("back").hidden = false; $("back").innerHTML = c ? "&larr; All Accessories" : "&larr; All categories"; $("shareCat").hidden = !c; $("hero").hidden = !!c; $("tabs").hidden = true;
 }
-$("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if(!b) return; st.cat = b.dataset.c; drawTabs(); render(); try{ localStorage.setItem("yoyo-cat", st.cat) }catch(_){} });
+$("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if(!b) return; st.cat = b.dataset.c; setHash(slugOf(st.cat)); drawTabs(); render(); try{ localStorage.setItem("yoyo-cat", st.cat) }catch(_){} });
 
 $("fam").insertAdjacentHTML("beforeend", Object.entries(FAM).map(([k,v]) => `<option value="${k}">${v}</option>`).join(""));
 $("fam").addEventListener("change", e => { st.fam = e.target.value; render() });
@@ -2568,7 +2572,7 @@ $("sort").value = st.sort;
 { const mx = Math.max(...CATS.map(c => numOf(c.series)).filter(isFinite)); $("sort").options[1].text = `View: Y-1 to Y-${mx}`; $("sort").options[2].text = `View: Y-${mx} to Y-1` }
 $("sort").addEventListener("change", e => { st.sort = e.target.value; try{ localStorage.setItem("yoyo-view", st.sort) }catch(_){}; render() });
 $("q").addEventListener("input", e => { st.q = e.target.value; st.flat = false; render() });
-$("clear").addEventListener("click", () => { st.q = st.fam = st.style = ""; st.flat = false; $("q").value = ""; $("fam").value = ""; $("style").value = ""; render() });
+$("clear").addEventListener("click", () => { st.q = st.fam = st.style = st.ser = ""; setHash(slugOf(st.cat)); st.flat = false; $("q").value = ""; $("fam").value = ""; $("style").value = ""; render() });
 
 const card = p => { const v = viewsOf(p); return `<div class="cw">
   <button class="card facet${SEL.has(p.sku) ? " sel" : ""}" data-i="${P.indexOf(p)}"${p.b ? ` data-b="${p.cat}"` : ""} aria-label="${p.name}, ${p.code}, ${CAT[p.cat].name}">
@@ -2615,7 +2619,7 @@ function sendWA(){
   window.open(`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
 function render(){
-  const v = shown(), active = st.q.trim() || st.fam || st.style;
+  const v = shown(), active = st.q.trim() || st.fam || st.style || st.ser;
   const nc = k => `${k} ${k === 1 ? "category" : "categories"}`, ns = k => `${k} ${k === 1 ? "style" : "styles"}`;
   /* Categories split into shop sections (leather, metal, cord, cuffs, necklaces); on a search only the categories with matches show */
   const sections = (cs, hits) => st.sort !== "look" ? `<section class="section"><div class="sec-head first"><h2>${st.sort === "asc" ? "All categories, Y-1 upwards" : "All categories, highest Y first"}</h2><span>${nc(cs.length)}</span></div><div class="cgrid">${cs.map(c => ccard(c, hits && hits[c.id])).join("")}</div></section>` : GROUPS.map(([g, name, sub]) => [g, name, sub, cs.filter(c => grpOf(c) === g)]).filter(x => x[3].length)
@@ -2659,11 +2663,34 @@ function render(){
   $("clear").hidden = !active;
   selUI();
 }
+/* Category links: unique series -> #Y-5; shared series -> #Y-31-braided-gold-clasp */
+const slugify = t => String(t).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const normSer = t => String(t).toUpperCase().replace(/\s+/g, "").replace(/^Y-?/, "Y-");
+function slugOf(id){
+  const c = CAT[id]; if(!c) return "";
+  const same = CATS.filter(x => x.series === c.series);
+  return same.length > 1 ? `${c.series}-${slugify(c.name)}` : c.series;
+}
+function catFromSlug(h){
+  if(!h) return {};
+  if(CAT[h]) return {cat: h};
+  const low = h.toLowerCase();
+  const exact = CATS.find(c => slugOf(c.id).toLowerCase() === low); if(exact) return {cat: exact.id};
+  /* bare series, or a series whose card was renamed since the link was sent */
+  const ser = CATS.map(c => c.series).filter(s => low === s.toLowerCase() || normSer(h) === normSer(s) || low.startsWith(s.toLowerCase() + "-")).sort((a, b) => b.length - a.length)[0];
+  if(!ser) return {};
+  const same = CATS.filter(c => c.series === ser);
+  return same.length === 1 ? {cat: same[0].id} : {ser};
+}
+let lastHash = location.hash.slice(1);
+function setHash(slug){ lastHash = slug; history.replaceState(null, "", slug ? "#" + slug : location.pathname + location.search) }
+/* The trade page (/po/accessories) needs a login; shared links go to the open page (/accessories) */
+function shareURL(){ const path = location.pathname.replace(/^\/po\/accessories/, "/accessories"); return location.origin + path + "#" + slugOf(st.cat) }
 /* Going back to all categories returns to the spot on the page you left, not the top */
 let landY = null;
 function goCat(id){
   if(!st.cat && id) landY = scrollY;
-  st.cat = id; drawTabs(); render(); try{ localStorage.setItem("yoyo-cat", st.cat) }catch(_){}
+  st.cat = id; st.ser = ""; setHash(slugOf(id)); drawTabs(); render(); try{ localStorage.setItem("yoyo-cat", st.cat) }catch(_){}
   if(!id && landY != null){ const y = landY; landY = null; scrollTo(0, y); requestAnimationFrame(() => scrollTo(0, y)); return }
   document.querySelector(".intro").scrollIntoView({block:"start"});
 }
@@ -2727,7 +2754,7 @@ function openV(i, v = 0){
 }
 function step(d){ const p = P[cur], sib = sortP(P.filter(q => q.cat === p.cat)), n = sib[(sib.indexOf(p) + d + sib.length) % sib.length]; openV(P.indexOf(n), vi) }
 function setV(n){ vi = n; const p = P[cur], V = viewsOf(p); unzoom(); $("sImg").src = img(p, V[n][0]); $("sImg").alt = `${p.name}, ${V[n][1].toLowerCase()}`; [...$("views").children].forEach((b,k) => b.setAttribute("aria-current", k === n)) }
-function closeV(){ $("viewer").hidden = true; document.body.style.overflow = ""; history.replaceState(null, "", location.pathname + location.search); if(back) back.focus({preventScroll:true}) }
+function closeV(){ $("viewer").hidden = true; document.body.style.overflow = ""; setHash(slugOf(st.cat)); if(back) back.focus({preventScroll:true}) }
 $("views").addEventListener("click", e => { const b = e.target.closest(".view"); if(b) setV(+b.dataset.v) });
 $("vPrev").addEventListener("click", () => step(-1)); $("vNext").addEventListener("click", () => step(1));
 $("vClose").addEventListener("click", closeV);
@@ -2756,8 +2783,25 @@ stage.addEventListener("pointerleave", e => { if(e.pointerType === "mouse") unzo
 stage.addEventListener("click", e => { if(matchMedia("(hover:none)").matches) z ? unzoom() : zin(e) });
 
 /* Start: #Y32-04 opens that item; #braided / #mesh / #cord opens a category */
-const h = location.hash.slice(1);
-if(CAT[h]) st.cat = h;
-drawTabs(); render();
-const hi = P.findIndex(p => p.sku === h); if(hi >= 0) openV(hi);
+/* Shareable links: #Y-5 opens Y-5; a series with several cards (Y-31) shows just those cards, and each card has its own #Y-31-<name> link */
+function fromHash(){
+  let h = decodeURIComponent(location.hash.slice(1)).trim();
+  const hi = P.findIndex(p => p.sku.toLowerCase() === h.toLowerCase());
+  const r = hi >= 0 ? {cat: ""} : catFromSlug(h);
+  st.cat = r.cat || ""; st.ser = r.ser || "";
+  drawTabs(); render();
+  if(hi >= 0) openV(hi); else if(st.cat) setHash(slugOf(st.cat));
+}
+fromHash();
+addEventListener("hashchange", () => { if(location.hash.slice(1) === lastHash) return; if(!$("viewer").hidden) { $("viewer").hidden = true; document.body.style.overflow = "" } fromHash(); scrollTo(0, 0) });
+$("shareCat").addEventListener("click", async () => {
+  const c = CAT[st.cat]; if(!c) return;
+  const url = shareURL(), title = `YOYO GEMS ${c.series} ${c.name}`;
+  if(navigator.share && matchMedia("(hover:none)").matches){ try{ await navigator.share({title, text: title, url}); return }catch(e){ if(e && e.name === "AbortError") return } }
+  const short = url.replace(/^https?:\/\//, "");
+  let ok = false;
+  try{ await navigator.clipboard.writeText(url); ok = true }catch(_){}
+  if(!ok){ const t = document.createElement("textarea"); t.value = url; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;opacity:0;top:0"; document.body.appendChild(t); t.select(); try{ ok = document.execCommand("copy") }catch(_){} t.remove() }
+  toast(ok ? "Link copied: " + short : "Copy this link: " + short);
+});
 </script>
