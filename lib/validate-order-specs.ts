@@ -1,13 +1,14 @@
 import {supabaseAdmin} from './supabase-admin';
 import {ANY_CATEGORY_ID} from './cart-storage';
-import {specialCategory,validLineQuantity,type OrderSpecs} from './order-specs';
-import {parseCategoryQualities,parseShapeQualities,lineQualities,QUALITIES_SETTING_KEY,SHAPE_QUALITIES_SETTING_KEY,type CategoryQualities,type ShapeQualities} from './qualities';
+import {specialCategory,validLineQuantity,gradeSpec,optionSpec,type OrderSpecs} from './order-specs';
+import {parseCategoryQualities,parseShapeQualities,lineQualities,QUALITIES_SETTING_KEY,SHAPE_QUALITIES_SETTING_KEY,TYPES_SETTING_KEY,parseCategoryTypes,typesFor,type CategoryQualities,type ShapeQualities} from './qualities';
 // Canonicalize only the two scoped category configurations before any order writes.
 export async function validateOrderSpecs<T extends {categoryId:number;shapeId:number;sizeId:number|null;colorId:number|null;qty:number;orderSpecs?:OrderSpecs|null}>(items:T[], database:any=supabaseAdmin, options:{allowQtyLater?:boolean}={}):Promise<T[]> {
  const result:T[]=[];
  // The qualities each category offers, read once and only if a line has one.
  let qualities:CategoryQualities|null=null;
  let shapeQualities:ShapeQualities|null=null;
+ let types:CategoryQualities|null=null;
  for(const item of items) {
   // A Quick Order line with the stone left to the team: a real shape, a size
   // of that shape and a real colour, and no stone-specific options.
@@ -39,7 +40,20 @@ export async function validateOrderSpecs<T extends {categoryId:number;shapeId:nu
    // A quality grade is the one spec an ordinary category can carry, and only
    // one of the grades that category offers. It stays optional so older
    // screens that don't ask for it (admin order builder, order edits) still work.
-   let canonical:OrderSpecs|undefined;
+   let canonical:OrderSpecs|null|undefined;
+   // Qualities and types, read once and only if a line needs them.
+   const loadOptions=async()=>{
+    if(qualities&&shapeQualities&&types)return;
+    const [row,shapeRow,typeRow]=await Promise.all([
+     database.from('settings').select('value').eq('key',QUALITIES_SETTING_KEY).maybeSingle(),
+     database.from('settings').select('value').eq('key',SHAPE_QUALITIES_SETTING_KEY).maybeSingle(),
+     database.from('settings').select('value').eq('key',TYPES_SETTING_KEY).maybeSingle()
+    ]);
+    if(row.error||shapeRow.error||typeRow.error)throw Error('Could not validate category options. Please retry.');
+    qualities=parseCategoryQualities(row.data?.value);
+    shapeQualities=parseShapeQualities(shapeRow.data?.value);
+    types=parseCategoryTypes(typeRow.data?.value);
+   };
    if(item.orderSpecs) {
     const spec=item.orderSpecs as any;
     if(spec?.kind==='carat') {
@@ -49,19 +63,21 @@ export async function validateOrderSpecs<T extends {categoryId:number;shapeId:nu
      if(!rate?.data?.pcs_per_ct||rate.data.pcs_per_ct!==spec.pcsPerCt)throw Error('The carat conversion for this size has changed. Please add the line again.');
      canonical={kind:'carat',pcsPerCt:spec.pcsPerCt};
     } else {
-     if(spec?.kind==='grade'&&!qualities) {
-      const [row,shapeRow]=await Promise.all([
-       database.from('settings').select('value').eq('key',QUALITIES_SETTING_KEY).maybeSingle(),
-       database.from('settings').select('value').eq('key',SHAPE_QUALITIES_SETTING_KEY).maybeSingle()
-      ]);
-      if(row.error||shapeRow.error)throw Error('Could not validate category options. Please retry.');
-      qualities=parseCategoryQualities(row.data?.value);
-      shapeQualities=parseShapeQualities(shapeRow.data?.value);
-     }
+     if(spec?.kind!=='grade')throw Error('This quality is not offered for this category. Please choose the quality again.');
+     await loadOptions();
+     const grade=typeof spec.grade==='string'&&spec.grade?spec.grade:null;
+     const type=typeof spec.type==='string'&&spec.type?spec.type:null;
      // A shape/cut's own list (Green OSP HW: 3A / AA) replaces its category's.
-     if(spec?.kind!=='grade'||!lineQualities(qualities,shapeQualities,item.categoryId,item.shapeId).includes(spec.grade))throw Error('This quality is not offered for this category. Please choose the quality again.');
-     canonical={kind:'grade',grade:spec.grade};
+     if(grade&&!lineQualities(qualities,shapeQualities,item.categoryId,item.shapeId).includes(grade))throw Error('This quality is not offered for this category. Please choose the quality again.');
+     const offered=typesFor(types,item.categoryId);
+     if(type&&!offered.includes(type))throw Error('This type is not offered for this category. Please choose the type again.');
+     // A line without a type (Quick Order, voice, paste, admin) is the default: the first type.
+     canonical=optionSpec(grade,type||offered[0])??null;
     }
+   } else {
+    await loadOptions();
+    const offered=typesFor(types,item.categoryId);
+    if(offered.length)canonical=gradeSpec(null,offered[0]);
    }
    // Every other category (everything but Moissanite/Rainbow Corundum/Hole
    // Punched, handled above) previously skipped verification entirely -- a
@@ -91,7 +107,7 @@ export async function validateOrderSpecs<T extends {categoryId:number;shapeId:nu
      if(listed.data?.length)throw Error('This shape and size is not offered in the chosen material. Please choose again.');
     }
    }
-   result.push(canonical?{...item,orderSpecs:canonical}:item);continue;
+   result.push(canonical!==undefined?{...item,orderSpecs:canonical}:item);continue;
   }
   const spec=item.orderSpecs;
   if(!spec||spec.kind!==kind)throw Error('Choose the strip or drill options for this category before submitting.');

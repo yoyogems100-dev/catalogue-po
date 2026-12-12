@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { QUALITY_MAX_LENGTH } from '@/lib/qualities';
+import { QUALITY_MAX_LENGTH, RUBY_TYPES } from '@/lib/qualities';
 
 type Shape = { id: number; name: string };
 
@@ -13,10 +13,12 @@ type Shape = { id: number; name: string };
 //
 // A shape/cut can have its own list instead (Nano's Green OSP HW: 3A / AA),
 // which buyers see only while that shape/cut is picked, starting on its first.
-export default function CategoryQualityBar({ categoryId, initial, known, shapes = [], shapeInitial = {} }: {
+export default function CategoryQualityBar({ categoryId, initial, known, shapes = [], shapeInitial = {}, types = [] }: {
   categoryId: number;
   initial: string[];
   known: string[];
+  /** Types within the category (Ruby: TSP, OSP, Chatam...), default first. */
+  types?: string[];
   shapes?: Shape[];
   shapeInitial?: Record<number, string[]>;
 }) {
@@ -24,9 +26,9 @@ export default function CategoryQualityBar({ categoryId, initial, known, shapes 
   const [shapeIds, setShapeIds] = useState<number[]>(() => shapes.filter((s) => shapeInitial[s.id]?.length).map((s) => s.id));
   const [picking, setPicking] = useState(false);
 
-  async function save(next: string[], shapeId?: number): Promise<string[] | string> {
+  async function save(next: string[], shapeId?: number, asTypes = false): Promise<string[] | string> {
     const res = await fetch(`/api/admin/categories/${categoryId}/qualities`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qualities: next, ...(shapeId ? { shapeId } : {}) })
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(asTypes ? { types: next } : { qualities: next, ...(shapeId ? { shapeId } : {}) })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return data.error || 'Could not save -- try again.';
@@ -38,6 +40,16 @@ export default function CategoryQualityBar({ categoryId, initial, known, shapes 
 
   return (
     <>
+      {types.length > 0 && <QualityChips
+        label="Type"
+        noun="type"
+        initial={types}
+        known={RUBY_TYPES}
+        empty="No type field — buyers don’t choose one"
+        hint="First is the default"
+        removePrompt={(t) => `Stop offering “${t}” for this category? Past orders keep it.`}
+        onSave={(next) => save(next, undefined, true)}
+      />}
       <QualityChips
         label="Quality"
         initial={initial}
@@ -84,8 +96,9 @@ export default function CategoryQualityBar({ categoryId, initial, known, shapes 
   );
 }
 
-function QualityChips({ label, initial, known, empty, hint, removePrompt, onSave }: {
+function QualityChips({ label, noun = 'quality', initial, known, empty, hint, removePrompt, onSave }: {
   label: string;
+  noun?: string;
   initial: string[];
   known: string[];
   empty: string;
@@ -125,12 +138,12 @@ function QualityChips({ label, initial, known, empty, hint, removePrompt, onSave
   }
 
   return (
-    <section className="cat-tag-bar cat-quality-bar" aria-label={`Qualities: ${label}`}>
+    <section className="cat-tag-bar cat-quality-bar" aria-label={`${noun === 'quality' ? 'Qualities' : 'Types'}: ${label}`}>
       <span className="cat-tag-bar-label">{label}</span>
       {qualities.map((q) => (
         <span key={q} className="tag-chip cat-tag-chip">
           {q}
-          <button type="button" className="cat-tag-x" aria-label={`Remove quality ${q}`} disabled={busy} onClick={() => remove(q)}>&times;</button>
+          <button type="button" className="cat-tag-x" aria-label={`Remove ${noun} ${q}`} disabled={busy} onClick={() => remove(q)}>&times;</button>
         </span>
       ))}
       {adding ? (
@@ -140,8 +153,8 @@ function QualityChips({ label, initial, known, empty, hint, removePrompt, onSave
           ))}
           <form className="cat-tag-add" onSubmit={(e) => { e.preventDefault(); add(typed); }}>
             <input
-              type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="New quality"
-              aria-label="New quality" maxLength={QUALITY_MAX_LENGTH}
+              type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`New ${noun}`}
+              aria-label={`New ${noun}`} maxLength={QUALITY_MAX_LENGTH}
               onKeyDown={(e) => { if (e.key === 'Escape') setAdding(false); }}
             />
             <button type="submit" className="btn" disabled={busy || !typed.trim()}>{busy ? 'Saving…' : 'Add'}</button>
@@ -149,7 +162,7 @@ function QualityChips({ label, initial, known, empty, hint, removePrompt, onSave
           </form>
         </div>
       ) : (
-        <button type="button" className="tag-chip cat-tag-plus" onClick={() => setAdding(true)} aria-label={`Add a quality for ${label}`}>+</button>
+        <button type="button" className="tag-chip cat-tag-plus" onClick={() => setAdding(true)} aria-label={`Add a ${noun} for ${label}`}>+</button>
       )}
       {!qualities.length && !adding && <span className="cat-tag-empty">{empty}</span>}
       {qualities.length > 1 && hint && !adding && <span className="cat-tag-empty">{hint}</span>}

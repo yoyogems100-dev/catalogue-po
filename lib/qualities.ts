@@ -100,3 +100,34 @@ export function pickQualities(category: CategoryQualities | null | undefined, sh
   for (const id of shapeIds) for (const q of shapes?.[categoryId]?.[id] || []) if (!own.includes(q)) own.push(q);
   return own.length ? { grades: own, start: own[0] } : { grades: qualitiesFor(category, categoryId), start: '' };
 }
+
+// Types within a category (owner, 2026-12-12): Ruby Corundum is TSP, OSP,
+// Chatam, Pota or Glass Filled; Nano is TSP or OSP. They used to be separate
+// category cards; now the buyer picks one on the order form, starting on the
+// first (the default). Stored like qualities, { categoryId: ["TSP", "OSP"] }
+// in settings, edited on the category's admin workspace; the chosen type rides
+// on the order line as order_specs.type.
+export const TYPES_SETTING_KEY = 'category_types';
+export const RUBY_TYPES = ['TSP', 'OSP', 'Chatam', 'Pota', 'Glass Filled'];
+export const NANO_TYPES = ['TSP', 'OSP'];
+const BUILT_IN_TYPES: CategoryQualities = { [RUBY_CORUNDUM_CATEGORY_ID]: RUBY_TYPES, 3: NANO_TYPES };
+
+/** The saved map with the built-in lists for categories never saved. */
+export function parseCategoryTypes(value: string | null | undefined): CategoryQualities {
+  const out: CategoryQualities = { ...BUILT_IN_TYPES };
+  if (!value) return out;
+  let raw: unknown;
+  try { raw = JSON.parse(value); } catch { return out; }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [key, list] of Object.entries(raw as Record<string, unknown>)) {
+    const id = Number(key);
+    const types = normalizeQualities(list);
+    if (Number.isSafeInteger(id) && id > 0 && types) out[id] = types;
+  }
+  return out;
+}
+
+/** A category's types, default first; empty when it has none. */
+export function typesFor(all: CategoryQualities | null | undefined, categoryId: number): string[] {
+  return (all ?? BUILT_IN_TYPES)[categoryId] || [];
+}

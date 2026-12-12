@@ -263,7 +263,7 @@ export default function OrderAdminClient({
   const priceLines = useMemo(() => items.filter((i) => i.categoryId > 0).map((i) => ({
     key: String(i.id), categoryId: i.categoryId, shapeId: i.shapeId,
     sizeMm: i.sizeId ? i.sizeMm : null, colorId: i.colorId,
-    grade: i.orderSpecs?.kind === 'grade' ? i.orderSpecs.grade : null
+    grade: i.orderSpecs?.kind === 'grade' ? i.orderSpecs.grade ?? null : null
   })), [items]);
   const tally = useTallyPrices(customer?.id ?? null, priceLines);
   // Suppliers added from a line's picker join this list straight away, so the

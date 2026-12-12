@@ -6,7 +6,7 @@ import OrderReferenceCarousel from './OrderReferenceCarousel';
 import type { OrderReferencePhoto } from '@/lib/order-reference-photos';
 import SpecialOrderComposer from './SpecialOrderComposer';
 import { photoForHoles, type HoleCount } from '@/lib/drill-data';
-import {specialCategory,specKey,specText,quantityFactor,categoryGrades,gradeSpec,caratSpec,caratsFor,drilledHoles,type OrderSpecs} from '@/lib/order-specs';
+import {specialCategory,specKey,specText,quantityFactor,categoryGrades,optionSpec,caratSpec,caratsFor,drilledHoles,type OrderSpecs} from '@/lib/order-specs';
 import { fieldHidden, type FormFields } from '@/lib/form-fields';
 import { useCategoryQualities, useOrderPreferences, useShapeQualities, useUsualPicks } from './useOrderPreferences';
 import { usualDropdownIds } from '@/lib/usual-picks';
@@ -82,7 +82,8 @@ export default function POSelector({
   quantityField,
   qualities,
   formFields,
-  shapeQualities
+  shapeQualities,
+  types = []
 }: {
   categoryId: number;
   categoryName: string;
@@ -110,6 +111,8 @@ export default function POSelector({
   formFields?: FormFields;
   /** Shapes/cuts here with their own qualities (Green OSP HW: 3A / AA). */
   shapeQualities?: Record<number, string[]>;
+  /** Types within this category (Ruby: TSP, OSP, Chatam...), default first. */
+  types?: string[];
 }) {
   // Swiss High Density CZ is White Round only: both are shown as fixed,
   // pre-chosen fields. The category's other colour links stay in the data
@@ -423,6 +426,12 @@ export default function POSelector({
   // The usual quality, else the only one there is.
   const onlyGrade = grades.length === 1 ? grades[0] : '';
   useEffect(() => { const start = preferredGrade || onlyGrade || shapeStart; if (start) setPickGrade((g) => (g && grades.includes(g) ? g : start)); }, [preferredGrade, onlyGrade, shapeStart, gradesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Type within the category (Ruby Corundum: TSP, OSP, Chatam, Pota, Glass
+  // Filled). Always one chosen, starting on the first -- the default.
+  const typesKey = types.join('|');
+  const [pickType, setPickType] = useState(types[0] || '');
+  useEffect(() => { setPickType((t) => (t && types.includes(t) ? t : types[0] || '')); }, [typesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lineSpec = (shapeId: number) => optionSpec(pickGrade && lineQualities({ [categoryId]: categoryList }, shapeLists, categoryId, shapeId).includes(pickGrade) ? pickGrade : null, pickType);
 
   // Every shape x size x colour line the picks make, in the order they are added.
   const combos = useMemo(() => {
@@ -688,7 +697,7 @@ export default function POSelector({
           qty: l.qty,
           qtyUnit: quantityField?.unit ?? null,
           requestType: pickRequestType,
-          ...(pickGrade && lineQualities({ [categoryId]: categoryList }, shapeLists, categoryId, shape.id).includes(pickGrade) ? { orderSpecs: gradeSpec(pickGrade) } : {})
+          ...(lineSpec(shape.id) ? { orderSpecs: lineSpec(shape.id) } : {})
         });
         added++;
       }
@@ -745,7 +754,7 @@ export default function POSelector({
             qtyUnit: quantityField?.unit ?? null,
             requestType: pickRequestType,
             // Only lines whose shape/cut (or category) offers the chosen quality carry it.
-            ...(pickGrade && lineQualities({ [categoryId]: categoryList }, shapeLists, categoryId, shape.id).includes(pickGrade) ? { orderSpecs: gradeSpec(pickGrade) } : {}),
+            ...(lineSpec(shape.id) ? { orderSpecs: lineSpec(shape.id) } : {}),
             ...(match.pcs_per_ct && qtyFor(match.pcs_per_ct) > 0 ? { orderSpecs: caratSpec(match.pcs_per_ct) } : {})
           };
           next = mergeIntoCart(next, item);
@@ -833,7 +842,7 @@ export default function POSelector({
         qtyUnit: l.qtyUnit ?? null,
         requestType: 'Place Order',
         ...(l.note.trim() ? { note: l.note.trim().slice(0, LINE_NOTE_MAX) } : {}),
-        ...(l.grade ? { orderSpecs: gradeSpec(l.grade) } : {})
+        ...(optionSpec(l.grade, pickType) ? { orderSpecs: optionSpec(l.grade, pickType) } : {})
       });
     }
     commitAdd(next, lines.length);
@@ -940,6 +949,16 @@ export default function POSelector({
           </div>
         ) : specialCategory(categoryId) ? <SpecialOrderComposer key={categoryId} categoryId={categoryId} categoryName={categoryName} shapes={shapes} colors={colors} sizes={sizes.map(s=>({id:s.id,shapeId:s.shape_id,sizeMm:s.size_mm}))} onAdd={line=>{setCart(current=>mergeIntoCart(current,line));setJustAdded(n=>n+1);}} /> : <>
         <div className="po-add-form">
+          {types.length > 1 && (
+            <div>
+              <label className="po-label" id="po-type-label">Type</label>
+              <div className="po-type-toggle po-grade-toggle" role="group" aria-labelledby="po-type-label">
+                {types.map((t) => (
+                  <button key={t} type="button" aria-pressed={pickType === t} className={pickType === t ? 'active' : ''} onClick={() => setPickType(t)}>{t}</button>
+                ))}
+              </div>
+            </div>
+          )}
           {grades.length > 0 && (
             <div>
               <label className="po-label" id="po-grade-label">{qualityLabel} <span className="po-label-optional">(optional)</span></label>
