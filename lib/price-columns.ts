@@ -39,7 +39,10 @@ export function groupsInScope(groups: PriceGroupRow[], categoryId: number): Pric
 export function priceColumns(
   groups: PriceGroupRow[],
   categoryColors: { id: number; name: string }[],
-  membership: { group_id: number; color_id: number }[]
+  membership: { group_id: number; color_id: number }[],
+  /** A group made for this category is a column even with no colour in it
+      (Nano's supplier columns are grades and shades, not catalogue colours). */
+  ownCategoryId?: number
 ): PriceColumn[] {
   const catchAll = groups.find((g) => g.is_catch_all);
   const colorName = new Map(categoryColors.map((c) => [c.id, c.name]));
@@ -56,7 +59,7 @@ export function priceColumns(
   const sortNames = (a: string[]) => [...a].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
 
   const columns: PriceColumn[] = groups
-    .filter((g) => !g.is_catch_all && namesByGroup.has(g.id))
+    .filter((g) => !g.is_catch_all && (namesByGroup.has(g.id) || (ownCategoryId != null && g.category_id === ownCategoryId)))
     .map((g) => ({ groupId: g.id, label: g.name, colors: sortNames(namesByGroup.get(g.id) || []) }));
 
   const ungrouped = categoryColors.filter((c) => !grouped.has(c.id)).map((c) => c.name);
@@ -75,4 +78,15 @@ export function priceColumns(
  */
 export function showShapeHeadings(shapeCount: number) {
   return shapeCount > 1;
+}
+
+/**
+ * A column label without the category's own name in front: groups are named
+ * "Nano Green" because group names are unique across categories, but on
+ * Nano's own price list "Green" says it.
+ */
+export function withoutCategoryPrefix(label: string, categoryName: string | null | undefined): string {
+  const name = (categoryName || '').trim();
+  if (!name || !label.toLowerCase().startsWith(name.toLowerCase() + ' ')) return label;
+  return label.slice(name.length + 1);
 }

@@ -9,6 +9,7 @@ import { gridToEntries, loadGSeriesGrid, loadGSeriesPriceList, saveCustomerPrice
 import { parsePriceListOptions, priceListFileName, type PriceListOptions } from '@/lib/price-list-options';
 import { categoryDefaultEntries, customerListEntries } from '@/lib/customer-prices';
 import { catalogueChanged } from '@/lib/catalogue-cache';
+import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
 
 async function gSeriesPdf(categoryId: number, options?: Partial<PriceListOptions> & { listId?: number | null }, extraHeaders: Record<string, string> = {}) {
   const data = await loadGSeriesPriceList(categoryId, options);
@@ -77,7 +78,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'The customer’s prices could not be saved, so nothing was downloaded. Please retry.' }, { status: 500 });
     }
   }
-  return standardPdf(categoryId, { customerName: options.customerName, date: options.date, listId }, headers);
+  return standardPdf(categoryId, { customerName: options.customerName, date: options.date, listId, currency: parseCurrency(body?.currency) }, headers);
 }
 
 export async function GET(req: NextRequest) {
@@ -91,7 +92,7 @@ export async function GET(req: NextRequest) {
   // like the supplier's sheet, instead of a table per shape.
   const gSeries = await gSeriesPdf(categoryId);
   if (gSeries) return gSeries;
-  return standardPdf(categoryId);
+  return standardPdf(categoryId, { currency: parseCurrency(req.nextUrl.searchParams.get('currency')) });
 }
 
 /**
@@ -99,14 +100,14 @@ export async function GET(req: NextRequest) {
  * Prints the default prices, or a customer's saved copy (listId), with
  * their name and the date when given.
  */
-async function standardPdf(categoryId: number, opts: { customerName?: string | null; date?: string; listId?: number | null } = {}, extraHeaders: Record<string, string> = {}) {
+async function standardPdf(categoryId: number, opts: { customerName?: string | null; date?: string; listId?: number | null; currency?: PriceCurrency } = {}, extraHeaders: Record<string, string> = {}) {
   const loaded = await loadStandardPriceList(categoryId, opts);
   if ('error' in loaded) return NextResponse.json({ error: loaded.error }, { status: loaded.status });
   const { data } = loaded;
 
   const buffer = await renderToBuffer(React.createElement(PriceListPdfDocument, { data }) as any);
 
-  const base = `price-list-${data.categoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const base = `price-list-${data.categoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}${data.currency === 'RMB' ? '-rmb' : ''}`;
   const fileName = opts.customerName || opts.date ? priceListFileName(base, { customerName: opts.customerName || null, date: opts.date || '' }) : `${base}.pdf`;
   return new NextResponse(new Uint8Array(buffer), {
     headers: {

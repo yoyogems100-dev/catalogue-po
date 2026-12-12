@@ -4415,3 +4415,25 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .price-lists-count { font-size: 12px; color: var(--text-dim); }
 .price-lists-count.is-complete { color: var(--gold); }
 .price-lists li .btn-ghost { flex-shrink: 0; }
+
+/* Admin price grids: search by colour code, shape and size */
+.price-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 4px 0 12px; }
+.price-filter label { display: flex; flex-direction: column; gap: 5px; flex: 1 1 150px; max-width: 240px; }
+.price-filter label > span { font-size: 11px; font-weight: 500; color: var(--gold); text-transform: uppercase; letter-spacing: .5px; }
+.price-filter input, .price-filter select { min-height: 40px; width: 100%; }
+.price-filter .btn-link { min-height: 40px; }
+.price-filter-found { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12.5px; color: var(--text-dim); margin: -4px 0 12px; }
+@media (max-width: 640px) {
+  .price-filter label { flex: 1 1 calc(50% - 10px); max-width: none; }
+  .price-filter label:first-child { flex-basis: 100%; }
+}
+.currency-row select { min-height: 36px; }
+.currency-mult { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.currency-mult input { width: 64px; min-height: 36px; padding: 5px 6px; }
+.price-inr-under { display: block; font-size: 11px; color: var(--text-dim); margin-top: 2px; font-family: inherit; }
+.price-list-currency { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; border: 0; padding: 0; margin: 12px 0 0; font-size: 13.5px; }
+.price-list-currency legend { float: left; margin-right: 6px; font-size: 11px; font-weight: 500; color: var(--gold); text-transform: uppercase; letter-spacing: .5px; padding: 0; }
+.price-list-currency label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
+.price-lists-all { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.price-lists-all > span { font-size: 13px; color: var(--text-dim); }
+.price-lists-pair { display: inline-flex; gap: 6px; flex-shrink: 0; }

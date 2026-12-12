@@ -12,6 +12,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
     pricedCategories()
   ]);
   const inAllPdf = priced.filter((c) => c.id !== MOISSANITE_CATEGORY_ID);
+  const anyRmb = inAllPdf.some((c) => c.currency === 'RMB');
 
   return (
     <>
@@ -26,9 +27,17 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             <p>Categories with prices saved. Download one, or all of them in a single PDF.</p>
           </div>
           {inAllPdf.length > 0 && (
-            <a className="btn" href="/api/admin/pricing/pdf/all" download>
-              Download all ({inAllPdf.length})
-            </a>
+            <div className="price-lists-all">
+              {anyRmb ? (
+                <>
+                  <span>Download all ({inAllPdf.length})</span>
+                  <a className="btn" href="/api/admin/pricing/pdf/all" download>₹ Rupees</a>
+                  <a className="btn" href="/api/admin/pricing/pdf/all?currency=RMB" download title="RMB for categories priced in RMB; the rest in rupees">¥ RMB</a>
+                </>
+              ) : (
+                <a className="btn" href="/api/admin/pricing/pdf/all" download>Download all ({inAllPdf.length})</a>
+              )}
+            </div>
           )}
         </div>
         {priced.length === 0 ? (
@@ -43,7 +52,14 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                     {c.pricedSizes >= c.sizes ? `All ${c.sizes} sizes priced` : `${c.pricedSizes} of ${c.sizes} sizes priced`}
                   </span>
                 </div>
-                <a className="btn-ghost" href={`/api/admin/pricing/pdf?category_id=${c.id}`} download>Download PDF</a>
+                {c.currency === 'RMB' ? (
+                  <span className="price-lists-pair">
+                    <a className="btn-ghost" href={`/api/admin/pricing/pdf?category_id=${c.id}`} download aria-label={`${c.name} price list in rupees`}>₹ PDF</a>
+                    <a className="btn-ghost" href={`/api/admin/pricing/pdf?category_id=${c.id}&currency=RMB`} download aria-label={`${c.name} price list in RMB`}>¥ PDF</a>
+                  </span>
+                ) : (
+                  <a className="btn-ghost" href={`/api/admin/pricing/pdf?category_id=${c.id}`} download>Download PDF</a>
+                )}
               </li>
             ))}
           </ul>
