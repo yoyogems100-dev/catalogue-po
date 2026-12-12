@@ -14,6 +14,12 @@ test('rounding only ever goes up', () => {
   assert.equal(roundPriceUp(21.25, 'half'), 21.5);
   assert.equal(roundPriceUp(23.75, 'half'), 24);
   assert.equal(roundPriceUp(21.01, 'whole'), 22);
+  assert.equal(roundPriceUp(21.25, 'tenth'), 21.3);
+  assert.equal(roundPriceUp(23.75, 'tenth'), 23.8);
+  assert.equal(roundPriceUp(21.2, 'tenth'), 21.2, 'one decimal already');
+  assert.equal(roundPriceUp(0.75, 'tenth'), 0.8);
+  assert.equal(roundPriceUp(0.105, 'exact'), 0.11);
+  assert.equal(parseRounding('tenth'), 'tenth');
   assert.equal(roundPriceUp(22, 'whole'), 22, 'a round price stays');
   assert.equal(roundPriceUp(21.5, 'half'), 21.5);
   assert.equal(roundPriceUp(0.1 + 0.2, 'exact'), 0.3);

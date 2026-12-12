@@ -4,25 +4,28 @@
  * say), and round prices for printing. Rounding always goes UP, never down
  * (owner's rule): 21.25 becomes 21.5 or 22, never 21.
  */
-export type PriceRounding = 'exact' | 'half' | 'whole';
+/** whole = 0 decimals, tenth = 1 decimal, half = to ₹0.50, exact = 2 decimals (paise). */
+export type PriceRounding = 'exact' | 'tenth' | 'half' | 'whole';
 
 export const ROUNDING_OPTIONS: { value: PriceRounding; label: string }[] = [
-  { value: 'whole', label: 'Up to ₹1 (21.25 → 22)' },
+  { value: 'whole', label: '0 decimals: up to ₹1 (21.25 → 22)' },
+  { value: 'tenth', label: '1 decimal: up to ₹0.10 (21.25 → 21.3)' },
   { value: 'half', label: 'Up to ₹0.50 (21.25 → 21.5)' },
-  { value: 'exact', label: 'As is, paise kept (21.25)' }
+  { value: 'exact', label: '2 decimals: as is (21.25)' }
 ];
 
 export function parseRounding(v: unknown): PriceRounding {
-  return v === 'half' || v === 'whole' ? v : 'exact';
+  return v === 'tenth' || v === 'half' || v === 'whole' ? v : 'exact';
 }
 
 /** A price rounded up to the next ₹0.50 or ₹1 (a price already there stays). */
 export function roundPriceUp(price: number, rounding: PriceRounding): number {
   const paise = Math.round(price * 100) / 100;
   if (rounding === 'exact') return paise;
-  const step = rounding === 'half' ? 0.5 : 1;
-  // The tiny allowance keeps 22.000000001 (float noise) at 22.
-  return Math.ceil(paise / step - 1e-9) * step;
+  // Counted in tenths of a rupee so 21.3 stays exactly 21.3 (no float noise);
+  // the tiny allowance keeps 22.000000001 at 22.
+  const tenths = rounding === 'tenth' ? 1 : rounding === 'half' ? 5 : 10;
+  return (Math.ceil((paise * 10) / tenths - 1e-9) * tenths) / 10;
 }
 
 /** One price changed by `percent` (25 = +25%, -10 = -10%), then rounded up. */
