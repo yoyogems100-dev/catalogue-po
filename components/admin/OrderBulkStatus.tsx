@@ -16,7 +16,7 @@ const SelectionContext = createContext<Ctx | null>(null);
 export function OrderSelection({ stages, children }: { stages: OrderStage[]; children: React.ReactNode }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [status, setStatus] = useState('');
+  const [chosen, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
   function setMany(ids: number[], on: boolean) {
@@ -28,13 +28,17 @@ export function OrderSelection({ stages, children }: { stages: OrderStage[]; chi
   }
   const toggle = (id: number, on: boolean) => setMany([id], on);
 
-  async function apply() {
+  async function apply(forced?: string) {
+    const status = forced || chosen;
     if (!status || !selected.size || busy) return;
     const ids = [...selected];
     const label = milestoneLabel(status, stages);
     const n = ids.length;
-    const ok = await confirmAction(`Change ${n} ${n === 1 ? 'order' : 'orders'} to “${label}”?`, {
-      label: 'Change status',
+    const archive = status === CANCELLED_STATUS.key;
+    const ok = await confirmAction(archive
+      ? `Cancel and archive ${n} ${n === 1 ? 'order' : 'orders'}? They leave the Orders list and its filters; find them under “Archived (cancelled)”.`
+      : `Change ${n} ${n === 1 ? 'order' : 'orders'} to “${label}”?`, {
+      label: archive ? 'Cancel & archive' : 'Change status',
       danger: status === CANCELLED_STATUS.key
     });
     if (!ok) return;
@@ -68,11 +72,12 @@ export function OrderSelection({ stages, children }: { stages: OrderStage[]; chi
       {selected.size > 0 && (
         <div className="order-bulk-bar" role="region" aria-label="Change status of ticked orders">
           <strong>{selected.size} selected</strong>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} disabled={busy} aria-label="New status">
+          <select value={chosen} onChange={(e) => setStatus(e.target.value)} disabled={busy} aria-label="New status">
             <option value="">Set status to…</option>
             {statusChoices(stages).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
-          <button type="button" className="btn" onClick={apply} disabled={!status || busy}>{busy ? 'Saving…' : 'Apply'}</button>
+          <button type="button" className="btn" onClick={() => apply()} disabled={!chosen || busy}>{busy ? 'Saving…' : 'Apply'}</button>
+          <button type="button" className="btn-danger" onClick={() => apply(CANCELLED_STATUS.key)} disabled={busy}>Cancel &amp; archive</button>
           <button type="button" className="btn-ghost" onClick={() => setSelected(new Set())} disabled={busy}>Clear</button>
         </div>
       )}

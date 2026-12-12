@@ -13,14 +13,21 @@ const lines = [
 
 test('filters narrow lines by every field, including unassigned supplier', () => {
   assert.equal(isFiltered(NO_LINE_FILTER), false);
-  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, color: 101 })).length, 2);
-  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, color: 101, category: 1 })).length, 1);
-  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, supplier: 'none' })).length, 2);
-  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, supplier: 7, size: '3' })).length, 1);
+  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, color: [101] })).length, 2);
+  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, color: [101], category: [1] })).length, 1);
+  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, supplier: ['none'] })).length, 2);
+  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, supplier: [7], size: ['3'] })).length, 1);
+});
+
+test('several values in one filter widen it; across filters they narrow', () => {
+  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, color: [100, 101] })).length, 4);
+  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, supplier: [7, 'none'] })).length, 4);
+  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, supplier: [7], color: [100, 101] })).length, 2);
+  assert.equal(lines.filter((l) => matchesLineFilter(l, { ...NO_LINE_FILTER, size: ['2', '3'], category: [1] })).length, 2);
 });
 
 test('each list only offers values left by the other filters, with counts', () => {
-  const c = lineFilterChoices(lines, { ...NO_LINE_FILTER, category: 1 });
+  const c = lineFilterChoices(lines, { ...NO_LINE_FILTER, category: [1] });
   // Category list ignores its own pick, so Glass can still be chosen.
   assert.deepEqual(c.category.map((o) => o.label), ['CZ', 'Glass']);
   assert.deepEqual(c.shape.map((o) => [o.label, o.count]), [['Oval', 1], ['Round', 2]]);

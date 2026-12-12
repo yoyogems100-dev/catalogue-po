@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { ORDER_STATUS_OPTIONS, statusChoices, stagesFor } from '@/lib/order-milestones';
+import { CANCELLED_STATUS, ORDER_STATUS_OPTIONS, statusChoices, stagesFor } from '@/lib/order-milestones';
 import { getStageSets, jaipurOrderIds } from '@/lib/order-stages-server';
 import { getUsedPlaces } from '@/lib/customer-places-server';
 import OrderRowStatus from '@/components/admin/OrderRowStatus';
@@ -37,9 +37,16 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
   const [stageSets, draftCount] = await Promise.all([getStageSets(), countOrderDrafts()]);
   const stages = stageSets.china;
   const searchParams = await searchParamsPromise;
-  const statusFilter = ORDER_STATUS_OPTIONS.some((m) => m.key === searchParams.status) ? searchParams.status : undefined;
+  // Status and payment are multi-select: comma lists in the URL. Cancelled
+  // orders are archived: left out of every view unless "Archived" is ticked.
+  const listParam = (raw: string | undefined, allowed: string[]) => [...new Set((raw || '').split(',').map((v) => v.trim()).filter((v) => allowed.includes(v)))];
+  const statuses = listParam(searchParams.status, ORDER_STATUS_OPTIONS.map((m) => m.key));
+  const statusFilter = statuses.length ? statuses.join(',') : undefined;
+  const ARCHIVED = CANCELLED_STATUS.key;
   // The Overview's "Payment outstanding" and "Partial payment" cards open these.
-  const paymentFilter = PAYMENT_FILTERS.find((p) => p.key === searchParams.payment);
+  const payments = listParam(searchParams.payment, PAYMENT_FILTERS.map((p) => p.key));
+  const paymentFilter = payments.length ? payments.join(',') : undefined;
+  const toggled = (list: string[], key: string) => (list.includes(key) ? list.filter((v) => v !== key) : [...list, key]).join(',') || undefined;
   const search = (searchParams.q || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 80);
   const usedPlaces = await getUsedPlaces();
   const places = (searchParams.place || '').split(',').map((v) => v.trim()).filter((v) => usedPlaces.includes(v));
@@ -53,7 +60,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
   };
   const page = parsePage(searchParams.page);
   const rqPage = parsePage(searchParams.rqPage);
-  function filterUrl(status: string | undefined, targetPage = 1, targetRqPage = 1, sortOldest = oldest, payment = paymentFilter?.key) {
+  function filterUrl(status: string | undefined, targetPage = 1, targetRqPage = 1, sortOldest = oldest, payment = paymentFilter) {
     const params = new URLSearchParams();
     if (payment) params.set('payment', payment);
     if (search) params.set('q', search);
@@ -93,8 +100,9 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
       .select('id, customer_id, status, payment_status, created_at, contact_name, request_type', { count: 'exact' })
       .is('deleted_at', null)
       .order('created_at', { ascending: oldest }).order('id', { ascending: oldest });
-    if (statusFilter) q = q.eq('status', statusFilter);
-    if (paymentFilter) q = q.eq('payment_status', paymentFilter.key);
+    if (statuses.length) q = q.in('status', statuses);
+    else q = q.neq('status', ARCHIVED);
+    if (payments.length) q = q.in('payment_status', payments);
     if (from) q = q.gte('created_at', `${from}T00:00:00+05:30`);
     if (to) q = q.lte('created_at', `${to}T23:59:59.999+05:30`);
     if (searchFilters) q = q.or(searchFilters.join(','));
@@ -102,9 +110,10 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
     return q;
   }
 
-  const [{ data: purchaseOrders, error: purchaseError, count: purchaseCount }, { data: rqOrders, error: rqError, count: rqCount }] = await Promise.all([
+  const [{ data: purchaseOrders, error: purchaseError, count: purchaseCount }, { data: rqOrders, error: rqError, count: rqCount }, { count: archivedCount }] = await Promise.all([
     baseQuery().in('request_type', PURCHASE_TYPES).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
-    baseQuery().in('request_type', RQ_TYPES).range((rqPage - 1) * PAGE_SIZE, rqPage * PAGE_SIZE - 1)
+    baseQuery().in('request_type', RQ_TYPES).range((rqPage - 1) * PAGE_SIZE, rqPage * PAGE_SIZE - 1),
+    supabaseAdmin.from('orders').select('id', { count: 'exact', head: true }).is('deleted_at', null).eq('status', ARCHIVED)
   ]);
   if (purchaseError || rqError) return <p role="alert">Orders could not be loaded. Please refresh and try again.</p>;
 
@@ -249,7 +258,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
       </div>
       <Form action="" replace scroll={false} id="admin-order-search-form" className="admin-order-search">
         {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-        {paymentFilter && <input type="hidden" name="payment" value={paymentFilter.key} />}
+        {paymentFilter && <input type="hidden" name="payment" value={paymentFilter} />}
         <label>Search<DebouncedSearchField name="q" defaultValue={search} placeholder="Search orders" /></label>
         <AutoSubmitField>
           <label style={{ flex: '0 1 200px' }}>
@@ -267,29 +276,33 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
           most of a screen further down. One swipeable row keeps the filter
           within reach without hiding it behind a disclosure. */}
       <div className="admin-status-chips">
-        <Link href={filterUrl(undefined)} className={`tag-chip ${!statusFilter ? 'active' : ''}`} aria-current={!statusFilter ? 'page' : undefined}>All statuses</Link>
-        {statusChoices(stages, statusFilter).map((m) => (
-          <Link
-            key={m.key}
-            href={filterUrl(m.key)}
-            className={`tag-chip ${statusFilter === m.key ? 'active' : ''}`}
-            aria-current={statusFilter === m.key ? 'page' : undefined}
-          >
-            {m.label}
-          </Link>
-        ))}
+        <Link href={filterUrl(undefined)} className={`tag-chip ${!statusFilter ? 'active' : ''}`} aria-current={!statusFilter ? 'page' : undefined}>All open</Link>
+        {statusChoices(stages).filter((m) => m.key !== ARCHIVED).map((m) => {
+          const on = statuses.includes(m.key);
+          return (
+            <Link key={m.key} href={filterUrl(toggled(statuses, m.key))} className={`tag-chip ${on ? 'active' : ''}`} aria-pressed={on}>
+              {m.label}{on && <span aria-hidden="true"> ×</span>}
+            </Link>
+          );
+        })}
+        <Link
+          href={filterUrl(toggled(statuses, ARCHIVED))}
+          className={`tag-chip admin-archived-chip ${statuses.includes(ARCHIVED) ? 'active' : ''}`}
+          aria-pressed={statuses.includes(ARCHIVED)}
+          title="Cancelled orders are archived: hidden from every other view"
+        >
+          Archived (cancelled){archivedCount ? ` · ${archivedCount}` : ''}{statuses.includes(ARCHIVED) && <span aria-hidden="true"> ×</span>}
+        </Link>
       </div>
       <div className="admin-status-chips" aria-label="Payment">
-        {PAYMENT_FILTERS.map((p) => (
-          <Link
-            key={p.key}
-            href={filterUrl(statusFilter, 1, 1, oldest, paymentFilter?.key === p.key ? undefined : p.key)}
-            className={`tag-chip ${paymentFilter?.key === p.key ? 'active' : ''}`}
-            aria-current={paymentFilter?.key === p.key ? 'page' : undefined}
-          >
-            {p.label}{paymentFilter?.key === p.key && <span aria-hidden="true"> ×</span>}
-          </Link>
-        ))}
+        {PAYMENT_FILTERS.map((p) => {
+          const on = payments.includes(p.key);
+          return (
+            <Link key={p.key} href={filterUrl(statusFilter, 1, 1, oldest, toggled(payments, p.key))} className={`tag-chip ${on ? 'active' : ''}`} aria-pressed={on}>
+              {p.label}{on && <span aria-hidden="true"> ×</span>}
+            </Link>
+          );
+        })}
       </div>
       <OrdersTable
         orders={purchaseOrders || []} count={purchaseCount || 0} currentPage={page} pageParam="page" title="Orders" emptyText="No orders match this filter."

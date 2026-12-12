@@ -13,30 +13,33 @@ export type FilterLine = {
   supplierId: number | null;
 };
 
-/** 'none' on supplier means lines with no supplier yet. */
+/**
+ * Each list holds the values picked (several allowed); an empty list means
+ * "all". 'none' among suppliers means lines with no supplier yet.
+ */
 export type LineFilter = {
-  category: number | 'all';
-  shape: number | 'all';
-  size: string | 'all';
-  color: number | 'all';
-  supplier: number | 'none' | 'all';
+  category: number[];
+  shape: number[];
+  size: string[];
+  color: number[];
+  supplier: (number | 'none')[];
 };
 
 export type FilterKey = keyof LineFilter;
 
-export const NO_LINE_FILTER: LineFilter = { category: 'all', shape: 'all', size: 'all', color: 'all', supplier: 'all' };
+export const NO_LINE_FILTER: LineFilter = { category: [], shape: [], size: [], color: [], supplier: [] };
 
 export function isFiltered(f: LineFilter): boolean {
-  return f.category !== 'all' || f.shape !== 'all' || f.size !== 'all' || f.color !== 'all' || f.supplier !== 'all';
+  return f.category.length > 0 || f.shape.length > 0 || f.size.length > 0 || f.color.length > 0 || f.supplier.length > 0;
 }
 
 function keep(line: FilterLine, f: LineFilter, skip?: FilterKey): boolean {
-  if (skip !== 'category' && f.category !== 'all' && line.categoryId !== f.category) return false;
-  if (skip !== 'shape' && f.shape !== 'all' && line.shapeId !== f.shape) return false;
-  if (skip !== 'size' && f.size !== 'all' && line.sizeMm !== f.size) return false;
-  if (skip !== 'color' && f.color !== 'all' && line.colorId !== f.color) return false;
-  if (skip !== 'supplier' && f.supplier !== 'all') {
-    if (f.supplier === 'none' ? !!line.supplierId : line.supplierId !== f.supplier) return false;
+  if (skip !== 'category' && f.category.length && !f.category.includes(line.categoryId)) return false;
+  if (skip !== 'shape' && f.shape.length && !(line.shapeId !== null && f.shape.includes(line.shapeId))) return false;
+  if (skip !== 'size' && f.size.length && !f.size.includes(line.sizeMm)) return false;
+  if (skip !== 'color' && f.color.length && !(line.colorId !== null && f.color.includes(line.colorId))) return false;
+  if (skip !== 'supplier' && f.supplier.length) {
+    if (!(line.supplierId ? f.supplier.includes(line.supplierId) : f.supplier.includes('none'))) return false;
   }
   return true;
 }

@@ -62,6 +62,7 @@ export default async function AdminDashboard() {
   const {data: recent, error} = await supabaseAdmin.from('orders')
     .select('id,status,contact_name,created_at,customer_id')
     .is('deleted_at', null)
+    .neq('status', 'cancelled')
     .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(8);
   const recentIds = (recent || []).map(o => o.id);
   const recentCustomerIds = [...new Set((recent || []).map(o => o.customer_id).filter(Boolean))] as number[];

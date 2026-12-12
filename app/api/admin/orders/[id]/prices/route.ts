@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthed } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { catalogueChanged } from '@/lib/catalogue-cache';
+import { parseSent, sentOf } from '@/lib/line-fulfilment';
 
 // Prices are optional -- pass null/empty to clear a price back out.
 export async function PATCH(req: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
@@ -30,6 +31,39 @@ export async function PATCH(req: NextRequest, { params: paramsPromise }: { param
     const { error } = await query;
     if (error) return NextResponse.json({ error: itemIds ? 'Could not set the supplier on those lines.' : 'Could not set the supplier on every line.' }, { status: 500 });
     return NextResponse.json({ ok: true });
+  }
+
+  // { fulfilment: { itemIds, sentQty?: number | 'all', needsCheck?: boolean } }
+  // -- "Update lines": the same sent amount / check flag on many lines at once.
+  // A sent amount is capped at each line's own quantity; 'all' = fully sent.
+  if (body && 'fulfilment' in body) {
+    const f = body.fulfilment || {};
+    const itemIds = f.itemIds;
+    if (!Number.isSafeInteger(orderId) || orderId <= 0) return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+    if (!(Array.isArray(itemIds) && itemIds.length > 0 && itemIds.length <= 1000 && itemIds.every((n: unknown) => Number.isSafeInteger(n) && (n as number) > 0))) {
+      return NextResponse.json({ error: 'Choose the lines again and retry.' }, { status: 400 });
+    }
+    const wantSent = 'sentQty' in f, wantCheck = 'needsCheck' in f;
+    if (!wantSent && !wantCheck) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
+    const { data: lines, error: readError } = await supabaseAdmin.from('order_items').select('*').eq('order_id', orderId).in('id', itemIds);
+    if (readError) return NextResponse.json({ error: 'Could not read the lines. Please retry.' }, { status: 500 });
+    if (!lines?.length) return NextResponse.json({ error: 'Those lines are no longer on the order. Reload the page.' }, { status: 404 });
+    if (wantSent && !('sent_qty' in lines[0])) return NextResponse.json({ error: 'Delivery tracking is not switched on yet (database update pending).' }, { status: 409 });
+    let failed = 0;
+    for (const line of lines) {
+      const patch: { sent_qty?: number; needs_check?: boolean } = {};
+      if (wantSent) {
+        const sent = f.sentQty === 'all' ? Number(line.quantity) || 0 : parseSent(f.sentQty, Number(line.quantity) || 0);
+        if (sent === null) return NextResponse.json({ error: 'Enter a whole number for the amount sent.' }, { status: 400 });
+        if (sent !== sentOf(line)) patch.sent_qty = sent;
+      }
+      if (wantCheck && (f.needsCheck === true) !== !!line.needs_check) patch.needs_check = f.needsCheck === true;
+      if (!Object.keys(patch).length) continue;
+      const { error } = await supabaseAdmin.from('order_items').update(patch).eq('id', line.id).eq('order_id', orderId);
+      if (error) failed++;
+    }
+    if (failed) return NextResponse.json({ error: `${failed} line${failed === 1 ? '' : 's'} could not be saved. Others did; review and retry.` }, { status: 500 });
+    return NextResponse.json({ ok: true, lines: lines.length });
   }
 
   if (!Array.isArray(prices) || prices.length === 0 || prices.some(p =>

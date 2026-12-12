@@ -6,6 +6,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import Link from 'next/link';
 import OrderAdminClient from './OrderAdminClient';
+import BinnedOrderBanner from './BinnedOrderBanner';
 import { orderPhotosOf } from '@/lib/order-photos';
 import { usualFromCustomer } from '@/lib/usual-picks';
 import { getLastOrder } from '@/lib/last-order-server';
@@ -39,7 +40,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise, sear
   ] = await Promise.all([
     supabaseAdmin
       .from('orders')
-      .select('id, status, payment_status, created_at, comment, request_type, contact_name, customer_id, whatsapp_message, pdf_url, invoice_url')
+      .select('id, status, payment_status, created_at, comment, request_type, contact_name, customer_id, whatsapp_message, pdf_url, invoice_url, deleted_at')
       .eq('id', orderId)
       .single(),
     supabaseAdmin.from('order_items').select('*').eq('order_id', orderId),
@@ -90,6 +91,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise, sear
           .select('id, status, created_at')
           .eq('customer_id', order.customer_id)
           .neq('id', orderId)
+          .is('deleted_at', null)
           .order('created_at', { ascending: false })
           .limit(3)
       : Promise.resolve({ data: [] }),
@@ -217,6 +219,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise, sear
   return (
     <>
       <Link href="/admin/orders" className="back-link">&larr; All orders</Link>
+      {order.deleted_at && <BinnedOrderBanner orderId={order.id} deletedAt={order.deleted_at} />}
       {placedBy && <p className="admin-placed-by">Entered by <Link href={`/admin/customers/${placedBy.id}`}>{placedBy.name || placedBy.company || `customer #${placedBy.id}`}</Link> on the customer&rsquo;s behalf.</p>}
       <OrderAdminClient
         orderId={order.id}
