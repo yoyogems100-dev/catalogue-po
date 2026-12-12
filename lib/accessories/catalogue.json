@@ -577,9 +577,11 @@
    "finish": "Gold-tone tips",
    "views": [
     "Full view",
-    "Group photo"
+    "Angled view",
+    "Cord close-up",
+    "All colours"
    ],
-   "cover": "/po/accessories/f/01c80263c71c7df3.jpg"
+   "cover": "/po/accessories/f/7d66597c477bfe61.jpg"
   },
   {
    "id": "y63",
@@ -12454,14 +12456,14 @@
     "Gold-tone tips"
    ],
    "dots": [
-    "#270E11",
+    "#741E30",
     "#C9A94E"
    ],
    "families": [
     "Red & Orange"
    ],
-   "thumb": "/po/accessories/t/38df079a1f8a95bc.webp",
-   "swatch": "/po/accessories/f/192dfe4d3b2b455b.webp"
+   "thumb": "/po/accessories/t/f26be67d9b4035a6.webp",
+   "swatch": "/po/accessories/f/96b230e86f6c1b95.webp"
   },
   {
    "sku": "Y5-02",
@@ -12474,14 +12476,14 @@
     "Gold-tone tips"
    ],
    "dots": [
-    "#98211D",
+    "#B6071C",
     "#C9A94E"
    ],
    "families": [
     "Red & Orange"
    ],
-   "thumb": "/po/accessories/t/f22d2e7e819bc380.webp",
-   "swatch": "/po/accessories/f/b554f4a12b864ad7.webp"
+   "thumb": "/po/accessories/t/a64a296d48e518c6.webp",
+   "swatch": "/po/accessories/f/fccc808dcf30b56e.webp"
   },
   {
    "sku": "Y5-03",
@@ -12494,14 +12496,14 @@
     "Gold-tone tips"
    ],
    "dots": [
-    "#A8AEAB",
+    "#8B8B85",
     "#C9A94E"
    ],
    "families": [
     "Neutral & Pearl"
    ],
-   "thumb": "/po/accessories/t/7d52c63f04ef73d0.webp",
-   "swatch": "/po/accessories/f/12fb2f5a3e00a9f2.webp"
+   "thumb": "/po/accessories/t/3ddb79b460e4ed8a.webp",
+   "swatch": "/po/accessories/f/e984c65b8f02b0f4.webp"
   },
   {
    "sku": "Y5-04",
@@ -12514,14 +12516,14 @@
     "Gold-tone tips"
    ],
    "dots": [
-    "#B29C3B",
+    "#8C7829",
     "#C9A94E"
    ],
    "families": [
     "Yellow & Gold"
    ],
-   "thumb": "/po/accessories/t/aed3b6bb01100d3f.webp",
-   "swatch": "/po/accessories/f/10804142b8396b71.webp"
+   "thumb": "/po/accessories/t/b8c7d8a8a4752507.webp",
+   "swatch": "/po/accessories/f/b51050dab0eac388.webp"
   },
   {
    "sku": "Y5-05",
@@ -12536,17 +12538,17 @@
     "Gold-tone tips"
    ],
    "dots": [
-    "#1C1C1E",
-    "#6B4A32",
+    "#2C1C15",
+    "#59473B",
     "#C9A94E",
-    "#C9A94E"
+    "#cccccc"
    ],
    "families": [
     "Navy & Dark",
     "Yellow & Gold"
    ],
-   "thumb": "/po/accessories/t/ba656f6ac051bb0f.webp",
-   "swatch": "/po/accessories/f/78a842dcc8b16e38.webp"
+   "thumb": "/po/accessories/t/21de6c3327c20366.webp",
+   "swatch": "/po/accessories/f/46384374ab8da11b.webp"
   },
   {
    "sku": "Y5-06",
@@ -12561,17 +12563,17 @@
     "Gold-tone tips"
    ],
    "dots": [
-    "#C9922B",
-    "#2A8C8F",
-    "#F4F2EC",
-    "#C9A94E"
+    "#5D655B",
+    "#C5C09A",
+    "#C9A94E",
+    "#cccccc"
    ],
    "families": [
     "Yellow & Gold",
     "Blue & Teal"
    ],
-   "thumb": "/po/accessories/t/4edd8edf431b009f.webp",
-   "swatch": "/po/accessories/f/3c29e1d1ec3bf1b0.webp"
+   "thumb": "/po/accessories/t/ffdac6d08711fb43.webp",
+   "swatch": "/po/accessories/f/b2d18900e4b0103e.webp"
   },
   {
    "sku": "Y5-07",
@@ -12585,16 +12587,16 @@
     "Gold-tone tips"
    ],
    "dots": [
-    "#1F2A4F",
-    "#F2C9C4",
+    "#242135",
+    "#B5A3AA",
     "#C9A94E"
    ],
    "families": [
     "Blue & Teal",
     "Neutral & Pearl"
    ],
-   "thumb": "/po/accessories/t/f2e17e550fbe4fba.webp",
-   "swatch": "/po/accessories/f/ad3fab6ee977aaf9.webp"
+   "thumb": "/po/accessories/t/66d6ca34e0282590.webp",
+   "swatch": "/po/accessories/f/e7d83c06fb6f3d0a.webp"
   },
   {
    "sku": "Y5-08",
@@ -12609,17 +12611,261 @@
     "Gold-tone tips"
    ],
    "dots": [
-    "#C0282D",
-    "#2E9B4A",
-    "#F4F2EC",
-    "#C9A94E"
+    "#6C4739",
+    "#E5E1D2",
+    "#C9A94E",
+    "#cccccc"
    ],
    "families": [
     "Red & Orange",
     "Green & Olive"
    ],
-   "thumb": "/po/accessories/t/f09b8ffd1180d595.webp",
-   "swatch": "/po/accessories/f/cb71e9672b304b22.webp"
+   "thumb": "/po/accessories/t/c1b10f7626d1ffde.webp",
+   "swatch": "/po/accessories/f/456edd43c54d974c.webp"
+  },
+  {
+   "sku": "Y5-09",
+   "cat": "y5",
+   "code": "PNK",
+   "name": "Pink",
+   "style": "Solid",
+   "colours": [
+    "Pink cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#F6ABAC",
+    "#cccccc"
+   ],
+   "families": [
+    "Pink & Berry"
+   ],
+   "thumb": "/po/accessories/t/61fa263fef293ce8.webp",
+   "swatch": "/po/accessories/f/a4c3c2272495dca2.webp"
+  },
+  {
+   "sku": "Y5-10",
+   "cat": "y5",
+   "code": "LIL",
+   "name": "Lilac",
+   "style": "Solid",
+   "colours": [
+    "Lilac cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#A37CC9",
+    "#cccccc"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/1616f30ad45c010e.webp",
+   "swatch": "/po/accessories/f/a4258c0dade61fc2.webp"
+  },
+  {
+   "sku": "Y5-11",
+   "cat": "y5",
+   "code": "PRW",
+   "name": "Periwinkle",
+   "style": "Solid",
+   "colours": [
+    "Periwinkle cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#6684BE",
+    "#cccccc"
+   ],
+   "families": [
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/588f5a206b8b130e.webp",
+   "swatch": "/po/accessories/f/7173680f0152950c.webp"
+  },
+  {
+   "sku": "Y5-12",
+   "cat": "y5",
+   "code": "RYL",
+   "name": "Royal Blue",
+   "style": "Solid",
+   "colours": [
+    "Royal Blue cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#22389C",
+    "#cccccc"
+   ],
+   "families": [
+    "Blue & Teal"
+   ],
+   "thumb": "/po/accessories/t/66fe98d6595c7896.webp",
+   "swatch": "/po/accessories/f/befdf5971a13b983.webp"
+  },
+  {
+   "sku": "Y5-13",
+   "cat": "y5",
+   "code": "GRN",
+   "name": "Grass Green",
+   "style": "Solid",
+   "colours": [
+    "Grass Green cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#2B9218",
+    "#cccccc"
+   ],
+   "families": [
+    "Green & Olive"
+   ],
+   "thumb": "/po/accessories/t/1f8d6c49bb62edf7.webp",
+   "swatch": "/po/accessories/f/1d1f1b8ad122bf90.webp"
+  },
+  {
+   "sku": "Y5-14",
+   "cat": "y5",
+   "code": "MUS",
+   "name": "Mustard",
+   "style": "Solid",
+   "colours": [
+    "Mustard cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#C68C02",
+    "#cccccc"
+   ],
+   "families": [
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/63870f69407256a4.webp",
+   "swatch": "/po/accessories/f/4321c843b305e421.webp"
+  },
+  {
+   "sku": "Y5-15",
+   "cat": "y5",
+   "code": "CRM",
+   "name": "Cream",
+   "style": "Solid",
+   "colours": [
+    "Cream cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#D9CE9B",
+    "#cccccc"
+   ],
+   "families": [
+    "Neutral & Pearl"
+   ],
+   "thumb": "/po/accessories/t/8e1579a8960624af.webp",
+   "swatch": "/po/accessories/f/057bb98ec6fd6050.webp"
+  },
+  {
+   "sku": "Y5-16",
+   "cat": "y5",
+   "code": "SND",
+   "name": "Sand",
+   "style": "Solid",
+   "colours": [
+    "Sand cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#867452",
+    "#cccccc"
+   ],
+   "families": [
+    "Brown & Tan",
+    "Neutral & Pearl"
+   ],
+   "thumb": "/po/accessories/t/0b34ef1d0090243a.webp",
+   "swatch": "/po/accessories/f/0c81cad065fde327.webp"
+  },
+  {
+   "sku": "Y5-17",
+   "cat": "y5",
+   "code": "TPE",
+   "name": "Taupe",
+   "style": "Solid",
+   "colours": [
+    "Taupe cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#6B5D41",
+    "#cccccc"
+   ],
+   "families": [
+    "Brown & Tan",
+    "Neutral & Pearl"
+   ],
+   "thumb": "/po/accessories/t/40c8bb2cf11dceab.webp",
+   "swatch": "/po/accessories/f/a4a27fc133116158.webp"
+  },
+  {
+   "sku": "Y5-18",
+   "cat": "y5",
+   "code": "OLV",
+   "name": "Olive",
+   "style": "Solid",
+   "colours": [
+    "Olive cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#3B3725",
+    "#cccccc"
+   ],
+   "families": [
+    "Green & Olive",
+    "Brown & Tan"
+   ],
+   "thumb": "/po/accessories/t/4bf6b65b00b8cf74.webp",
+   "swatch": "/po/accessories/f/3ea41f9d075f3e4b.webp"
+  },
+  {
+   "sku": "Y5-19",
+   "cat": "y5",
+   "code": "BLK",
+   "name": "Black",
+   "style": "Solid",
+   "colours": [
+    "Black cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#1A1A1C",
+    "#cccccc"
+   ],
+   "families": [
+    "Navy & Dark"
+   ],
+   "thumb": "/po/accessories/t/320e344ff7c9bf17.webp",
+   "swatch": "/po/accessories/f/33be4d3aadd70e7e.webp"
+  },
+  {
+   "sku": "Y5-20",
+   "cat": "y5",
+   "code": "RSG",
+   "name": "Rose Gold",
+   "style": "Solid",
+   "colours": [
+    "Rose Gold glitter cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#684127",
+    "#cccccc"
+   ],
+   "families": [
+    "Pink & Berry",
+    "Yellow & Gold"
+   ],
+   "thumb": "/po/accessories/t/bc5d7e877a5e24ec.webp",
+   "swatch": "/po/accessories/f/78f51d490fe317ea.webp"
   },
   {
    "sku": "Y63-01",
