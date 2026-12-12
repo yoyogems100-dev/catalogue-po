@@ -41,8 +41,8 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   const [error, setError] = useState('');
   const [currency, setCurrency] = useState<'INR' | 'RMB'>('INR');
   const inRmb = rmbAvailable && currency === 'RMB';
-  // Prices print rounded UP (21.25 → 22 or 21.5); rupees only.
-  const [rounding, setRounding] = useState<PriceRounding>('whole');
+  // Prices print rounded UP (21.25 → 21.3); rupees only.
+  const [rounding, setRounding] = useState<PriceRounding>('exact');
   const [preview, setPreview] = useState<PdfPreviewFile | null>(null);
   const [previewing, setPreviewing] = useState(false);
 
@@ -62,7 +62,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
       const res = await fetch(`/api/admin/pricing/grid?category_id=${categoryId}`);
       if (!res.ok) throw new Error();
       let data = await res.json();
-      // Crushed Ice prints whole rupees by default; small prices elsewhere
+      // Crushed Ice prints 1 decimal by default (owner's choice); small prices elsewhere
       // (Swiss at ₹0.75) would be distorted, so they default to as saved.
       const roundByDefault = Boolean(data.grid);
       // Every other category: its saved customers and the buyer accounts.
@@ -77,7 +77,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
       setDate(current?.date || todayIso());
       setSave(true);
       setCurrency('INR');
-      setRounding(roundByDefault ? 'whole' : 'exact');
+      setRounding(roundByDefault ? 'tenth' : 'exact');
       dialogRef.current?.showModal();
     } catch {
       // The dialog is a convenience; the saved list must still be one click away.
