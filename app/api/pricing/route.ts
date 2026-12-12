@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthed } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { priceColumns, groupsInScope } from '@/lib/price-columns';
+import { priceColumns, groupsInScope, withoutCategoryPrefix } from '@/lib/price-columns';
 import { normalizePriceUnit, PRICE_UNIT_MAX } from '@/lib/price-unit';
 import { parseQuantityFields, quantityFieldFor, QUANTITY_FIELDS_SETTING_KEY } from '@/lib/quantity-field';
 import { catalogueChanged } from '@/lib/catalogue-cache';
+import { categoryCurrency, getRmbMultiplier } from '@/lib/price-currency-server';
+import { RMB_MULTIPLIER_KEY, inrToRmb, parseCurrency, parseMultiplier, rmbToInr } from '@/lib/price-currency';
 
 export async function GET(req: NextRequest) {
   if (!(await isAdminAuthed())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -17,13 +19,15 @@ export async function GET(req: NextRequest) {
       .select('shape_id, shapes(id, name)')
       .eq('category_id', categoryId),
     supabaseAdmin.from('color_price_groups').select('id, name, sort_order, is_catch_all, category_id').order('sort_order'),
-    supabaseAdmin.from('shape_size_prices').select('shape_id, shape_size_id, price_group_id, price_inr').eq('category_id', categoryId),
+    supabaseAdmin.from('shape_size_prices').select('shape_id, shape_size_id, price_group_id, price_inr, price_rmb').eq('category_id', categoryId),
     supabaseAdmin.from('category_colors').select('color_id, colors(name)').eq('category_id', categoryId),
     supabaseAdmin.from('color_price_group_members').select('group_id, color_id'),
-    supabaseAdmin.from('categories').select('price_unit').eq('id', categoryId).single(),
+    supabaseAdmin.from('categories').select('*').eq('id', categoryId).single(),
     supabaseAdmin.from('settings').select('value').eq('key', QUANTITY_FIELDS_SETTING_KEY).maybeSingle()
   ]);
 
+  const currency = parseCurrency((category as any)?.price_currency);
+  const multiplier = await getRmbMultiplier();
   const shapeIds = (shapes || []).map((s: any) => s.shape_id);
   const { data: sizes } = shapeIds.length
     ? await supabaseAdmin
@@ -44,8 +48,12 @@ export async function GET(req: NextRequest) {
     // its tab opened onto an empty table. Ruby Synthetic had four of those.
     shapes: (shapes || []).map((s: any) => ({ id: s.shapes.id, name: s.shapes.name })).filter((s: any) => shapesWithSizes.has(s.id)),
     sizes: sizesFormatted,
-    columns: priceColumns(groupsInScope(groups || [], categoryId), colorsFormatted, groupMembers || []),
-    prices: (prices || []).map((p: any) => ({ shapeId: p.shape_id, shapeSizeId: p.shape_size_id, groupId: p.price_group_id, priceInr: p.price_inr })),
+    columns: priceColumns(groupsInScope(groups || [], categoryId), colorsFormatted, groupMembers || [], categoryId)
+      .map((c) => ({ ...c, label: withoutCategoryPrefix(c.label, (category as any)?.name) })),
+    prices: (prices || []).map((p: any) => ({ shapeId: p.shape_id, shapeSizeId: p.shape_size_id, groupId: p.price_group_id, priceInr: p.price_inr, priceRmb: p.price_rmb })),
+    // RMB categories are typed in RMB; rupees = RMB x multiplier.
+    currency,
+    multiplier,
     // null means "piece" in the column; the UI and the PDFs resolve that
     // through priceUnitLabel() rather than each guessing a default.
     priceUnit: (category as any)?.price_unit ?? null,
@@ -56,11 +64,14 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   if (!(await isAdminAuthed())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   catalogueChanged();
-  const { category_id, shape_id, shape_size_id, price_group_id, price_inr } = await req.json();
+  const { category_id, shape_id, shape_size_id, price_group_id, price_inr, price_rmb } = await req.json();
+  const rmbCategory = (await categoryCurrency(Number(category_id))) === 'RMB';
+  // An RMB category's cell is its RMB price; the rupee price follows from it.
+  const typed = rmbCategory ? price_rmb : price_inr;
   if (!category_id || !shape_id || !shape_size_id || !price_group_id) {
     return NextResponse.json({ error: 'category_id, shape_id, shape_size_id, price_group_id required' }, { status: 400 });
   }
-  if (price_inr === null || price_inr === '') {
+  if (typed === null || typed === '' || typed === undefined) {
     const { error } = await supabaseAdmin
       .from('shape_size_prices')
       .delete()
@@ -71,7 +82,9 @@ export async function PATCH(req: NextRequest) {
   const { error } = await supabaseAdmin
     .from('shape_size_prices')
     .upsert(
-      { category_id, shape_id, shape_size_id, price_group_id, price_inr },
+      rmbCategory
+        ? { category_id, shape_id, shape_size_id, price_group_id, price_rmb: Number(typed), price_inr: rmbToInr(Number(typed), await getRmbMultiplier()) }
+        : { category_id, shape_id, shape_size_id, price_group_id, price_inr },
       { onConflict: 'category_id,shape_id,shape_size_id,price_group_id' }
     );
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -91,4 +104,52 @@ export async function PUT(req: NextRequest) {
   const { error } = await supabaseAdmin.from('categories').update({ price_unit: unit }).eq('id', category_id);
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ ok: true, priceUnit: unit });
+}
+
+/**
+ * RMB pricing controls on Admin > Pricing (POST, beside the price edits).
+ *  { multiplier }                    saves "1 RMB = ₹x" and re-derives the rupee
+ *                                price of every RMB-priced category.
+ *  { category_id, currency } switches a category between rupee and RMB
+ *                                pricing. Switching to RMB starts each RMB
+ *                                price from the rupee price ÷ multiplier, so
+ *                                no price changes; switching back keeps the
+ *                                rupee prices as they are.
+ */
+export async function POST(req: NextRequest) {
+  if (!(await isAdminAuthed())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const body = await req.json().catch(() => ({}));
+  catalogueChanged();
+
+  if (body?.multiplier !== undefined) {
+    const m = parseMultiplier(body.multiplier);
+    if (m === null) return NextResponse.json({ error: 'Enter a multiplier above 0, e.g. 16.' }, { status: 400 });
+    const { error } = await supabaseAdmin.from('settings').upsert({ key: RMB_MULTIPLIER_KEY, value: String(m) }, { onConflict: 'key' });
+    if (error) return NextResponse.json({ error: 'The multiplier could not be saved. Please retry.' }, { status: 500 });
+    const { data: updated, error: rpcError } = await supabaseAdmin.rpc('recompute_rmb_prices');
+    if (rpcError) return NextResponse.json({ error: 'Saved, but the rupee prices could not be updated. Please save again.' }, { status: 500 });
+    return NextResponse.json({ ok: true, multiplier: m, updated: Number(updated) || 0 });
+  }
+
+  const categoryId = Number(body?.category_id);
+  const currency = body?.currency;
+  if (!categoryId || (currency !== 'INR' && currency !== 'RMB')) {
+    return NextResponse.json({ error: 'category_id and currency (INR or RMB) required' }, { status: 400 });
+  }
+  if (currency === 'RMB') {
+    const m = await getRmbMultiplier();
+    const { data: rows, error: readError } = await supabaseAdmin
+      .from('shape_size_prices').select('category_id, shape_id, shape_size_id, price_group_id, price_inr').eq('category_id', categoryId).not('price_inr', 'is', null);
+    if (readError) return NextResponse.json({ error: 'Prices could not be read. Please retry.' }, { status: 500 });
+    if (rows?.length) {
+      const { error } = await supabaseAdmin.from('shape_size_prices').upsert(
+        rows.map((r: any) => ({ ...r, price_rmb: inrToRmb(Number(r.price_inr), m) })),
+        { onConflict: 'category_id,shape_id,shape_size_id,price_group_id' }
+      );
+      if (error) return NextResponse.json({ error: 'Prices could not be converted. Nothing was switched.' }, { status: 500 });
+    }
+  }
+  const { error } = await supabaseAdmin.from('categories').update({ price_currency: currency }).eq('id', categoryId);
+  if (error) return NextResponse.json({ error: 'The category could not be switched. Please retry.' }, { status: 500 });
+  return NextResponse.json({ ok: true, currency });
 }

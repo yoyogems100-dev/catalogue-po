@@ -15,7 +15,7 @@ type SavedList = { id: number; customerName: string; priceDate: string };
  * it prints the saved prices: the customer's own when their name matches a
  * saved copy, else the defaults. Moissanite downloads its own chart.
  */
-export default function PriceListDownloadButton({ categoryId, className = 'btn-ghost', disabled = false, current, onSaved }: {
+export default function PriceListDownloadButton({ categoryId, className = 'btn-ghost', disabled = false, current, onSaved, rmbAvailable = false }: {
   categoryId: number;
   className?: string;
   disabled?: boolean;
@@ -24,6 +24,8 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   current?: { sourceListId: number | null; prices?: (number | null)[][]; customerName: string; date: string };
   /** Called with the saved list's id after a download that saved the customer's prices. */
   onSaved?: (listId: number) => void;
+  /** The category is priced in RMB: ask whether to print ₹ or ¥ prices. */
+  rmbAvailable?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameListId = useId();
@@ -36,6 +38,8 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   const [opening, setOpening] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [currency, setCurrency] = useState<'INR' | 'RMB'>('INR');
+  const inRmb = rmbAvailable && currency === 'RMB';
   const [preview, setPreview] = useState<PdfPreviewFile | null>(null);
   const [previewing, setPreviewing] = useState(false);
 
@@ -66,6 +70,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
       setName(current?.customerName || '');
       setDate(current?.date || todayIso());
       setSave(true);
+      setCurrency('INR');
       dialogRef.current?.showModal();
     } catch {
       // The dialog is a convenience; the saved list must still be one click away.
@@ -76,17 +81,21 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   }
 
   // Saves the customer's prices only when asked to and a name is given.
-  const willSave = save && name.trim() !== '';
+  // RMB prints the default supplier prices: customer prices are rupees, so
+  // nothing is saved for a customer from an RMB copy.
+  const willSave = save && name.trim() !== '' && !inRmb;
 
   function requestPdf(saveForCustomer: boolean) {
     // Off the Pricing page, a known customer's copy prints their own saved prices.
-    const body = current
+    const body = inRmb
+      ? { source_list_id: null }
+      : current
       ? { source_list_id: current.sourceListId, ...(current.prices ? { prices: current.prices } : {}) }
       : { source_list_id: match?.id ?? null };
     return fetchPdf('/api/admin/pricing/pdf', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category_id: categoryId, customer_name: name, date, save_for_customer: saveForCustomer, ...body })
+      body: JSON.stringify({ category_id: categoryId, customer_name: name, date, save_for_customer: saveForCustomer && !inRmb, currency: inRmb ? 'RMB' : 'INR', ...body })
     });
   }
 
@@ -162,8 +171,17 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
             </label>
           </div>
+          {rmbAvailable && (
+            <fieldset className="price-list-currency">
+              <legend>Prices in</legend>
+              <label><input type="radio" name={`${nameListId}-cur`} checked={currency === 'INR'} onChange={() => setCurrency('INR')} /> ₹ Rupees</label>
+              <label><input type="radio" name={`${nameListId}-cur`} checked={currency === 'RMB'} onChange={() => setCurrency('RMB')} /> ¥ RMB</label>
+            </fieldset>
+          )}
           <p className="price-list-note">
-            {current?.prices
+            {inRmb
+              ? 'Prints the supplier RMB prices.'
+              : current?.prices
               ? 'The PDF uses the prices on screen, including changes you haven’t saved.'
               : current?.sourceListId
                 ? 'The PDF uses the saved prices on screen.'
@@ -171,7 +189,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
                 ? `Uses ${match.customerName}’s saved prices (last updated ${new Date(match.priceDate + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}).`
                 : 'Uses the default prices. To change prices first, open Pricing.'}
           </p>
-          {name.trim() !== '' && (
+          {name.trim() !== '' && !inRmb && (
             <label className="price-list-save">
               <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
               <span>Save these prices as <b>{name.trim()}</b>’s prices, so they open next time</span>

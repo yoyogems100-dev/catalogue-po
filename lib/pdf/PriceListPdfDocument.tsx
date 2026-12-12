@@ -1,4 +1,6 @@
-import { Document, Page, Text, View, Image, StyleSheet } from '@react-pdf/renderer';
+import path from 'node:path';
+import { Document, Page, Text, View, Image, StyleSheet, Font } from '@react-pdf/renderer';
+import { CURRENCY_SIGN, formatPrice, type PriceCurrency } from '../price-currency';
 import { PDF_BRAND_TAGLINE } from './brand';
 import { priceUnitLabel } from '../price-unit';
 import { printDate } from '../price-list-options';
@@ -19,6 +21,8 @@ export type PriceListData = {
   /** What one price buys -- "piece" for most categories, "strip" for Rainbow
       Corundum. Null falls back to "piece". */
   priceUnit?: string | null;
+  /** Which prices the table holds; shown only as ₹ / ¥ beside each price. */
+  currency?: PriceCurrency;
   logoUrl: string;
   contactWhatsapp: string | null;
   contactLocation: string | null;
@@ -27,6 +31,11 @@ export type PriceListData = {
   /** The date to print (YYYY-MM-DD); else the day it was generated. */
   date?: string | null;
 };
+
+// Helvetica has no Rupee sign (U+20B9), so the sign alone is set in Geist --
+// the watermark typeface, already traced into every /api route.
+const SIGN_FONT = 'PriceSign';
+Font.register({ family: SIGN_FONT, src: path.join(process.cwd(), 'assets/fonts/Geist-Regular.ttf') });
 
 const styles = StyleSheet.create({
   page: { padding: 32, fontSize: 8.5, fontFamily: 'Helvetica', color: '#3A3F44' },
@@ -68,6 +77,7 @@ const styles = StyleSheet.create({
   sizeCell: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: '#12233F', textAlign: 'center' },
   priceCell: { textAlign: 'center' },
   priceInr: { fontSize: 7.5, color: '#9C7A25', fontFamily: 'Helvetica-Bold' },
+  priceSign: { fontFamily: SIGN_FONT, fontSize: 7 },
   dash: { fontSize: 7.5, color: '#c9c2ac', textAlign: 'center' },
   comment: { marginTop: 18, fontSize: 9.5, color: '#756e5c' },
   footer: {
@@ -76,13 +86,11 @@ const styles = StyleSheet.create({
   }
 });
 
-// Bare numbers: the currency is stated once in the meta bar, so repeating a
-// symbol in every cell of a whole page of prices only adds noise. (When one is
-// needed it is "Rs." not "₹" -- the default Helvetica PDF font has no glyph for
-// the Rupee sign (U+20B9) and renders it as a broken/superscript character.)
-function money(n: number | null) {
+// Each price carries its sign (₹ or ¥) instead of a "Currency" line in the
+// meta bar -- the owner's call: the sign alone says which it is.
+function money(n: number | null, paise = false) {
   if (n === null) return null;
-  return n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return formatPrice(n, paise);
 }
 
 // Rows a table can hold and still fit on one landscape page beneath the
@@ -96,21 +104,30 @@ function money(n: number | null) {
 // the rule and printing every meta label on top of its own value.
 const ROWS_PER_PAGE = 16;
 
-function chunkRows(rows: PriceListRow[]): PriceListRow[][] {
-  if (rows.length <= ROWS_PER_PAGE) return [rows];
-  const chunks: PriceListRow[][] = [];
-  for (let i = 0; i < rows.length; i += ROWS_PER_PAGE) chunks.push(rows.slice(i, i + ROWS_PER_PAGE));
+// The first table shares page one with the masthead and colour key, so its
+// first block is shorter -- a full 16-row block left page one holding only
+// the key, then a page break.
+const FIRST_PAGE_ROWS = 9;
+
+function chunkRows(rows: PriceListRow[], first = ROWS_PER_PAGE): PriceListRow[][] {
+  if (rows.length <= first) return [rows];
+  const chunks: PriceListRow[][] = [rows.slice(0, first)];
+  for (let i = first; i < rows.length; i += ROWS_PER_PAGE) chunks.push(rows.slice(i, i + ROWS_PER_PAGE));
   return chunks;
 }
 
-export default function PriceListPdfDocument({ data }: { data: PriceListData }) {
+/** One category's pages, so several can share one document (the all-categories download). */
+export function PriceListPdfPage({ data }: { data: PriceListData }) {
   // A single price column stretched to 88% of a landscape page put one number
   // adrift in the middle of it. Two columns split evenly instead.
   const sizeColW = data.groups.length <= 1 ? 50 : 12;
   const groupColW = data.groups.length > 0 ? (100 - sizeColW) / data.groups.length : 0;
+  // When any price has paise, every price shows two decimals (1.00, 1.10,
+  // 0.75) so the column lines up instead of mixing 1, 1.1 and 0.75.
+  const sign = CURRENCY_SIGN[data.currency || 'INR'];
+  const paise = data.sections.some((sec) => sec.rows.some((r) => Object.values(r.prices).some((v) => v !== null && !Number.isInteger(v))));
 
   return (
-    <Document>
       <Page size="A4" orientation="landscape" style={styles.page}>
         <PageWatermark landscape />
         <View style={styles.headerRow}>
@@ -138,15 +155,15 @@ export default function PriceListPdfDocument({ data }: { data: PriceListData }) 
             </View>
           ) : null}
           <View>
-            <Text style={styles.metaLabel}>CURRENCY</Text>
-            <Text style={styles.metaValue}>INR (Rs.) per {priceUnitLabel(data.priceUnit)}</Text>
+            <Text style={styles.metaLabel}>PRICE PER</Text>
+            <Text style={styles.metaValue}>{priceUnitLabel(data.priceUnit).replace(/^./, (c) => c.toUpperCase())}</Text>
           </View>
         </View>
 
         {data.groups.some((g) => (g.colors?.length || 0) > 0) && <View style={styles.colorLegend} wrap={false}>
           <Text style={styles.colorLegendTitle}>CURRENTLY AVAILABLE COLORS ({data.groups.reduce((count, group) => count + (group.colors?.length || 0), 0)})</Text>
           <View style={styles.colorLegendGrid}>
-            {data.groups.map((group) => (
+            {data.groups.filter((group) => (group.colors?.length || 0) > 0).map((group) => (
               <View key={group.id} style={styles.colorLegendItem}>
                 {/* With one column there is no group to name -- repeating
                     "Price" beside the colours it covers says nothing. */}
@@ -164,7 +181,7 @@ export default function PriceListPdfDocument({ data }: { data: PriceListData }) 
         )}
 
         {data.sections.map((section, si) =>
-          chunkRows(section.rows).map((rows, ci) => (
+          chunkRows(section.rows, si === 0 ? FIRST_PAGE_ROWS : ROWS_PER_PAGE).map((rows, ci) => (
             <View key={`${si}-${ci}`} wrap={false}>
               {/* The shape is named once, over the first chunk -- a repeated
                   "Round" on each continuation page would read as a new shape. */}
@@ -185,7 +202,7 @@ export default function PriceListPdfDocument({ data }: { data: PriceListData }) 
                         {price === null ? (
                           <Text style={styles.dash}>--</Text>
                         ) : (
-                          <Text style={styles.priceInr}>{money(price)}</Text>
+                          <Text style={styles.priceInr}><Text style={styles.priceSign}>{sign}</Text>{money(price, paise)}</Text>
                         )}
                       </View>
                     );
@@ -201,6 +218,13 @@ export default function PriceListPdfDocument({ data }: { data: PriceListData }) 
           {'\n'}Prices are indicative and subject to change without notice. This is a computer-generated document from YOYO GEMS.
         </Text>
       </Page>
+  );
+}
+
+export default function PriceListPdfDocument({ data }: { data: PriceListData }) {
+  return (
+    <Document>
+      <PriceListPdfPage data={data} />
     </Document>
   );
 }

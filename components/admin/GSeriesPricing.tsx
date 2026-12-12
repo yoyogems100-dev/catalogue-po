@@ -7,6 +7,7 @@ import CustomerNamesInput from '@/components/admin/CustomerNamesInput';
 import type { GSeriesGrid } from '@/lib/g-series-grid';
 import { topView } from '@/lib/three-view';
 import { todayIso } from '@/lib/price-list-options';
+import { colourMatches, searchTokens, sizeMatches } from '@/lib/price-filter';
 
 type SavedList = { id: number; customerName: string; priceDate: string; updatedAt: string };
 type Colour = { code: string; name: string; url: string | null };
@@ -48,6 +49,10 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  // Search: colour codes/names ("G-47, g5, mint"), one shape, a size.
+  const [colourQuery, setColourQuery] = useState('');
+  const [shapeFilter, setShapeFilter] = useState('');
+  const [sizeQuery, setSizeQuery] = useState('');
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2500); return () => clearTimeout(t); }, [toast]);
 
@@ -145,6 +150,24 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
   if (!data) return loading ? <p className="gs-dim">Loading prices…</p> : <p role="alert">{error}</p>;
   const { grid, lists, photos } = data;
 
+  // What the search leaves on screen. Cells keep their real row/column index
+  // so typing a price into a filtered grid edits the right price.
+  const tokens = searchTokens(colourQuery);
+  const matchedColours = tokens.length
+    ? grid.columns.flatMap((c) => (photos[c.id] || []).filter((p) => colourMatches(p, tokens)).map((p) => ({ ...p, letter: c.letter })))
+    : [];
+  const visibleCols = grid.columns
+    .map((c, ci) => ({ c, ci }))
+    .filter(({ c }) => !tokens.length || matchedColours.some((m) => m.letter === c.letter));
+  const visibleFamilies = grid.families
+    .map((f, fi) => ({ f, fi }))
+    .filter(({ f }) => !shapeFilter || f.shapes.some((sh) => sh.name === shapeFilter));
+  const visibleRows = grid.rows
+    .map((row, ri) => ({ row, ri }))
+    .filter(({ row }) => visibleFamilies.some(({ fi }) => (row.sizes[fi] || []).length > 0 && (!sizeQuery.trim() || row.sizes[fi].some((k) => sizeMatches(k, sizeQuery)))));
+  const filtering = tokens.length > 0 || shapeFilter !== '' || sizeQuery.trim() !== '';
+  const shapeNames = grid.families.flatMap((f) => f.shapes.map((sh) => sh.name));
+
   return (
     <section className="gs-pricing">
       <div className="gs-toolbar">
@@ -186,16 +209,42 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
         <p className="gs-dim gs-default-note">Default prices — the starting point for every customer. {lists.length ? `${lists.length} customer${lists.length === 1 ? ' has' : 's have'} their own prices; pick one above.` : 'Use “+ Customer prices” to keep different prices for one buyer.'}</p>
       )}
 
+      <div className="price-filter" role="search" aria-label="Find in price list">
+        <label>
+          <span>Colour code</span>
+          <input type="search" value={colourQuery} onChange={(e) => setColourQuery(e.target.value)} placeholder="G-47, G-05, mint…" autoComplete="off" />
+        </label>
+        <label>
+          <span>Shape</span>
+          <select value={shapeFilter} onChange={(e) => setShapeFilter(e.target.value)}>
+            <option value="">All shapes</option>
+            {shapeNames.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        <label>
+          <span>Size</span>
+          <input type="search" value={sizeQuery} onChange={(e) => setSizeQuery(e.target.value)} placeholder="6x8, 4…" autoComplete="off" inputMode="decimal" />
+        </label>
+        {filtering && <button type="button" className="btn-link" onClick={() => { setColourQuery(''); setShapeFilter(''); setSizeQuery(''); }}>Clear</button>}
+      </div>
+      {tokens.length > 0 && (
+        <p className="price-filter-found" aria-live="polite">
+          {matchedColours.length
+            ? matchedColours.map((m) => <span key={m.code} className="gs-chip">{m.url && <img src={m.url} alt="" />}{m.code} <small>{m.name}</small> → <b>{m.letter}</b></span>)
+            : 'No colour matches that code or name.'}
+        </p>
+      )}
+
       <div className="gs-scroll">
         <table className="gs-grid">
           <thead>
             <tr>
-              {grid.families.map((f, i) => (
+              {visibleFamilies.map(({ f, fi: i }) => (
                 <th key={i} className="gs-family">
                   <span className="gs-shapes">{f.shapes.map((s) => <ShapeMark key={s.name} name={s.name} iconKey={s.iconKey} />)}</span>
                 </th>
               ))}
-              {grid.columns.map((c) => (
+              {visibleCols.map(({ c }) => (
                 <th key={c.id} className={`gs-col gs-col-${c.letter}`}>
                   <b>{c.letter}</b>
                   <small>{c.title || `${photos[c.id]?.length || 0} colours`}</small>
@@ -205,10 +254,13 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
             </tr>
           </thead>
           <tbody>
-            {grid.rows.map((row, ri) => (
+            {visibleRows.length === 0 && (
+              <tr><td colSpan={visibleFamilies.length + visibleCols.length} className="gs-dim">No size matches.</td></tr>
+            )}
+            {visibleRows.map(({ row, ri }) => (
               <tr key={ri}>
-                {row.sizes.map((list, fi) => <td key={fi} className="gs-size">{list.length ? list.map((k) => k.replace(/x/g, '×')).join(', ') : '–'}</td>)}
-                {grid.columns.map((c, ci) => {
+                {visibleFamilies.map(({ fi }) => { const list = row.sizes[fi] || []; return <td key={fi} className="gs-size">{list.length ? list.map((k) => k.replace(/x/g, '×')).join(', ') : '–'}</td>; })}
+                {visibleCols.map(({ c, ci }) => {
                   const v = cells[ri]?.[ci] ?? '';
                   const changed = v !== savedCells[ri]?.[ci];
                   const bad = v.trim() !== '' && !(Number(v) >= 0);

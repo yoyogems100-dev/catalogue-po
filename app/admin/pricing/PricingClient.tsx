@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { compareSizes, searchTokens, sizeMatches } from '@/lib/price-filter';
 import IconSelect from '@/components/IconSelect';
 import PriceListDownloadButton from '@/components/admin/PriceListDownloadButton';
 import CustomerNamesInput from '@/components/admin/CustomerNamesInput';
@@ -9,12 +10,13 @@ import GSeriesPricing from '@/components/admin/GSeriesPricing';
 import { categoryIconUrl } from '@/lib/category-icons';
 import { DEFAULT_PRICE_UNIT, PRICE_UNIT_PRESETS, PRICE_UNIT_MAX, priceUnitLabel } from '@/lib/price-unit';
 import { QUANTITY_LABEL_MAX, QUANTITY_UNIT_MAX } from '@/lib/quantity-field';
+import { formatPrice, rmbToInr, type PriceCurrency } from '@/lib/price-currency';
 
 type Category = { id: number; name: string; slug: string | null };
 type Shape = { id: number; name: string };
 type Size = { id: number; shapeId: number; sizeMm: string };
 import type { PriceColumn } from '@/lib/price-columns';
-type Price = { shapeId: number; shapeSizeId: number; groupId: number; priceInr: number };
+type Price = { shapeId: number; shapeSizeId: number; groupId: number; priceInr: number; priceRmb?: number | null };
 type SavedCustomerList = { id: number; customerName: string; priceDate: string; updatedAt: string };
 const shortDate = (iso: string) => new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -43,6 +45,14 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
   const [savingQty, setSavingQty] = useState(false);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
+  // RMB pricing: this category's currency and the saved RMB -> ₹ multiplier.
+  const [currency, setCurrency] = useState<PriceCurrency>('INR');
+  const [multiplier, setMultiplier] = useState(16);
+  const [multInput, setMultInput] = useState('16');
+  const [savingCurrency, setSavingCurrency] = useState(false);
+  // Search: price column / colour name, and a size.
+  const [columnQuery, setColumnQuery] = useState('');
+  const [sizeQuery, setSizeQuery] = useState('');
   // Customer prices (customer_price_lists): a buyer's own copy of this
   // category's prices. null = the default prices are on screen.
   const [custLists, setCustLists] = useState<SavedCustomerList[]>([]);
@@ -73,7 +83,9 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         setShapes(data.shapes || []);
         setSizes(data.sizes || []);
         setColumns(data.columns || []);
-        setPrices(data.prices || []);
+        setPrices((data.prices || []).map((p: any) => ({ ...p, priceInr: p.priceInr === null ? null : Number(p.priceInr), priceRmb: p.priceRmb === null || p.priceRmb === undefined ? null : Number(p.priceRmb) })));
+        setCurrency(data.currency === 'RMB' ? 'RMB' : 'INR');
+        if (data.multiplier) { setMultiplier(Number(data.multiplier)); setMultInput(String(data.multiplier)); }
         setActiveShapeId(data.shapes?.[0]?.id ?? null);
         const q = { label: data.quantityField?.label || '', defaultQty: data.quantityField?.defaultQty ? String(data.quantityField.defaultQty) : '', unit: data.quantityField?.unit || '', weightUnit: data.quantityField?.weightUnit === 'ct' ? 'ct' : 'g' };
         setQtyLabel(q.label);
@@ -206,21 +218,70 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
   }
 
   const activeSizes = useMemo(
-    () => sizes.filter((s) => s.shapeId === activeShapeId).sort((a, b) => a.sizeMm.localeCompare(b.sizeMm, undefined, { numeric: true })),
+    () => sizes.filter((s) => s.shapeId === activeShapeId).sort((a, b) => compareSizes(a.sizeMm, b.sizeMm)),
     [sizes, activeShapeId]
   );
+
+  // The search narrows what is shown; prices are still saved per real cell.
+  const columnTokens = searchTokens(columnQuery);
+  const shownColumns = columnTokens.length
+    ? columns.filter((c) => columnTokens.some((t) => {
+        const w = t.toLowerCase().replace(/#/g, '');
+        return w !== '' && [c.label, ...c.colors].some((n) => n.toLowerCase().replace(/#/g, '').includes(w));
+      }))
+    : columns;
+  const shownSizes = sizeQuery.trim() ? activeSizes.filter((s) => sizeMatches(s.sizeMm, sizeQuery)) : activeSizes;
 
   function priceAt(shapeSizeId: number, groupId: number): number | null {
     const p = prices.find((p) => p.shapeSizeId === shapeSizeId && p.groupId === groupId);
     return p ? p.priceInr : null;
   }
+  function rmbAt(shapeSizeId: number, groupId: number): number | null {
+    const p = prices.find((p) => p.shapeSizeId === shapeSizeId && p.groupId === groupId);
+    return p?.priceRmb ?? null;
+  }
+  const rmb = currency === 'RMB';
+
+  async function saveMultiplier() {
+    setSavingCurrency(true);
+    try {
+      const res = await fetch('/api/pricing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ multiplier: multInput }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'The multiplier could not be saved.');
+      setMultiplier(body.multiplier);
+      setMultInput(String(body.multiplier));
+      setPrices((cur) => cur.map((p) => (p.priceRmb != null && rmb ? { ...p, priceInr: rmbToInr(p.priceRmb, body.multiplier) } : p)));
+      setToast(`Saved: ¥1 = ₹${body.multiplier}. ${body.updated} rupee prices updated.`);
+    } catch (e) { setToast((e as Error).message); }
+    finally { setSavingCurrency(false); }
+  }
+
+  async function switchCurrency(next: PriceCurrency) {
+    if (!categoryId || next === currency) return;
+    const msg = next === 'RMB'
+      ? `Price this category in RMB? You'll type RMB prices and the rupee price will be RMB × ${multiplier}. Today's rupee prices are kept (converted at ${multiplier}).`
+      : 'Price this category in rupees? The current rupee prices stay; RMB prices are no longer used.';
+    if (!window.confirm(msg)) return;
+    setSavingCurrency(true);
+    try {
+      const res = await fetch('/api/pricing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category_id: categoryId, currency: next }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Could not switch currency.');
+      setCurrency(next);
+      if (next === 'RMB') setPrices((cur) => cur.map((p) => ({ ...p, priceRmb: p.priceInr == null ? null : Math.round((p.priceInr / multiplier) * 10000) / 10000 })));
+      setToast(next === 'RMB' ? 'Now priced in RMB.' : 'Now priced in rupees.');
+    } catch (e) { setToast((e as Error).message); }
+    finally { setSavingCurrency(false); }
+  }
 
   async function savePrice(shapeSizeId: number, groupId: number, rawValue: string) {
     if (!categoryId || !activeShapeId) return;
     const value = rawValue.trim();
-    const priceInr = value === '' ? null : Number(value);
-    if (value !== '' && (!Number.isFinite(priceInr!) || priceInr! < 0)) { setToast('Enter a valid non-negative price.'); return; }
-    if (priceInr === priceAt(shapeSizeId, groupId)) return;
+    const typed = value === '' ? null : Number(value);
+    if (value !== '' && (!Number.isFinite(typed!) || typed! < 0)) { setToast('Enter a valid non-negative price.'); return; }
+    if (typed === (rmb ? rmbAt(shapeSizeId, groupId) : priceAt(shapeSizeId, groupId))) return;
+    // In an RMB category the typed number is RMB; rupees follow from it.
+    const priceInr = typed === null ? null : rmb ? rmbToInr(typed, multiplier) : typed;
     setSavingPrice(true);
     try {
 
@@ -232,13 +293,13 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         shape_id: activeShapeId,
         shape_size_id: shapeSizeId,
         price_group_id: groupId,
-        price_inr: priceInr
+        ...(rmb ? { price_rmb: typed } : { price_inr: priceInr })
       })
     });
     if (!res.ok) throw new Error();
     setPrices((cur) => {
       const without = cur.filter((p) => !(p.shapeSizeId === shapeSizeId && p.groupId === groupId));
-      return priceInr === null ? without : [...without, { shapeId: activeShapeId, shapeSizeId, groupId, priceInr: priceInr! }];
+      return priceInr === null ? without : [...without, { shapeId: activeShapeId, shapeSizeId, groupId, priceInr: priceInr!, priceRmb: rmb ? typed : null }];
     });
 
     setToast('Saved.');
@@ -343,6 +404,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             className="btn"
             disabled={savingPrice || loading || custBusy || custDirty}
             current={isCustomer ? { sourceListId: custListId, customerName: custNames[0] || '', date: custDate } : undefined}
+            rmbAvailable={currency === 'RMB'}
             onSaved={() => { if (categoryId) loadCustomerLists(categoryId); setToast('Downloaded, and saved as the customer’s prices.'); }}
           />
         ) : (
@@ -399,6 +461,19 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         </>
       )}
 
+      {categoryId && (
+        <div className="price-unit-row currency-row">
+          <label htmlFor="price-currency">Prices in</label>
+          <select id="price-currency" value={currency} disabled={savingCurrency || loading || isCustomer} onChange={(e) => switchCurrency(e.target.value as PriceCurrency)}>
+            <option value="INR">₹ Rupees</option>
+            <option value="RMB">¥ RMB</option>
+          </select>
+          <label htmlFor="rmb-multiplier">¥1 =</label>
+          <span className="currency-mult">₹<input id="rmb-multiplier" inputMode="decimal" value={multInput} onChange={(e) => setMultInput(e.target.value.replace(/[^\d.]/g, ''))} disabled={savingCurrency} /></span>
+          <button type="button" className="btn-ghost" onClick={saveMultiplier} disabled={savingCurrency || multInput.trim() === '' || Number(multInput) === multiplier}>{savingCurrency ? 'Saving…' : 'Save'}</button>
+          <span className="price-unit-hint">{rmb ? `Type RMB prices; each shows its rupee price (× ${multiplier}) underneath.` : 'Categories priced in RMB use this multiplier for rupee prices.'}</span>
+        </div>
+      )}
       <div className="price-unit-row">
         <label htmlFor="price-unit">Price per</label>
         <select
@@ -428,7 +503,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
         ) : null}
-        <span className="price-unit-hint">₹ prices below are per {priceUnit}.</span>
+        <span className="price-unit-hint">{rmb && !isCustomer ? '¥' : '₹'} prices below are per {priceUnit}.</span>
       </div>
       <div className="price-unit-row qty-field-row">
         <label htmlFor="qty-field-label">Quantity field</label>
@@ -501,6 +576,18 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             ))}
           </div>}
 
+          <div className="price-filter" role="search" aria-label="Find in price list">
+            {columns.length > 1 && <label>
+              <span>Colour / column</span>
+              <input type="search" value={columnQuery} onChange={(e) => setColumnQuery(e.target.value)} placeholder="142, Black, Spinel…" autoComplete="off" />
+            </label>}
+            <label>
+              <span>Size</span>
+              <input type="search" value={sizeQuery} onChange={(e) => setSizeQuery(e.target.value)} placeholder="6x8, 4…" autoComplete="off" inputMode="decimal" />
+            </label>
+            {(columnQuery || sizeQuery) && <button type="button" className="btn-link" onClick={() => { setColumnQuery(''); setSizeQuery(''); }}>Clear</button>}
+          </div>
+
           {columns.length > 1 && (
             <p className="pricing-scroll-hint" style={{ fontSize: 11, color: 'var(--text-dim)', marginBottom: 6 }}>
               &#8592; Swipe to see all {columns.length} price columns &#8594;
@@ -511,14 +598,17 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
               <thead>
                 <tr>
                   <th>Size (mm)</th>
-                  {columns.map((c) => <th key={c.groupId}>{c.label}</th>)}
+                  {shownColumns.map((c) => <th key={c.groupId}>{c.label}</th>)}
                 </tr>
               </thead>
               <tbody>
-                {activeSizes.map((size) => (
+                {shownSizes.length === 0 && (
+                  <tr><td colSpan={shownColumns.length + 1} style={{ fontSize: 13, color: 'var(--text-dim)' }}>No size matches.</td></tr>
+                )}
+                {shownSizes.map((size) => (
                   <tr key={size.id}>
                     <td className="mono" style={{ fontWeight: 600 }}>{size.sizeMm}</td>
-                    {columns.map((g) => {
+                    {shownColumns.map((g) => {
                       const price = priceAt(size.id, g.groupId);
                       if (isCustomer) {
                         const key = `${size.id}:${g.groupId}`;
@@ -541,20 +631,22 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
                           </td>
                         );
                       }
+                      const shown = rmb ? rmbAt(size.id, g.groupId) : price;
                       return (
                         <td key={g.groupId} style={{ minWidth: 100 }}>
                           <input
-                            key={`${categoryId}:${activeShapeId}:${size.id}:${g.groupId}:${price}`}
-                            aria-label={`${size.sizeMm} mm ${g.label} INR price`}
+                            key={`${categoryId}:${activeShapeId}:${size.id}:${g.groupId}:${shown}:${currency}`}
+                            aria-label={`${size.sizeMm} mm ${g.label} ${rmb ? 'RMB' : 'INR'} price`}
                             disabled={savingPrice}
                             type="number"
                             step="0.01"
-                            defaultValue={price ?? ''}
+                            defaultValue={shown ?? ''}
                             placeholder="--"
                             className="mono"
                             style={{ width: 80, padding: '5px 6px', fontSize: 12.5 }}
                             onBlur={(e) => savePrice(size.id, g.groupId, e.target.value)}
                           />
+                          {rmb && price !== null && <small className="price-inr-under">₹{formatPrice(price)}</small>}
                         </td>
                       );
                     })}
