@@ -19,7 +19,7 @@ import VoiceOrderButton from '@/components/VoiceOrderButton';
 import Link from 'next/link';
 import { parseExploreFilter } from '@/lib/explore-filter';
 import { parseQuantityFields, quantityFieldFor, QUANTITY_FIELDS_SETTING_KEY } from '@/lib/quantity-field';
-import { parseCategoryQualities, parseShapeQualities, qualitiesFor, QUALITIES_SETTING_KEY, SHAPE_QUALITIES_SETTING_KEY } from '@/lib/qualities';
+import { parseCategoryQualities, parseCategoryTypes, parseShapeQualities, qualitiesFor, typesFor, QUALITIES_SETTING_KEY, SHAPE_QUALITIES_SETTING_KEY, TYPES_SETTING_KEY } from '@/lib/qualities';
 import { FORM_FIELDS_SETTING_KEY, formFieldsFor, parseFormFields } from '@/lib/form-fields';
 import { fittingSizes } from '@/lib/shape-size-fit';
 
@@ -200,6 +200,7 @@ export default async function CategoryPage({ params: paramsPromise }: { params: 
           qualities={qualitiesFor(parseCategoryQualities(settings[QUALITIES_SETTING_KEY]), data.category.id)}
           formFields={formFieldsFor(parseFormFields(settings[FORM_FIELDS_SETTING_KEY]), data.category.id)}
           shapeQualities={parseShapeQualities(settings[SHAPE_QUALITIES_SETTING_KEY])[data.category.id]}
+          types={typesFor(parseCategoryTypes(settings[TYPES_SETTING_KEY]), data.category.id)}
           exploreDefault={parseExploreFilter((data.category as any).explore_default_filter)}
         />
       </div>

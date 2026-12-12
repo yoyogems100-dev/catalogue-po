@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sanitizePreferences, preferenceForFamily } from '../lib/customer-preferences';
-import { parseCategoryQualities } from '../lib/qualities';
+import { parseCategoryQualities, parseCategoryTypes, typesFor } from '../lib/qualities';
 import { specText, specKey, categoryGrades } from '../lib/order-specs';
 
 test('usual picks: one per colour, real categories only, grade only where the stone has grades', () => {
@@ -42,11 +42,26 @@ test('server accepts a grade only on a category that offers it', async () => {
   };
   const database = { from(name: string) { let data = rows[name] || []; const q: any = { select() { return q; }, eq(k: string, v: any) { data = data.filter((r: any) => r[k] === v); return q; }, limit(n: number) { return Promise.resolve({ data: data.slice(0, n), error: null }); }, maybeSingle() { return Promise.resolve({ data: data[0] || null, error: null }); } }; return q; } };
   const ruby: any = { categoryId: 2, shapeId: 2, sizeId: 10, colorId: 4, qty: 100, orderSpecs: { kind: 'grade', grade: '7A', extra: 'dropped' } };
-  assert.deepEqual((await validateOrderSpecs([ruby], database))[0].orderSpecs, { kind: 'grade', grade: '7A' });
-  // Still optional, so screens that don't ask for it keep working.
-  assert.equal((await validateOrderSpecs([{ ...ruby, orderSpecs: undefined }], database))[0].orderSpecs, undefined);
+  // Ruby Corundum has types too; a line without one gets the default, TSP.
+  assert.deepEqual((await validateOrderSpecs([ruby], database))[0].orderSpecs, { kind: 'grade', grade: '7A', type: 'TSP' });
+  // Quality is still optional, so screens that don't ask for it keep working.
+  assert.deepEqual((await validateOrderSpecs([{ ...ruby, orderSpecs: undefined }], database))[0].orderSpecs, { kind: 'grade', type: 'TSP' });
+  assert.deepEqual((await validateOrderSpecs([{ ...ruby, orderSpecs: { kind: 'grade', type: 'Chatam' } }], database))[0].orderSpecs, { kind: 'grade', type: 'Chatam' });
   await assert.rejects(validateOrderSpecs([{ ...ruby, orderSpecs: { kind: 'grade', grade: '9A' } }], database));
+  await assert.rejects(validateOrderSpecs([{ ...ruby, orderSpecs: { kind: 'grade', type: 'Frosted' } }], database));
   await assert.rejects(validateOrderSpecs([{ ...ruby, categoryId: 1 }], database));
+  // A category without types or qualities carries no spec.
+  assert.equal((await validateOrderSpecs([{ ...ruby, categoryId: 1, orderSpecs: undefined }], database))[0].orderSpecs, undefined);
+});
+
+test('Ruby and Nano types: default first, shown on the line', () => {
+  assert.deepEqual(typesFor(parseCategoryTypes(undefined), 2), ['TSP', 'OSP', 'Chatam', 'Pota', 'Glass Filled']);
+  assert.deepEqual(typesFor(parseCategoryTypes(undefined), 3), ['TSP', 'OSP']);
+  assert.deepEqual(typesFor(parseCategoryTypes('{"3":["TSP","OSP","Flat"]}'), 3), ['TSP', 'OSP', 'Flat']);
+  assert.deepEqual(typesFor(parseCategoryTypes(undefined), 1), []);
+  assert.equal(specText({ kind: 'grade', type: 'OSP', grade: 'AA' }), 'OSP · Quality AA');
+  assert.equal(specText({ kind: 'grade', type: 'Pota' }), 'Pota');
+  assert.notEqual(specKey({ kind: 'grade', type: 'TSP' }), specKey({ kind: 'grade', type: 'OSP' }));
 });
 
 test('shop defaults: White 5A CZ, Red Ruby 5A, Yellow Fancy Solitaire, Green and Blue Nano until the owner edits them; a buyer overrides per colour', async () => {

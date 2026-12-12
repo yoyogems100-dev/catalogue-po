@@ -5,7 +5,7 @@ import SpecialOrderComposer from '@/components/SpecialOrderComposer';
 import PasteListDialog from '@/components/PasteListDialog';
 import type { PastedLine } from '@/lib/paste-order';
 import { cleanLineNote } from '@/lib/line-note';
-import {specialCategory,specKey,specText,gradeSpec,type OrderSpecs} from '@/lib/order-specs';
+import {specialCategory,specKey,specText,gradeSpec,specGrade,type OrderSpecs} from '@/lib/order-specs';
 
 import IconSelect from '@/components/IconSelect';
 import { facetAvailability, pickedSizeRows, sizeGroupsOf } from '@/lib/faceted-picker';
@@ -83,7 +83,7 @@ type CartItem = {
 };
 type SupplierChoice = { id: number; name: string; categoryIds: number[] };
 
-export default function AdminOrderBuilder({ allCategories: initialCategories, allCustomers, initialCustomerId = null, repeatItems = [], initialRequestType = 'Place Order', usualByCustomer = {}, initialDraft = null, suppliers = [], tallySuppliers = [] }: { suppliers?: SupplierChoice[]; tallySuppliers?: { name: string; country: string | null }[]; allCategories: Category[]; allCustomers: Customer[]; initialCustomerId?: number | null; repeatItems?: CartItem[]; initialRequestType?: string; usualByCustomer?: Record<number, UsualSource>; initialDraft?: { id: number; payload: DraftPayload } | null }) {
+export default function AdminOrderBuilder({ allCategories: initialCategories, allCustomers, initialCustomerId = null, repeatItems = [], initialRequestType = 'Place Order', usualByCustomer = {}, initialDraft = null, suppliers = [], tallySuppliers = [], categoryTypes = {} }: { categoryTypes?: Record<number, string[]>; suppliers?: SupplierChoice[]; tallySuppliers?: { name: string; country: string | null }[]; allCategories: Category[]; allCustomers: Customer[]; initialCustomerId?: number | null; repeatItems?: CartItem[]; initialRequestType?: string; usualByCustomer?: Record<number, UsualSource>; initialDraft?: { id: number; payload: DraftPayload } | null }) {
   const router = useRouter();
   const draft = initialDraft?.payload;
 
@@ -94,6 +94,11 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   const [newPhone, setNewPhone] = useState(draft?.newPhone ?? '');
 
   const [pickCategoryId, setPickCategoryId] = useState<number | 'all'>('all');
+  // Type within the category (Ruby: TSP, OSP, Chatam, Pota, Glass Filled),
+  // starting on the first -- the default the server also applies.
+  const pickTypes = pickCategoryId === 'all' ? [] : categoryTypes[pickCategoryId] || [];
+  const [pickType, setPickType] = useState('');
+  const lineType = pickTypes.includes(pickType) ? pickType : pickTypes[0] || '';
   const [optionsCache, setOptionsCache] = useState<Record<number, Options>>({});
   const [loadingOptions, setLoadingOptions] = useState(false);
   // Multi-select, matching the customer-facing pickers: one pass can add every
@@ -329,7 +334,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   const tallyCustomerId = customerMode === 'existing' ? selectedCustomerId : null;
   const priceLines = useMemo(() => cart.filter((item) => item.categoryId > 0).map((item) => ({
     key: item.id, categoryId: item.categoryId, shapeId: item.shapeId || null, sizeMm: item.sizeId ? item.sizeMm : null,
-    colorId: item.colorId || null, grade: item.orderSpecs?.kind === 'grade' ? item.orderSpecs.grade : null
+    colorId: item.colorId || null, grade: specGrade(item.orderSpecs)
   })), [cart]);
   const tally = useTallyPrices(tallyCustomerId, priceLines);
   // No category chosen: the category is optional (owner, 2026-12-07), so the
@@ -570,7 +575,8 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
       colorId: combo.color.id,
       colorName: combo.color.name,
       colorCode: combo.color.adminCode || null,
-      qty
+      qty,
+      ...(lineType ? { orderSpecs: gradeSpec(null, lineType) } : {})
     }));
     if (!added.length) return;
     setCart([...cart, ...added]);
@@ -813,6 +819,16 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
               recentLabel="Their last order"
             />
           </div>
+          {pickTypes.length > 1 && (
+            <div>
+              <label className="po-label" id="aob-type-label">Type</label>
+              <div className="po-type-toggle po-grade-toggle" role="group" aria-labelledby="aob-type-label">
+                {pickTypes.map((t) => (
+                  <button key={t} type="button" aria-pressed={lineType === t} className={lineType === t ? 'active' : ''} onClick={() => setPickType(t)}>{t}</button>
+                ))}
+              </div>
+            </div>
+          )}
           {/* Same IconSelect the customer-facing pickers use: shape icons and
               real gemstone photos, colour swatches, search, hot-selling first
               and multi-select. These were bare native selects, which made

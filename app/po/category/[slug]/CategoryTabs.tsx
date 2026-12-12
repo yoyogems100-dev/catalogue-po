@@ -45,6 +45,7 @@ export default function CategoryTabs({
   qualities,
   formFields,
   shapeQualities,
+  types,
   exploreDefault
 }: {
   categoryId: number;
@@ -72,6 +73,8 @@ export default function CategoryTabs({
   formFields?: FormFields;
   /** Shapes/cuts with their own qualities, replacing the category's. */
   shapeQualities?: Record<number, string[]>;
+  /** Types within the category (Ruby: TSP, OSP...), default first. */
+  types?: string[];
   /** The filter Explore Photos opens with, chosen in the admin. */
   exploreDefault?: ExploreFilter;
 }) {
@@ -123,6 +126,7 @@ export default function CategoryTabs({
           qualities={qualities}
           formFields={formFields}
           shapeQualities={shapeQualities}
+          types={types}
         />
         </div>
       {tab === 'photos' && (

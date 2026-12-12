@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import Link from 'next/link';
 import AdminOrderBuilder from './AdminOrderBuilder';
+import { parseCategoryTypes, TYPES_SETTING_KEY } from '@/lib/qualities';
 import { fetchAdminColorCodes } from '@/lib/color-admin-codes';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { hasUsual, usualFromCustomer, type UsualSource } from '@/lib/usual-picks';
@@ -18,13 +19,15 @@ export default async function NewAdminOrderPage({ searchParams }: { searchParams
   const fromOrderId = Number(params.from) || null;
   // Suppliers for the line supplier pickers (internal, never shown to buyers).
   const tallyPromise = tallySuppliers().catch(() => []);
-  const [{ data: categories }, { data: customers }, { data: suppliers }, { data: supplierCategoryLinks }] = await Promise.all([
-    supabaseAdmin.from('categories').select('id, num, name, slug').order('num'),
+  const [{ data: categories }, { data: customers }, { data: suppliers }, { data: supplierCategoryLinks }, { data: typesRow }] = await Promise.all([
+    // Archived categories (the old Ruby OSP/Pota/Chatam/Glass Filled cards) are no longer offered.
+    supabaseAdmin.from('categories').select('id, num, name, slug').is('archived_at', null).order('num'),
     // Binned customers stay out of the picker, and every page is read so the
     // list doesn't silently stop at Supabase's 1000-row response cap.
     fetchAllRows((from, to) => supabaseAdmin.from('customers').select('id, name, phone, company, place, order_preferences, interest_category_ids', { count: 'exact' }).is('deleted_at', null).order('name').range(from, to)),
     supabaseAdmin.from('suppliers').select('id,name,tally_name').is('deleted_at', null).order('name'),
-    supabaseAdmin.from('supplier_categories').select('supplier_id,category_id')
+    supabaseAdmin.from('supplier_categories').select('supplier_id,category_id'),
+    supabaseAdmin.from('settings').select('value').eq('key', TYPES_SETTING_KEY).maybeSingle()
   ]);
   const supplierChoices = (suppliers || []).map((s: any) => ({
     id: s.id,
@@ -89,6 +92,7 @@ export default async function NewAdminOrderPage({ searchParams }: { searchParams
         initialDraft={initialDraft}
         suppliers={supplierChoices}
         tallySuppliers={tallyOnlySuppliers}
+        categoryTypes={parseCategoryTypes(typesRow?.value)}
         key={initialDraft ? `draft-${initialDraft.id}` : 'new'}
       />
     </>

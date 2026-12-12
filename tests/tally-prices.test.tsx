@@ -12,7 +12,7 @@ const map: CatalogueMap = {
   materials: [],
   categories: [
     { id: 48, name: 'White Round', slug: 'white-round', colorIds: [1], shapeIds: [ROUND], sizeIds: [10, 11] },
-    { id: 55, name: 'One Side Polished', slug: 'osp', colorIds: [2, 3], shapeIds: [PEAR, OVAL], sizeIds: [20] },
+    { id: 2, name: 'Ruby Corundum', slug: 'ruby-synthetic', colorIds: [2, 3], shapeIds: [PEAR, OVAL], sizeIds: [20] },
     { id: 47, name: 'YOTCF', slug: 'yotcf', colorIds: [4], shapeIds: [PEAR], sizeIds: [30] },
     { id: 37, name: '5A Quality CZ', slug: '5a', colorIds: [1], shapeIds: [TAPER], sizeIds: [40] }
   ],
@@ -27,7 +27,7 @@ const map: CatalogueMap = {
   ],
   colors: [
     { id: 1, name: 'White', hex: null, refPhotoUrl: null, familyId: null },
-    { id: 2, name: 'Ruby', hex: null, refPhotoUrl: null, familyId: null },
+    { id: 2, name: 'Ruby Red', hex: null, refPhotoUrl: null, familyId: null },
     { id: 3, name: 'Green', hex: null, refPhotoUrl: null, familyId: null },
     { id: 4, name: 'YOTCF-22', hex: null, refPhotoUrl: null, familyId: null }
   ]
@@ -39,7 +39,7 @@ test('Tally shorthand reads as a catalogue line', () => {
   assert.deepEqual(wrd.missing, []);
 
   const rosp = matchTallyItem('Rosp Ps 8*12 HW', map);
-  assert.deepEqual([rosp.categoryId, rosp.shapeId, rosp.sizeId, rosp.colorId, rosp.grade], [55, PEAR, 20, 2, 'HW heavy']);
+  assert.deepEqual([rosp.categoryId, rosp.shapeId, rosp.sizeId, rosp.colorId, rosp.grade, rosp.type], [2, PEAR, 20, 2, 'HW heavy', 'OSP']);
   assert.ok(rosp.extras.includes('One side polish'));
 
   const yotcf = matchTallyItem('YOTCF22 PS 3*5 ICE CRUSH', map);

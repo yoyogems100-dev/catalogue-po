@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { isAdminAuthed } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { specialCategory } from '@/lib/order-specs';
-import { MAX_QUALITIES, QUALITIES_SETTING_KEY, QUALITY_MAX_LENGTH, SHAPE_QUALITIES_SETTING_KEY, normalizeQualities, parseCategoryQualities, parseShapeQualities } from '@/lib/qualities';
+import { MAX_QUALITIES, QUALITIES_SETTING_KEY, QUALITY_MAX_LENGTH, SHAPE_QUALITIES_SETTING_KEY, TYPES_SETTING_KEY, normalizeQualities, parseCategoryQualities, parseCategoryTypes, parseShapeQualities } from '@/lib/qualities';
 import { catalogueChanged } from '@/lib/catalogue-cache';
 
 type Context = { params: Promise<{ id: string }> };
@@ -17,6 +17,21 @@ export async function POST(request: NextRequest, context: Context) {
   if (!Number.isSafeInteger(id) || id < 1) return NextResponse.json({ error: 'Invalid category.' }, { status: 400 });
   if (specialCategory(id)) return NextResponse.json({ error: 'This category has its own order options, so it has no quality field.' }, { status: 400 });
   const body = await request.json().catch(() => null);
+  // { types: ["TSP", "OSP"] }: the category's types, default first (Ruby
+  // Corundum: TSP, OSP, Chatam, Pota, Glass Filled). Empty removes the field.
+  if (body?.types !== undefined) {
+    const types = normalizeQualities(body.types);
+    if (!types) return NextResponse.json({ error: `Up to ${MAX_QUALITIES} types, each up to ${QUALITY_MAX_LENGTH} characters.` }, { status: 400 });
+    const { data: category } = await supabaseAdmin.from('categories').select('slug').eq('id', id).maybeSingle();
+    if (!category) return NextResponse.json({ error: 'Category not found.' }, { status: 404 });
+    const { data: row, error: readError } = await supabaseAdmin.from('settings').select('value').eq('key', TYPES_SETTING_KEY).maybeSingle();
+    if (readError) return NextResponse.json({ error: readError.message }, { status: 400 });
+    const all = { ...parseCategoryTypes(row?.value), [id]: types };
+    const { error } = await supabaseAdmin.from('settings').upsert({ key: TYPES_SETTING_KEY, value: JSON.stringify(all) }, { onConflict: 'key' });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (category.slug) revalidatePath(`/po/category/${category.slug}`);
+    return NextResponse.json({ ok: true, qualities: types });
+  }
   const qualities = normalizeQualities(body?.qualities);
   if (!qualities) {
     return NextResponse.json({ error: `Up to ${MAX_QUALITIES} qualities, each up to ${QUALITY_MAX_LENGTH} characters.` }, { status: 400 });

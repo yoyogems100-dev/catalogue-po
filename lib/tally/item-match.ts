@@ -31,6 +31,8 @@ export type TallyItemMatch = {
   size: string | null;
   colorId: number | null;
   grade: string | null;
+  /** Type within the category (Ruby: TSP/OSP/Chatam/Pota/Glass Filled; Nano: TSP/OSP), when the name says. */
+  type?: string | null;
   /** Words the catalogue has no field for: "Two side polish", "Hole", "Ice crush"... */
   extras: string[];
   /** Catalogue parts not found: 'category' | 'shape' | 'size' | 'colour'. */
@@ -42,9 +44,9 @@ export type TallyItemMatch = {
 // Category ids are the live catalogue's; a missing category simply matches nothing.
 const CAT = {
   crushedIce: 1, ruby: 2, nano: 3, fusion: 10, colouredCz: 12, glassStones: 15, glassPearls: 16, crystal: 17,
-  polki: 19, hole: 20, emerald: 21, rubyGlass: 23, semiPrecious: 24, rubyOpaque: 26, rainbow: 29, aa7: 32,
-  moissanite: 34, cz3a: 35, cz5a: 37, swiss: 39, beads: 45, yotcf: 47, whiteRound: 48, coin: 49, rubyPota: 51,
-  other: 52, aaShape: 54, osp: 55, round: 56, mop: 44, labGrown: 6, greenCabs: 5, glassBeads: 14, naturalPearls: 22
+  polki: 19, hole: 20, emerald: 21, semiPrecious: 24, rainbow: 29, aa7: 32,
+  moissanite: 34, cz3a: 35, cz5a: 37, swiss: 39, beads: 45, yotcf: 47, whiteRound: 48, coin: 49,
+  other: 52, aaShape: 54, round: 56, mop: 44, labGrown: 6, greenCabs: 5, glassBeads: 14, naturalPearls: 22
 };
 
 const NOT_STONE = /\b(certificate|rmb|conversion|gold\b(?!en)|cuban|chain|brass|courier|freight|packing|box|sample)\b/;
@@ -113,6 +115,8 @@ type Rule = {
   colour?: string | ((t: string) => string | null);
   shape?: string;
   extras?: string[];
+  /** Type within the category (OSP, Chatam...); the old separate cards are now types. */
+  type?: string;
 };
 
 const whiteCategory = (t: string, grade: string | null) =>
@@ -129,13 +133,15 @@ const RULES: Rule[] = [
   { test: /\b[gfh]\s*-?\s*\d{2}\b/, category: CAT.crushedIce, colour: (t) => { const m = t.match(/\b([gfh])\s*-?\s*(\d{2})\b/); return m ? `${m[1].toUpperCase()}-${m[2]}` : null; }, extras: ['Ice crush'] },
   { test: /\bice\s*crush|crush\b/, category: CAT.crushedIce, extras: ['Ice crush'] },
   { test: /\bswiss\b/, category: CAT.swiss, colour: 'White', shape: 'Round' },
-  { test: /\b(r\s*opec|ropec|ruby\s*opaque|chatam)\b/, category: CAT.rubyOpaque, colour: 'Ruby Red', extras: ['Opaque (Chatam)'] },
-  { test: /\bruby\s*glass|glass\s*fill/, category: CAT.rubyGlass, colour: 'Ruby Red', extras: ['Glass filled'] },
-  { test: /\bruby\s*(foil\s*)?pota\b/, category: CAT.rubyPota, colour: 'Ruby', extras: ['Cabochon (Pota)'] },
-  { test: /\brtsp\b/, category: CAT.ruby, colour: 'Ruby Red', extras: ['Two side polish'] },
-  { test: /\brosp\b/, category: CAT.osp, colour: 'Ruby', extras: ['One side polish'] },
-  { test: /\bgosp\b/, category: CAT.osp, colour: 'Green', extras: ['One side polish'] },
-  { test: /\bosp\b/, category: CAT.osp, extras: ['One side polish'] },
+  // Chatam, Glass Filled, Pota and OSP were separate cards until 2026-12-12;
+  // now they are types inside Ruby Corundum (and OSP inside Nano).
+  { test: /\b(r\s*opec|ropec|ruby\s*opaque|chatam)\b/, category: CAT.ruby, colour: 'Ruby Red', extras: ['Opaque (Chatam)'], type: 'Chatam' },
+  { test: /\bruby\s*glass|glass\s*fill/, category: CAT.ruby, colour: 'Ruby Red', extras: ['Glass filled'], type: 'Glass Filled' },
+  { test: /\bruby\s*(foil\s*)?pota\b/, category: CAT.ruby, colour: 'Ruby Red', extras: ['Cabochon (Pota)'], type: 'Pota' },
+  { test: /\brtsp\b/, category: CAT.ruby, colour: 'Ruby Red', extras: ['Two side polish'], type: 'TSP' },
+  { test: /\brosp\b/, category: CAT.ruby, colour: 'Ruby Red', extras: ['One side polish'], type: 'OSP' },
+  { test: /\bgosp\b/, category: CAT.nano, colour: 'Green Nano', extras: ['One side polish'], type: 'OSP' },
+  { test: /\bosp\b/, category: (t) => (/\bruby\b/.test(t) ? CAT.ruby : CAT.nano), extras: ['One side polish'], type: 'OSP' },
   { test: /\b(neno|nano)\b/, category: CAT.nano, colour: (t) => /\b142\b|aqua/.test(t) ? 'Aqua Blue Nano #142' : /\b114\b/.test(t) ? 'Blue Nano #114' : /blue/.test(t) ? 'Blue Nano #113' : /black/.test(t) ? 'Black Nano' : 'Green Nano' },
   { test: /\b142\s*#?\s*(round|rd)?\b/, category: CAT.nano, colour: 'Aqua Blue Nano #142' },
   { test: /\bruby\b/, category: CAT.ruby, colour: (t) => /#\s*3|\b3\b/.test(t.replace(/\d+(\.\d+)?\s*x/g, '')) && /ruby\s*#?\s*3/.test(t) ? 'Ruby#3' : /ruby\s*#?\s*5/.test(t) ? 'Ruby#5' : 'Ruby Red' },
@@ -259,6 +265,7 @@ export function matchTallyItem(name: string, map: CatalogueMap): TallyItemMatch 
     category = map.categories.find((c) => c.id === id);
     out.categoryId = category?.id ?? null;
     for (const e of rule.extras || []) if (!out.extras.includes(e)) out.extras.push(e);
+    if (rule.type) out.type = rule.type;
   } else {
     // A plain colour word ("Pink 1.20 Rd", "Orange 1.30 Gq", "Tanzanite Mq 1.5*3"):
     // coloured CZ -- rounds under the Round category when it carries the colour.

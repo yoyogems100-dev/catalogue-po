@@ -13,7 +13,7 @@ export type RainbowStripSpec = {kind:'rainbow'; packing?:'strip'; colorMode:'def
 export type RainbowLooseSpec = {kind:'rainbow'; packing:'loose'};
 export function isRainbowStrip(spec?:OrderSpecs|null): spec is RainbowStripSpec { return spec?.kind==='rainbow' && spec.packing!=='loose'; }
 export function isRainbowLoose(spec?:OrderSpecs|null): spec is RainbowLooseSpec { return spec?.kind==='rainbow' && spec.packing==='loose'; }
-export type OrderSpecs = RainbowStripSpec | RainbowLooseSpec | DrilledSpec | {kind:'grade'; grade:string} | {kind:'carat'; pcsPerCt:number};
+export type OrderSpecs = RainbowStripSpec | RainbowLooseSpec | DrilledSpec | GradeSpec | {kind:'carat'; pcsPerCt:number};
 
 // Moissanite melee is ordered by whole carats: the line's qty stays in pieces,
 // always a whole number of carats times the size's pieces-per-carat.
@@ -27,11 +27,18 @@ export function caratsFor(pcs: number, pcsPerCt: number): number { return pcs > 
 // as order_specs {kind:'grade', grade}. Which categories offer which is set
 // in admin (lib/qualities.ts); without that map, the built-in lists apply.
 export function categoryGrades(categoryId: number, qualities?: CategoryQualities | null): string[] { return qualitiesFor(qualities, categoryId); }
-export function gradeSpec(grade: string): OrderSpecs { return { kind: 'grade', grade }; }
+// The same spec carries the line's type (TSP / OSP / Chatam...) for
+// categories that have types; either part may be absent.
+export type GradeSpec = {kind:'grade'; grade?:string; type?:string};
+export function gradeSpec(grade?: string | null, type?: string | null): GradeSpec { return { kind: 'grade', ...(grade ? { grade } : {}), ...(type ? { type } : {}) }; }
+/** gradeSpec, or nothing when neither part is set. */
+export function optionSpec(grade?: string | null, type?: string | null): GradeSpec | undefined { return grade || type ? gradeSpec(grade, type) : undefined; }
+export function specGrade(spec?: OrderSpecs | null): string | null { return spec?.kind === 'grade' ? spec.grade || null : null; }
+export function specType(spec?: OrderSpecs | null): string | null { return spec?.kind === 'grade' ? spec.type || null : null; }
 export function specText(spec?:OrderSpecs|null, quantity?:number):string {
  if(!spec) return '';
  if(spec.kind==='drilled') return 'holes' in spec ? (spec.holes===1?'1 hole':`${spec.holes} holes`) : spec.drill==='half'?'Half drill':'Full drill';
- if(spec.kind==='grade') return `Quality ${spec.grade}`;
+ if(spec.kind==='grade') return [spec.type, spec.grade ? `Quality ${spec.grade}` : ''].filter(Boolean).join(' · ');
  if(spec.kind==='carat') return quantity ? `${quantity/spec.pcsPerCt} ct (1ct = ~${spec.pcsPerCt} pcs)` : `1ct = ~${spec.pcsPerCt} pcs`;
  if(spec.packing==='loose') return 'Loose packet';
  return `${spec.colorMode==='default'?'Default colors':`Custom colors: ${spec.colors.map(c=>c.name).join(', ')}`} · ${quantity ? `${quantity/spec.stonesPerStrip} strips × ` : ''}${spec.stonesPerStrip} stones${quantity?'':' per strip'}`;
