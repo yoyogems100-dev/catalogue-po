@@ -1790,6 +1790,7 @@ body:has(.po-summary-bar) .po-toast { bottom: calc(84px + env(safe-area-inset-bo
 .admin-record-main span, .admin-record-main small, .admin-supplier-card span, .admin-supplier-card small, .admin-customer-card span, .admin-customer-card small { color: #756e5c; }
 .admin-record-actions { display: flex; gap: 7px; flex-wrap: wrap; }
 .admin-supplier-card, .admin-customer-card { padding: 18px; display: grid; gap: 7px; transition: border-color .16s ease, transform .16s ease; position: relative; }
+.admin-supplier-card .admin-supplier-bought { font-size: 12px; line-height: 1.45; color: var(--navy); overflow-wrap: anywhere; }
 .admin-supplier-card .admin-delete-row-btn { position: absolute; top: 10px; right: 10px; }
 .admin-supplier-card:hover, .admin-customer-card:hover { border-color: var(--gold); transform: translateY(-1px); }
 .admin-check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 7px; margin-top: 10px; }
