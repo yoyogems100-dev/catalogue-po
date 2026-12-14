@@ -39,9 +39,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const photos = new Map((rows || []).map((r) => [r.id, r as PhotoFiles]));
   if (items.some((i) => !photos.has(i.photoId))) return NextResponse.json({ error: 'Some of these photos have been removed. Refresh and try again.' }, { status: 409 });
 
-  // Vercel caps a response at 4.5 MB, so a long list prints smaller pictures.
-  const size = items.length > 60 ? 300 : 440;
-  const images = new Map<number, { image: string; thumb: string }>();
+  // Vercel caps a response at 4.5 MB, so a long list prints smaller
+  // pictures: about 3.2 MB of them in all, at up to 600 pixels each.
+  const size = Math.min(600, Math.floor(3850 / Math.sqrt(items.length)));
+  const images = new Map<number, { image: string }>();
   const queue = [...items];
   let failed = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       try {
         // The clean original: the PDF carries its own watermark on every page.
         const image = await onIvory(await loadOriginalBytes(supabaseAdmin, photos.get(item.photoId)!), size);
-        images.set(item.photoId, { image: jpegUrl(image), thumb: jpegUrl(await onIvory(image, 120)) });
+        images.set(item.photoId, { image: jpegUrl(image) });
       } catch { failed++; }
     }
   }));
