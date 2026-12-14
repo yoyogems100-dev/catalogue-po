@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import { cutFromNotes, cutsPdfItems, groupByCut, matchColorCode, notesWithCut, parseCutsPdfRequest } from '../lib/cuts-pdf';
+import { cutFromNotes, cutsPdfItems, groupByCut, matchColorCode, notesWithCut, parseCutsPdfRequest, repeatedColours } from '../lib/cuts-pdf';
 import { onIvory } from '../lib/pdf/ivory';
-import { BODY_H, CONTENT_W, COVER_H, COVER_LABEL_H, COVER_MAX, blockH, coverGrid, layoutCuts, tileH, HEAD_H } from '../lib/pdf/cuts-layout';
+import { BODY_H, CONTENT_W, COVER_H, COVER_LABEL_H, COVER_MAX, blockH, coverGrid, layoutCuts } from '../lib/pdf/cuts-layout';
 
 const colors = [1, 2, 13, 23].map((n) => ({ id: 100 + n, name: `YOTCF-${String(n).padStart(2, '0')}` }));
 const photo = (id: number, over: object = {}) => ({ id, notes: null, shapeIds: [1], colorIds: [101], isCoverOnly: false, parentPhotoId: null, ...over });
@@ -49,20 +49,32 @@ test('white backdrops become ivory; dark ones are left alone', async () => {
   near(await pixel('#303030'), [48, 48, 48]);
 });
 
-const cut = (name: string, n: number) => ({ cut: name, stones: Array.from({ length: n }, (_, i) => ({ code: `C-${i}`, image: '' })) });
+const cut = (name: string, n: number) => ({ cut: name, stones: Array.from({ length: n }, (_, i) => ({ code: `C-${i}`, image: '', thumb: '' })) });
 
 test('every stone is laid out once, and no page overflows', () => {
   const pages = layoutCuts([cut('Round', 24), cut('Rose', 5), cut('Cushion', 31), cut('Pear', 70)]);
   assert.equal(pages.flat().flatMap((b) => b.rows.flat()).length, 130);
-  for (const page of pages) assert.ok(page.reduce((h, b) => h + HEAD_H + b.rows.length * tileH(b.cols), 0) <= BODY_H);
+  for (const page of pages) assert.ok(page.reduce((h, b) => h + blockH(b.rows.flat().length, b.cols, b.others?.stones.length, b.otherCols), 0) <= BODY_H);
   assert.equal(groupByCut([{ cut: 'A', code: 'C-10' }, { cut: 'A', code: 'C-2' }])[0].items[0].code, 'C-2');
 });
 
-test('YOTCF: a 24-colour cut takes one page, and short cuts share one', () => {
-  const pages = layoutCuts([cut('Firecracker', 24), cut('Rose', 24), cut('Round', 24), cut('Birdnest', 11), cut('Checker', 11), cut('Starlight', 4), cut('Firework', 1), cut('Cushion', 6)]);
-  assert.deepEqual(pages.map((p) => p.map((b) => b.cut)), [['Firecracker'], ['Rose'], ['Round'], ['Birdnest', 'Starlight'], ['Checker', 'Firework'], ['Cushion']]);
-  assert.ok(pages.flat().every((b) => !b.continued));
-  assert.ok(blockH(24, 5) <= BODY_H);
+test('YOTCF: each cut is whole on a page and shows all 24 colours', () => {
+  const pages = layoutCuts([cut('Firecracker', 24), cut('Rose', 24), cut('Round', 24), cut('Birdnest', 11), cut('Checker', 11), cut('Starlight', 4), cut('Cushion', 6)]);
+  assert.equal(pages.length, 7);
+  for (const b of pages.flat()) {
+    assert.ok(blockH(b.rows.flat().length, b.cols, b.others?.stones.length, b.otherCols) <= BODY_H, b.cut);
+    assert.ok(b.rows.length < 2 || b.rows[b.rows.length - 1].length > 1, `${b.cut} leaves one stone alone`);
+    assert.ok(!b.continued);
+    const codes = [...b.rows.flat(), ...b.otherRows.flat()].map((s) => s.code);
+    assert.equal(new Set(codes).size, 24, b.cut);
+    assert.equal(codes.length, 24, b.cut);
+    assert.equal(b.others?.shownIn ?? null, b.rows.flat().length === 24 ? null : 'Round');
+  }
+});
+
+test('a colour photographed twice in one cut starts with the first photo only', () => {
+  const item = (photoId: number, cutName: string, code: string) => ({ photoId, cut: cutName, code });
+  assert.deepEqual([...repeatedColours([item(1, 'A', '17'), item(2, 'B', '17'), item(3, 'A', '17'), item(4, 'A', '18')])], [3]);
 });
 
 test('the cover holds every cut on one page', () => {

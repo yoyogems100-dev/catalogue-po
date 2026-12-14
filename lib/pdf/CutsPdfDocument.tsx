@@ -3,9 +3,10 @@ import { Document, Font, Page, Text, View, Image, StyleSheet } from '@react-pdf/
 import { PDF_BRAND_TAGLINE } from './brand';
 import { IVORY } from './ivory';
 import { PageWatermark } from './PageWatermark';
-import { CONTENT_W, COVER_H, COVER_LABEL_H, COVER_MAX, HEAD_H, PAD, coverGrid, layoutCuts, tileH, tileW, type CutsPdfSection } from './cuts-layout';
+import { CONTENT_W, COVER_H, COVER_LABEL_H, COVER_MAX, HEAD_H, OTHER_HEAD_H, PAD, coverGrid, layoutCuts, otherTileH, tileH, tileW, type CutsPdfSection } from './cuts-layout';
 
-export type CutsPdfData = { title: string; sections: CutsPdfSection[]; logoUrl: string | null };
+/** `colours` is how many colours the category has; every cut is made in all of them. */
+export type CutsPdfData = { title: string; colours: number; sections: CutsPdfSection[]; logoUrl: string | null };
 
 const INK = '#12233F', NAVY = '#1B3A6B', GOLD = '#9C7A25', GREY = '#6b6451', LINE = '#e2d9c3';
 // The brand's heading face. next.config.js ships assets/fonts with the API routes.
@@ -23,6 +24,8 @@ const css = StyleSheet.create({
   count: { fontSize: 8, color: GOLD, letterSpacing: 0.6, paddingBottom: 3 },
   row: { flexDirection: 'row' },
   code: { marginTop: -3, fontFamily: 'Helvetica-Bold', fontSize: 9, color: INK, letterSpacing: 0.3 },
+  other: { height: OTHER_HEAD_H, paddingTop: 9, fontSize: 8, color: GREY },
+  otherCode: { marginTop: -1, fontFamily: 'Helvetica-Bold', fontSize: 6.8, color: INK },
   coverLogo: { width: 250, height: 72, objectFit: 'contain' },
   coverTitle: { marginTop: 22, fontFamily: SERIF, fontSize: 50, color: NAVY, letterSpacing: 2 },
   coverSub: { marginTop: 4, fontFamily: 'Times-Italic', fontSize: 19, color: GOLD },
@@ -58,8 +61,6 @@ export default function CutsPdfDocument({ data }: { data: CutsPdfData }) {
   const grid = coverGrid(shown.length);
   // Neighbouring cuts show different colours on the cover.
   const coverStones = shown.map((s, i) => ({ cut: s.cut, image: s.stones[Math.floor(((i * 0.38 + 0.2) % 1) * s.stones.length)].image }));
-  const colours = new Set(sections.flatMap((s) => s.stones.map((x) => x.code))).size;
-  const many = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   return (
     <Document title={`${data.title} Cuts & Colours`} author="YOYO GEMS">
       <Page size="A4" style={css.page}>
@@ -67,7 +68,7 @@ export default function CutsPdfDocument({ data }: { data: CutsPdfData }) {
           {data.logoUrl && <Image src={data.logoUrl} style={css.coverLogo} />}
           <Text style={css.coverTitle}>{data.title}</Text>
           <Text style={css.coverSub}>Cuts & Colours</Text>
-          <Text style={css.coverCount}>{many(sections.length, 'cut')} · {many(colours, 'colour')}</Text>
+          <Text style={css.coverCount}>Every cut available in all {data.colours} {data.title} colours</Text>
           <View style={css.coverStones}>
             {coverStones.map((s) => (
               <View key={s.cut} style={{ width: Math.floor(CONTENT_W / grid.cols), alignItems: 'center' }}>
@@ -92,7 +93,7 @@ export default function CutsPdfDocument({ data }: { data: CutsPdfData }) {
             <View key={b.cut} wrap={false}>
               <View style={css.cutHead}>
                 <Text style={css.cutName}>{b.cut}</Text>
-                <Text style={css.count}>{b.continued ? 'continued' : many(b.total, 'colour')}</Text>
+                <Text style={css.count}>{b.continued ? 'continued' : `Available in all ${data.colours} ${data.title} colours`}</Text>
               </View>
               {b.rows.map((row, r) => (
                 <View key={r} style={css.row}>
@@ -100,6 +101,17 @@ export default function CutsPdfDocument({ data }: { data: CutsPdfData }) {
                     <View key={c} style={{ width: tileW(b.cols), height: tileH(b.cols), alignItems: 'center' }}>
                       <Image src={s.image} style={{ width: tileW(b.cols) - 4, height: tileW(b.cols) - 4 }} />
                       <Text style={css.code}>{s.code}</Text>
+                    </View>
+                  ))}
+                </View>
+              ))}
+              {b.others && <Text style={css.other}>More {data.title} colours for {b.cut}. These stones are shown in {b.others.shownIn}, for colour only.</Text>}
+              {b.otherRows.map((row, r) => (
+                <View key={`other-${r}`} style={css.row}>
+                  {row.map((s) => (
+                    <View key={s.code} style={{ width: tileW(b.otherCols), height: otherTileH(b.otherCols), alignItems: 'center' }}>
+                      <Image src={s.thumb} style={{ width: tileW(b.otherCols) - 4, height: tileW(b.otherCols) - 4 }} />
+                      <Text style={css.otherCode}>{s.code}</Text>
                     </View>
                   ))}
                 </View>
