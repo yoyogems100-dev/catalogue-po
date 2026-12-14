@@ -1,14 +1,28 @@
 import sharp from 'sharp';
+import { textWatermarkSvg, WATERMARK_TEXT } from '@/lib/watermark-render';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import type { PriceListColorChart } from '@/lib/pdf/PriceListPdfDocument';
 
-/** Categories whose price list ends with a reference colour chart. */
-const COLOR_CHART_CATEGORY_IDS = [47]; // YOTCF
+/**
+ * Categories whose price list ends with a colour reference, and the shape
+ * whose photos show the colours. The colours are the same in every shape, so
+ * each is printed once. YOTCF (47): the Round (1) stones.
+ */
+const COLOR_CHART_SHAPE: Record<number, number> = { 47: 1 };
 
 // These photos are one stone centred on white, filling about 61% of the
 // width: keep the middle so the stone fills its tile.
 const KEEP = 0.7;
-const TILE_PX = 220;
+const TILE_PX = 400;
+
+// The photos' own mark is too faint to read at print size, so one clear YOYO
+// GEMS is drawn across each stone, in the pixels.
+let cachedMark: Promise<Buffer> | null = null;
+function stoneMark(): Promise<Buffer> {
+  cachedMark ??= sharp(Buffer.from(textWatermarkSvg(WATERMARK_TEXT, 50, 0.5)!))
+    .rotate(-32, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  return cachedMark;
+}
 
 // Kept for the life of the server; a photo that failed is tried again next time.
 const cache = new Map<string, Promise<string | null>>();
@@ -28,6 +42,7 @@ function stoneDataUrl(storagePath: string): Promise<string | null> {
           .extract({ left: Math.round((width - side) / 2), top: Math.round((height - side) / 2), width: side, height: side })
           .resize(TILE_PX, TILE_PX)
           .flatten({ background: '#ffffff' })
+          .composite([{ input: await stoneMark(), gravity: 'centre' }])
           .jpeg({ quality: 88, chromaSubsampling: '4:4:4' })
           .toBuffer();
         return `data:image/jpeg;base64,${jpg.toString('base64')}`;
@@ -42,36 +57,28 @@ function stoneDataUrl(storagePath: string): Promise<string | null> {
 }
 
 /**
- * Every colour of the category in each shape it has been photographed in.
- * Only photos tagged with exactly one shape and one colour count, so finished
- * chart images and group shots stay out. A shape with no such photo is left
- * out, never shown with another shape's stone.
+ * Every photographed colour of the category, once each, in code order. Only
+ * photos tagged with exactly one shape and one colour count, so finished
+ * chart images and group shots stay out.
  */
 export async function loadColorChart(categoryId: number): Promise<PriceListColorChart | null> {
-  if (!COLOR_CHART_CATEGORY_IDS.includes(categoryId)) return null;
+  const shapeId = COLOR_CHART_SHAPE[categoryId];
+  if (!shapeId) return null;
   const { data: photos } = await supabaseAdmin
     .from('photos')
-    .select('id, storage_path, photo_shapes(shape_id, shapes(name)), photo_colors(color_id, colors(name))')
+    .select('id, storage_path, photo_shapes(shape_id), photo_colors(color_id, colors(name))')
     .eq('category_id', categoryId).not('storage_path', 'is', null).order('sort_order').order('id');
 
-  const shapes = new Map<number, { shapeName: string; stones: Map<string, string> }>();
+  const paths = new Map<string, string>();
   (photos || []).forEach((p: any) => {
-    if (p.photo_shapes?.length !== 1 || p.photo_colors?.length !== 1) return;
-    const { shape_id, shapes: shape } = p.photo_shapes[0];
+    if (p.photo_shapes?.length !== 1 || p.photo_shapes[0].shape_id !== shapeId || p.photo_colors?.length !== 1) return;
     const color = p.photo_colors[0].colors?.name;
-    if (!shape?.name || !color) return;
-    if (!shapes.has(shape_id)) shapes.set(shape_id, { shapeName: shape.name, stones: new Map() });
-    const { stones } = shapes.get(shape_id)!;
-    if (!stones.has(color)) stones.set(color, p.storage_path);
+    if (color && !paths.has(color)) paths.set(color, p.storage_path);
   });
 
-  const sections = await Promise.all([...shapes.values()].map(async ({ shapeName, stones }) => ({
-    shapeName,
-    stones: (await Promise.all([...stones]
-      .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
-      .map(async ([color, path]) => ({ color, image: await stoneDataUrl(path) }))))
-      .filter((s): s is { color: string; image: string } => Boolean(s.image))
-  })));
-  const filled = sections.filter((s) => s.stones.length);
-  return filled.length ? filled : null;
+  const stones = (await Promise.all([...paths]
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(async ([color, path]) => ({ color, image: await stoneDataUrl(path) }))))
+    .filter((s): s is { color: string; image: string } => Boolean(s.image));
+  return stones.length ? stones : null;
 }
