@@ -17,10 +17,10 @@ export const dynamic = 'force-dynamic';
 export default async function AdminDashboard() {
   const stages = await getOrderStages();
   const today = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0,10);
-  // Every count excludes binned orders, matching what the list these cards
+  // Every count excludes binned and cancelled (archived) orders, matching what the list these cards
   // link to actually shows -- otherwise a card could read 3 and open a page
   // listing 1.
-  const countable = () => supabaseAdmin.from('orders').select('id', {count:'exact',head:true}).is('deleted_at', null);
+  const countable = () => supabaseAdmin.from('orders').select('id', {count:'exact',head:true}).is('deleted_at', null).neq('status', 'cancelled');
   const queues = [
     { title: 'New catalogue requests', href: '/admin/site/leads', query: supabaseAdmin.from('site_leads').select('id', {count:'exact',head:true}).eq('status','new') },
     { title: 'Orders placed today', href: `/admin/orders?from=${today}&to=${today}`, query: countable().gte('created_at', `${today}T00:00:00+05:30`).lte('created_at', `${today}T23:59:59.999+05:30`) },

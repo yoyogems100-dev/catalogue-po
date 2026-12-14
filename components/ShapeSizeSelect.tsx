@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { HotMark, useHotSelling } from './HotSelling';
 import { isHot, rankOptions } from '@/lib/hot-selling';
 import ShapeIcon from './ShapeIcon';
+import { looseIncludes } from '@/lib/loose-name';
 
 type Ref = { id: number; name: string };
 type ShapeRef = Ref & { iconKey?: string | null };
@@ -83,7 +84,7 @@ export default function ShapeSizeSelect({
   );
   const selectedShapes = allShapes.filter((s) => localShapeIds.includes(s.id));
   const filtered = useMemo(
-    () => orderedShapes.filter((s) => s.name.toLowerCase().includes(query.trim().toLowerCase())),
+    () => orderedShapes.filter((s) => looseIncludes(s.name, query)),
     [orderedShapes, query]
   );
   // Grouping once avoids re-scanning the full allSizes array for every shape

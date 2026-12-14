@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { cleanQuery, type SearchItem } from '@/lib/admin-search';
 import { milestoneLabel } from '@/lib/order-milestones';
 import { getOrderStages } from '@/lib/order-stages-server';
+import { looseIncludes, looseLike } from '@/lib/loose-name';
 
 // The database half of the admin search: customers, suppliers, shapes, sizes,
 // colours and orders whose name (or phone, size, order number) matches ?q=.
@@ -19,7 +20,10 @@ export async function GET(req: NextRequest) {
   const words = q.split(' ');
   const sizeWord = words.find((w) => /\d/.test(w))?.replace(/mm$/i, '');
   const shapeWords = words.filter((w) => !/\d/.test(w) && !/^mm$/i.test(w));
-  const shapeLike = `%${(sizeWord ? shapeWords : words).join(' ') || q}%`;
+  const shapeText = (sizeWord ? shapeWords : words).join(' ') || q;
+  // Shapes and colours are fetched wide and then matched with the spacing
+  // ignored: "ruby#5" and "ruby 5" both bring up Ruby #5.
+  const named = (rows: any[] | null, text: string) => (rows || []).filter((r) => looseIncludes(r.name, text)).slice(0, 6);
 
   const [customers, suppliers, shapes, colours, sizes, orders] = await Promise.all([
     supabaseAdmin.from('customers').select('id, name, company, phone, place')
@@ -30,8 +34,8 @@ export async function GET(req: NextRequest) {
       .is('deleted_at', null)
       .or([`name.ilike.${like}`, `company.ilike.${like}`, `contact_name.ilike.${like}`, ...(digits.length >= 4 ? [`phone.ilike.%${digits}%`] : [])].join(','))
       .order('name').limit(6),
-    supabaseAdmin.from('shapes').select('id, name').is('owner_category_id', null).ilike('name', shapeLike).order('sort_order').limit(6),
-    supabaseAdmin.from('colors').select('id, name').is('owner_category_id', null).ilike('name', like).order('sort_order').limit(6),
+    supabaseAdmin.from('shapes').select('id, name').is('owner_category_id', null).ilike('name', looseLike(shapeText)).order('sort_order').limit(500),
+    supabaseAdmin.from('colors').select('id, name').is('owner_category_id', null).ilike('name', looseLike(q)).order('sort_order').limit(500),
     // "6x8", "2.5"... only worth asking when there is a number in it.
     sizeWord && !orderNo
       ? (() => {
@@ -75,9 +79,9 @@ export async function GET(req: NextRequest) {
     ...orderRows.map((o: any) => ({ kind: 'order' as const, label: `Order #${o.id}`, detail: [o.contact_name || buyerName(o.customer_id), milestoneLabel(o.status, stages), orderDate(o.created_at)].filter(Boolean).join(' · '), href: `/admin/orders/${o.id}` })),
     ...(customers.data || []).map((c: any) => ({ kind: 'customer' as const, label: c.name || c.company || c.phone || `Customer ${c.id}`, detail: [c.name && c.company?.trim().toLowerCase() !== c.name.trim().toLowerCase() ? c.company : null, c.place, c.phone].filter(Boolean).join(' · '), href: `/admin/customers/${c.id}`, keywords: `${c.company || ''} ${c.place || ''} ${c.phone || ''}` })),
     ...(suppliers.data || []).map((s: any) => ({ kind: 'supplier' as const, label: s.name || s.company || `Supplier ${s.id}`, detail: [s.company !== s.name ? s.company : null, s.contact_name, s.phone].filter(Boolean).join(' · '), href: `/admin/suppliers/${s.id}`, keywords: `${s.company || ''} ${s.contact_name || ''} ${s.phone || ''}` })),
-    ...(shapes.data || []).map((s: any) => ({ kind: 'shape' as const, label: s.name, detail: 'Shapes & sizes', href: `/admin/shapes?q=${encodeURIComponent(s.name)}&open=${s.id}` })),
+    ...named(shapes.data, shapeText).map((s: any) => ({ kind: 'shape' as const, label: s.name, detail: 'Shapes & sizes', href: `/admin/shapes?q=${encodeURIComponent(s.name)}&open=${s.id}` })),
     ...(sizes.data || []).map((s: any) => ({ kind: 'size' as const, label: `${s.size_mm} mm`, detail: s.shapes?.name, href: `/admin/shapes?q=${encodeURIComponent(s.shapes?.name || '')}&open=${s.shape_id}`, keywords: `${s.size_mm} ${s.shapes?.name || ''}` })),
-    ...(colours.data || []).map((c: any) => ({ kind: 'colour' as const, label: c.name, detail: 'Colours', href: `/admin/colors?q=${encodeURIComponent(c.name)}` }))
+    ...named(colours.data, q).map((c: any) => ({ kind: 'colour' as const, label: c.name, detail: 'Colours', href: `/admin/colors?q=${encodeURIComponent(c.name)}` }))
   ];
   return NextResponse.json({ items });
 }

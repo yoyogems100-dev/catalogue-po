@@ -15,6 +15,7 @@ import { DEFAULT_PICKS_SETTING_KEY, parseDefaultPreferences, sanitizePreferences
 import CategoryChips from '@/components/admin/CategoryChips';
 import StatusTag from '@/components/admin/StatusTag';
 import { getOrderStages } from '@/lib/order-stages-server';
+import { CANCELLED_STATUS } from '@/lib/order-milestones';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,13 +54,34 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
     counts.set(item.order_id, value);
   }
 
+  // Cancelled orders are archived, as on the Orders page: folded away below.
+  const openOrders = (orders || []).filter((order: any) => order.status !== CANCELLED_STATUS.key);
+  const archivedOrders = (orders || []).filter((order: any) => order.status === CANCELLED_STATUS.key);
+  const orderCard = (order: any) => {
+    const summary = counts.get(order.id);
+    return (
+      <article className="card admin-record-card" key={order.id}>
+        <Link className="admin-record-main" href={`/admin/orders/${order.id}`}>
+          <strong>Order #{order.id}</strong>
+          <span>{new Date(order.created_at).toLocaleDateString('en-IN')}{order.request_type && order.request_type !== 'Place Order' ? ` · ${order.request_type}` : ''}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><StatusTag status={order.status} stages={stages} /> · Payment {paymentStatusLabel(order.payment_status)}</span>
+        </Link>
+        {/* Outside the record-main link -- CategoryChips' "+N more"
+            is a real button, and nesting it inside that whole-card
+            link would make clicking it also navigate away. */}
+        <CategoryChips names={summary?.categoryNames || []} />
+        <div className="admin-record-actions"><Link className="btn-ghost" href={`/admin/orders/${order.id}`}>View order</Link><Link className="btn-ghost" href={`/admin/orders/${order.id}?edit=1`}>Edit order</Link><Link className="btn-ghost" href={`/admin/orders/new?customer=${customer.id}&from=${order.id}`}>Repeat order</Link></div>
+      </article>
+    );
+  };
+
   return <>
     <Link className="back-link" href="/admin/customers">← All customers</Link>
     <div className="admin-page-head"><div><h1>{customer.name || 'Unnamed customer'}</h1><p>{customer.company || 'No company added'} · {customer.phone || customer.email || 'No contact added'}{customer.place ? ` · ${customer.place}` : ''}</p></div><Link className="btn" href={`/admin/orders/new?customer=${customer.id}`}>+ New order</Link></div>
     <nav className="admin-coverage-filters" aria-label="Customer sections">
       <Link href={`/admin/customers/${customerId}`} className={`tag-chip ${tab === 'details' ? 'active' : ''}`} aria-current={tab === 'details' ? 'page' : undefined}>Details</Link>
       <Link href={`/admin/customers/${customerId}?tab=colours`} className={`tag-chip ${tab === 'colours' ? 'active' : ''}`} aria-current={tab === 'colours' ? 'page' : undefined}>Colour buttons &amp; picks</Link>
-      <Link href={`/admin/customers/${customerId}?tab=orders`} className={`tag-chip ${tab === 'orders' ? 'active' : ''}`} aria-current={tab === 'orders' ? 'page' : undefined}>Order history ({orders?.length || 0})</Link>
+      <Link href={`/admin/customers/${customerId}?tab=orders`} className={`tag-chip ${tab === 'orders' ? 'active' : ''}`} aria-current={tab === 'orders' ? 'page' : undefined}>Order history ({openOrders.length})</Link>
       <Link href={`/admin/customers/${customerId}?tab=discussions`} className={`tag-chip ${tab === 'discussions' ? 'active' : ''}`} aria-current={tab === 'discussions' ? 'page' : undefined}>Discussions ({discussions.discussions.length})</Link>
     </nav>
     {tab === 'details' ? (
@@ -90,25 +112,15 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
       <section className="admin-linked-records">
         <div className="admin-section-head"><div><h2>Order history</h2><p>Every order and quotation linked to this customer.</p></div></div>
         <div className="admin-record-grid">
-          {(orders || []).map((order: any) => {
-            const summary = counts.get(order.id);
-            return (
-              <article className="card admin-record-card" key={order.id}>
-                <Link className="admin-record-main" href={`/admin/orders/${order.id}`}>
-                  <strong>Order #{order.id}</strong>
-                  <span>{new Date(order.created_at).toLocaleDateString('en-IN')}{order.request_type && order.request_type !== 'Place Order' ? ` · ${order.request_type}` : ''}</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><StatusTag status={order.status} stages={stages} /> · Payment {paymentStatusLabel(order.payment_status)}</span>
-                </Link>
-                {/* Outside the record-main link -- CategoryChips' "+N more"
-                    is a real button, and nesting it inside that whole-card
-                    link would make clicking it also navigate away. */}
-                <CategoryChips names={summary?.categoryNames || []} />
-                <div className="admin-record-actions"><Link className="btn-ghost" href={`/admin/orders/${order.id}`}>View order</Link><Link className="btn-ghost" href={`/admin/orders/${order.id}?edit=1`}>Edit order</Link><Link className="btn-ghost" href={`/admin/orders/new?customer=${customer.id}&from=${order.id}`}>Repeat order</Link></div>
-              </article>
-            );
-          })}
-          {!orders?.length && <p>No orders have been linked to this customer yet.</p>}
+          {openOrders.map(orderCard)}
+          {!openOrders.length && <p>{archivedOrders.length ? 'No open orders.' : 'No orders have been linked to this customer yet.'}</p>}
         </div>
+        {archivedOrders.length > 0 && (
+          <details style={{ marginTop: 16 }}>
+            <summary style={{ cursor: 'pointer', minHeight: 44, display: 'list-item', lineHeight: '44px' }}>Archived (cancelled) · {archivedOrders.length}</summary>
+            <div className="admin-record-grid">{archivedOrders.map(orderCard)}</div>
+          </details>
+        )}
       </section>
     )}
   </>;

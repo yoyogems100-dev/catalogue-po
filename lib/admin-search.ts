@@ -2,6 +2,7 @@
 // known to the browser up front; customers, suppliers, shapes, sizes, colours
 // and orders come from /api/admin/search as you type. Both are ranked here.
 import { BIN, NOTIFICATIONS, OVERVIEW, WORKSPACES, poCategoryHref, poCategoryPages } from '@/components/admin/nav-config';
+import { looseIncludes } from '@/lib/loose-name';
 
 export type SearchKind = 'action' | 'page' | 'category' | 'site-category' | 'customer' | 'supplier' | 'shape' | 'size' | 'colour' | 'order';
 
@@ -74,10 +75,13 @@ export function scoreItem(item: SearchItem, query: string): number {
   const label = item.label.toLowerCase();
   const labelWords = words(item.label);
   const otherWords = words(`${item.detail || ''} ${item.keywords || ''}`);
+  // "ruby#5" finds "Ruby #5", and the other way round.
+  const loose = looseIncludes(item.label, q);
   let score = 0;
   for (const t of ts) {
     if (labelWords.some((w) => w === t)) score += 30;
     else if (labelWords.some((w) => w.startsWith(t))) score += 20;
+    else if (loose) score += 20;
     else if (label.includes(t)) score += 8;
     else if (otherWords.some((w) => w.startsWith(t))) score += 4;
     else return 0;

@@ -12,6 +12,7 @@ import { useDragReorder, moveItem } from '@/hooks/useDragReorder';
 import BulkActionBar from '@/components/admin/BulkActionBar';
 import { confirmAction, notify } from '@/components/admin/AdminDialogs';
 import { imageDownload } from '@/lib/image-download';
+import { looseIncludes } from '@/lib/loose-name';
 
 type Shape = { id: number; name: string; icon_key?: string | null; ref_photo_url?: string | null; short_code?: string | null };
 type Size = { id: number; shape_id: number; size_mm: string; weight_ct: number | null };
@@ -65,7 +66,7 @@ export default function ShapesClient({
   const [localShapes, setLocalShapes] = useState(shapes);
   useEffect(() => setLocalShapes(shapes), [shapes]);
 
-  const visibleShapes = localShapes.filter(shape => (!scoped || catShapes.some(link => link.category_id === categoryFilter && link.shape_id === shape.id)) && shape.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleShapes = localShapes.filter(shape => (!scoped || catShapes.some(link => link.category_id === categoryFilter && link.shape_id === shape.id)) && looseIncludes(shape.name, search));
   const canReorder = !scoped && !search.trim();
 
   // Bulk select/delete: only ever holds ids currently in view (search/category
