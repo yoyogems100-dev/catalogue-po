@@ -10,10 +10,13 @@ export async function POST(req: NextRequest) {
   const { id } = await req.json();
   if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
-  const { data: photo } = await supabaseAdmin.from('photos').select('storage_path, original_path').eq('id', id).single();
+  const { data: photo } = await supabaseAdmin.from('photos').select('*').eq('id', id).single();
 
   if (photo?.storage_path) {
     await supabaseAdmin.storage.from(PHOTOS_BUCKET).remove([photo.storage_path]);
+  }
+  if (photo?.video_path) {
+    await supabaseAdmin.storage.from(PHOTOS_BUCKET).remove([photo.video_path]);
   }
   // The untouched upload the watermarked copy was made from.
   if (photo?.original_path) {

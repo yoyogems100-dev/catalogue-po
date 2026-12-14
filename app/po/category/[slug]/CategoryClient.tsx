@@ -277,6 +277,7 @@ function ProductCard({
           </div>
         ))}
       </div>
+      {media.some((photo) => photo.videoUrl) && <span className="product-card-video">▶ Video</span>}
       {media.length > 1 && (
         <>
           <span className="product-card-count" aria-hidden="true">{active + 1}/{media.length}</span>

@@ -11,6 +11,8 @@ import type { PhotoGroup } from '@/lib/photo-groups';
 export type SheetPhoto = {
   id: number;
   url: string | null;
+  /** A clip of this stone; shown as one more view after the photos. */
+  videoUrl?: string | null;
   parentId?: number | null;
   shapeIds: number[];
   sizeIds: number[];
@@ -75,7 +77,12 @@ export default function ProductSheet({
       the purchase composer instead of adding a line that omits them. */
   onRaiseOrder?: () => void;
 }) {
-  const { lead, media } = group;
+  const { lead } = group;
+  // The photos first, then any clips, each clip standing in as its own view.
+  const media = useMemo(() => [
+    ...group.media.map((photo) => ({ key: `p${photo.id}`, photo, videoUrl: null as string | null })),
+    ...group.media.filter((photo) => photo.videoUrl).map((photo) => ({ key: `v${photo.id}`, photo, videoUrl: photo.videoUrl as string | null }))
+  ], [group.media]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [active, setActive] = useState(0);
@@ -202,7 +209,8 @@ export default function ProductSheet({
     if (!sizeOffer.fixed) setSizeIds([]);
   }
 
-  const activePhoto = media[active] || lead;
+  const activeView = media[active] || media[0];
+  const activePhoto = activeView.photo;
 
   return (
     <dialog
@@ -237,7 +245,16 @@ export default function ProductSheet({
       <div className="ps-body">
         <div className="ps-gallery">
           <div className={`ps-stage${zoomed ? ' zoomed' : ''}`}>
-            {activePhoto.url && !failed.includes(activePhoto.id) ? (
+            {activeView.videoUrl ? (
+              // Muted and inline so phones start it by themselves; the clips have no sound.
+              <video
+                key={activeView.key}
+                src={activeView.videoUrl}
+                poster={activePhoto.url || undefined}
+                aria-label={`${title} video`}
+                autoPlay muted loop playsInline controls
+              />
+            ) : activePhoto.url && !failed.includes(activePhoto.id) ? (
               <img
                 src={activePhoto.url}
                 alt={`${title}${media.length > 1 ? `, view ${active + 1} of ${media.length}` : ''}`}
@@ -252,23 +269,24 @@ export default function ProductSheet({
               <>
                 <button type="button" className="ps-stage-nav ps-stage-prev" aria-label="Previous view" onClick={() => step(-1)}>‹</button>
                 <button type="button" className="ps-stage-nav ps-stage-next" aria-label="Next view" onClick={() => step(1)}>›</button>
-                <span className="ps-stage-count">{active + 1} / {media.length}</span>
+                {!activeView.videoUrl && <span className="ps-stage-count">{active + 1} / {media.length}</span>}
               </>
             )}
           </div>
           {media.length > 1 && (
             <div className="ps-thumbs" role="tablist" aria-label="Other views">
-              {media.map((photo, i) => (
+              {media.map(({ key, photo, videoUrl }, i) => (
                 <button
-                  key={photo.id}
+                  key={key}
                   type="button"
                   role="tab"
                   aria-selected={i === active}
-                  aria-label={`View ${i + 1}`}
+                  aria-label={videoUrl ? 'Play video' : `View ${i + 1}`}
                   className={i === active ? 'active' : ''}
                   onClick={() => setActive(i)}
                 >
                   {photo.url && <img src={photo.url} alt="" loading="lazy" />}
+                  {videoUrl && <span className="ps-thumb-play" aria-hidden="true">▶</span>}
                 </button>
               ))}
             </div>
