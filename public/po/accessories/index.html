@@ -38,9 +38,6 @@ h1,h2,h3{font-family:var(--serif); color:var(--ink); font-weight:600; margin:0; 
 .top img{height:44px; width:auto}
 .top span{font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--gold-soft)}
 
-.hero{margin-top:22px}
-.hero img{display:block; width:100%; height:auto; aspect-ratio:12/5; border-radius:6px; background:#F1EEE8; box-shadow:0 1px 0 rgba(18,35,63,.06),0 8px 24px -14px rgba(18,35,63,.35)}
-.hero[hidden]{display:none}
 .intro{padding-block:34px 18px; display:flex; flex-direction:column; gap:8px}
 .eyebrow{font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--gold); font-weight:500}
 .intro h1{font-size:clamp(28px,4.4vw,40px)}
@@ -237,8 +234,6 @@ body.selecting main{padding-bottom:80px}
     <a class="home" href="/po"><span>&larr; All categories</span></a>
   </div>
 </header>
-
-<div class="hero wrap" id="hero"><picture><source media="(max-width:760px)" srcset="brand/accessories-cover-1200.webp"><img src="brand/accessories-cover.webp" width="2400" height="1000" alt="YOYO GEMS accessories: steel link bracelets, mesh bracelets, cord bracelets and leather straps" fetchpriority="high"></picture></div>
 
 <section class="intro wrap">
   <div class="eyebrow" id="iEye">Bracelet Collection</div>
@@ -2573,7 +2568,7 @@ function drawTabs(){
   const c = CAT[st.cat];
   $("iEye").textContent = c ? `Series ${c.series}` : `${CATS.length} categories · ${P.length} styles`;
   $("iTitle").textContent = c ? c.name : PAGE_TITLE;
-  $("iText").textContent = c ? c.text : PAGE_INTRO; $("back").hidden = false; $("back").innerHTML = c ? "&larr; All Accessories" : "&larr; All categories"; $("shareCat").hidden = !c; $("hero").hidden = !!c; $("tabs").hidden = true;
+  $("iText").textContent = c ? c.text : PAGE_INTRO; $("back").hidden = false; $("back").innerHTML = c ? "&larr; All Accessories" : "&larr; All categories"; $("shareCat").hidden = !c; $("tabs").hidden = true;
 }
 $("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if(!b) return; st.cat = b.dataset.c; setHash(slugOf(st.cat)); drawTabs(); render(); try{ localStorage.setItem("yoyo-cat", st.cat) }catch(_){} });
 
