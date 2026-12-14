@@ -1,5 +1,5 @@
 import { Document, Page, Text, View, Image, StyleSheet } from '@react-pdf/renderer';
-import { PDF_BRAND_TAGLINE } from './brand';
+import { PDF_BRAND_TAGLINE, PRICE_LIST_STATEMENT } from './brand';
 import { priceUnitLabel } from '../price-unit';
 import { PageWatermark } from './PageWatermark';
 
@@ -193,7 +193,7 @@ export default function SizeChartDocument({ sections, colors = [], categoryName 
           </View>)}
         </View>
         <View style={css.footer} fixed>
-          <Text>yoyogems.co.in  |  +91 9079914601  |  Jaipur</Text>
+          <Text>yoyogems.co.in  |  +91 9079914601  |  Jaipur{includePrices ? `  |  ${PRICE_LIST_STATEMENT}` : ''}</Text>
           <Text>1 / {totalPages}</Text>
         </View>
       </Page>}
@@ -224,7 +224,7 @@ export default function SizeChartDocument({ sections, colors = [], categoryName 
                 ))}
               </View>)}
           <View style={css.footer} fixed>
-            <Text>yoyogems.co.in  |  +91 9079914601  |  Jaipur</Text>
+            <Text>yoyogems.co.in  |  +91 9079914601  |  Jaipur{includePrices ? `  |  ${PRICE_LIST_STATEMENT}` : ''}</Text>
             <Text>{pageIndex + 1 + (showColorPage ? 1 : 0)} / {totalPages}</Text>
           </View>
         </Page>

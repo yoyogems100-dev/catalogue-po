@@ -1,4 +1,4 @@
-import { rmbToInr } from '@/lib/price-currency';
+import { rmbToInr, roundUpPaise } from '@/lib/price-currency';
 
 /**
  * How an RMB category's rupee price is worked out, when it isn't simply
@@ -7,9 +7,8 @@ import { rmbToInr } from '@/lib/price-currency';
  *   ((cost in RMB x rate) + carrying cost) + profit %
  *
  * Carrying cost goes by the stone's longest side in mm, always taking the
- * upper size: 3.5x4.5 pays the 5 mm cost, and 3.5 mm the 4 mm cost. A stone
- * still under the first row once rounded up (3 mm) has none; one past the last
- * row pays the last row's. Saved per
+ * upper size: 3.5x4.5 pays the 5 mm cost. Anything under the first row pays
+ * the first row's (3 mm pays the 4 mm cost); past the last row, the last row's. Saved per
  * category in settings.rmb_price_formulas, which buyers can't read.
  * recompute_rmb_prices() in the database follows the same rules.
  */
@@ -54,12 +53,12 @@ export function longestSide(sizeMm: string): number {
 
 export function carryingCost(sizeMm: string, carrying: [number, number][]): number {
   const mm = longestSide(sizeMm);
-  if (!carrying.length || Math.ceil(mm) < carrying[0][0]) return 0;
+  if (!carrying.length || !mm) return 0;
   return (carrying.find(([row]) => row >= mm) || carrying[carrying.length - 1])[1];
 }
 
-/** The rupee price, kept to 4 decimals; without a formula, RMB x multiplier. */
+/** The rupee price, rounded up to 2 decimals; without a formula, RMB x multiplier. */
 export function rupeePrice(rmb: number, sizeMm: string, formula: PriceFormula | null, multiplier: number): number {
   if (!formula) return rmbToInr(rmb, multiplier);
-  return Math.round((rmb * formula.rate + carryingCost(sizeMm, formula.carrying)) * (1 + formula.profit / 100) * 10000) / 10000;
+  return roundUpPaise((rmb * formula.rate + carryingCost(sizeMm, formula.carrying)) * (1 + formula.profit / 100));
 }

@@ -3,6 +3,9 @@ import path from 'node:path';
 
 export const PDF_BRAND_TAGLINE = 'Premium Synthetic Gemstones. Infinite Choices. One Trusted Name.';
 
+/** On every page of every price list. E. & O.E.: errors and omissions excepted. */
+export const PRICE_LIST_STATEMENT = 'All price lists are computer generated. E. & O.E. (errors and omissions excepted).';
+
 let cachedLogo: string | null = null;
 
 export async function getPdfLogoDataUrl() {

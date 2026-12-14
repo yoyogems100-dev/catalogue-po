@@ -63,7 +63,7 @@ export default function PriceFormulaPanel({ formula, multiplier, onSave }: {
 
       <details>
         <summary>Carrying cost by size ({draft.rows.filter(([mm]) => mm.trim()).length})</summary>
-        <p className="price-unit-hint">Uses the stone’s longest side: 15x20 pays the 20 mm cost. Always takes the upper size: 3.5x4.5 pays the 5 mm cost. Smaller stones have none; above the last size, the last cost is used.</p>
+        <p className="price-unit-hint">Uses the stone’s longest side: 15x20 pays the 20 mm cost. Always takes the upper size: 3.5x4.5 pays the 5 mm cost. Stones smaller than the first size pay the first cost; above the last size, the last cost is used. Prices round up to 2 decimals.</p>
         <div className="price-formula-rows">
           {draft.rows.map((r, i) => (
             <div key={i}>

@@ -1,5 +1,5 @@
 import { Document, Page, Text, View, Image, StyleSheet, Svg, Path } from '@react-pdf/renderer';
-import { PDF_BRAND_TAGLINE } from './brand';
+import { PDF_BRAND_TAGLINE, PRICE_LIST_STATEMENT } from './brand';
 import { displaySize, type GSeriesGrid } from '../g-series-grid';
 import { topView } from '../three-view';
 import { printDate } from '../price-list-options';
@@ -94,7 +94,8 @@ const s = StyleSheet.create({
   tileCode: { fontFamily: 'Helvetica-Bold', fontSize: 7.6, color: '#12233F' },
   tileName: { fontSize: 6.3, color: '#4a4f57', lineHeight: 1.1 },
 
-  footer: { position: 'absolute', bottom: 12, left: 22, right: 22, flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 0.5, borderTopColor: '#cfd5de', paddingTop: 4, fontSize: 6, color: '#62666d' }
+  statement: { position: 'absolute', bottom: 7, left: 22, right: 22, fontSize: 6, color: '#62666d' },
+  footer: { position: 'absolute', bottom: 16, left: 22, right: 22, flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 0.5, borderTopColor: '#cfd5de', paddingTop: 4, fontSize: 6, color: '#62666d' }
 });
 
 // Two light diagonal marks, one over the price grid and one over the colour
@@ -229,6 +230,7 @@ export function GSeriesPriceListPage({ data }: { data: GSeriesPriceListData }) {
         {/* Last, so it lies over the content: this page is all white cells
             and boxes, which hid a watermark drawn underneath them in pieces. */}
         <Watermarks />
+        <Text style={s.statement} fixed>{PRICE_LIST_STATEMENT}</Text>
         <View style={s.footer} fixed>
           <Text>{hasRound ? 'Round: 4×4 means 4 mm, and so on.   ' : ''}Prices are subject to change; availability is confirmed with your order.</Text>
           <Text>{[data.contactWhatsapp ? `WhatsApp ${data.contactWhatsapp}` : null, data.contactLocation].filter(Boolean).join(' · ')}</Text>
