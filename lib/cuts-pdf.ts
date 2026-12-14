@@ -46,6 +46,12 @@ export function groupByCut<T extends { cut: string; code: string }>(items: T[]):
   return [...groups].map(([cut, list]) => ({ cut, items: [...list].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })) }));
 }
 
+/** Photos of a colour already shown in the same cut. They start unticked, so no code prints twice. */
+export function repeatedColours(items: CutsPdfItem[]): Set<number> {
+  const seen = new Set<string>();
+  return new Set(items.filter((i) => { const key = `${i.cut}|${i.code}`; return seen.has(key) || !seen.add(key); }).map((i) => i.photoId));
+}
+
 /** "yotcf 13", "YOTCF-13" and "13" all mean the chart's YOTCF-13. */
 export function matchColorCode<T extends { name: string }>(typed: string, colors: T[]): T | null {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');

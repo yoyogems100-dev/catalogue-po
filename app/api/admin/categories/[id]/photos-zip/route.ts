@@ -30,19 +30,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const { items } = parsed;
 
-  const [{ data: category }, { data: rows, error }] = await Promise.all([
+  const [{ data: category }, { data: rows, error }, { count: colours, error: colourError }] = await Promise.all([
     supabaseAdmin.from('categories').select('name').eq('id', categoryId).single(),
-    supabaseAdmin.from('photos').select('id, category_id, storage_path, original_path, drive_id').eq('category_id', categoryId).in('id', items.map((i) => i.photoId))
+    supabaseAdmin.from('photos').select('id, category_id, storage_path, original_path, drive_id').eq('category_id', categoryId).in('id', items.map((i) => i.photoId)),
+    supabaseAdmin.from('category_colors').select('color_id', { count: 'exact', head: true }).eq('category_id', categoryId)
   ]);
   if (!category) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
-  if (error) return NextResponse.json({ error: 'The photos could not be loaded. Please retry.' }, { status: 503 });
+  if (error || colourError || !colours) return NextResponse.json({ error: 'The photos could not be loaded. Please retry.' }, { status: 503 });
   const photos = new Map((rows || []).map((r) => [r.id, r as PhotoFiles]));
   if (items.some((i) => !photos.has(i.photoId))) return NextResponse.json({ error: 'Some of these photos have been removed. Refresh and try again.' }, { status: 409 });
 
   // Vercel caps a response at 4.5 MB, so a long list prints smaller
   // pictures: about 3.2 MB of them in all, at up to 600 pixels each.
   const size = Math.min(600, Math.floor(3850 / Math.sqrt(items.length)));
-  const images = new Map<number, { image: string }>();
+  const images = new Map<number, { image: string; thumb: string }>();
   const queue = [...items];
   let failed = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       try {
         // The clean original: the PDF carries its own watermark on every page.
         const image = await onIvory(await loadOriginalBytes(supabaseAdmin, photos.get(item.photoId)!), size);
-        images.set(item.photoId, { image: jpegUrl(image) });
+        images.set(item.photoId, { image: jpegUrl(image), thumb: jpegUrl(await onIvory(image, 220)) });
       } catch { failed++; }
     }
   }));
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (failed) return NextResponse.json({ error: `${failed} photo${failed === 1 ? '' : 's'} could not be loaded, so no PDF was made. Please retry.` }, { status: 502 });
 
   const sections = groupByCut(items).map((g) => ({ cut: g.cut, stones: g.items.map((i) => ({ code: i.code, ...images.get(i.photoId)! })) }));
-  const pdf = await renderToBuffer(React.createElement(CutsPdfDocument, { data: { title: category.name, sections, logoUrl: await getPdfLogoDataUrl() } }) as any);
+  const pdf = await renderToBuffer(React.createElement(CutsPdfDocument, { data: { title: category.name, colours, sections, logoUrl: await getPdfLogoDataUrl() } }) as any);
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       'Content-Type': 'application/pdf',

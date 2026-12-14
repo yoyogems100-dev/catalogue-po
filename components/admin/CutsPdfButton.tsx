@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PdfPreviewDialog, { fetchPdf, saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
-import { cutsPdfItems, groupByCut, matchColorCode, notesWithCut } from '@/lib/cuts-pdf';
+import { cutsPdfItems, groupByCut, matchColorCode, notesWithCut, repeatedColours } from '@/lib/cuts-pdf';
 
 type Photo = { id: number; url: string | null; notes: string | null; shapeIds: number[]; colorIds: number[]; isCoverOnly: boolean; parentPhotoId: number | null };
 type Row = { photoId: number; url: string | null; notes: string | null; cut: string; savedCut: string; code: string; savedCode: string; include: boolean };
@@ -47,9 +47,11 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
 
   function open() {
     const byId = new Map(photos.map((p) => [p.id, p]));
-    setRows(cutsPdfItems(photos, shapes, colors).map((i) => {
+    const items = cutsPdfItems(photos, shapes, colors);
+    const repeats = repeatedColours(items);
+    setRows(items.map((i) => {
       const p = byId.get(i.photoId)!;
-      return { photoId: i.photoId, url: p.url, notes: p.notes, cut: i.cut, savedCut: i.cut, code: i.code, savedCode: i.code, include: true };
+      return { photoId: i.photoId, url: p.url, notes: p.notes, cut: i.cut, savedCut: i.cut, code: i.code, savedCode: i.code, include: !repeats.has(i.photoId) };
     }));
     setSave(true);
     setError('');
