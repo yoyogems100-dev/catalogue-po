@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { cutFromNotes, cutsPdfItems, groupByCut, matchColorCode, notesWithCut, parseCutsPdfRequest } from '../lib/cuts-pdf';
 import { onIvory } from '../lib/pdf/ivory';
-import { BODY_H, HEAD_H, TILE_H, colourChart, layoutCuts } from '../lib/pdf/cuts-layout';
+import { BODY_H, CONTENT_W, COVER_H, COVER_LABEL_H, COVER_MAX, blockH, coverGrid, layoutCuts, tileH, HEAD_H } from '../lib/pdf/cuts-layout';
 
 const colors = [1, 2, 13, 23].map((n) => ({ id: 100 + n, name: `YOTCF-${String(n).padStart(2, '0')}` }));
 const photo = (id: number, over: object = {}) => ({ id, notes: null, shapeIds: [1], colorIds: [101], isCoverOnly: false, parentPhotoId: null, ...over });
@@ -49,11 +49,39 @@ test('white backdrops become ivory; dark ones are left alone', async () => {
   near(await pixel('#303030'), [48, 48, 48]);
 });
 
+const cut = (name: string, n: number) => ({ cut: name, stones: Array.from({ length: n }, (_, i) => ({ code: `C-${i}`, image: '' })) });
+
 test('every stone is laid out once, and no page overflows', () => {
-  const sections = ['Round', 'Rose', 'Cushion'].map((cut, i) => ({ cut, stones: Array.from({ length: [24, 5, 31][i] }, (_, n) => ({ code: `C-${n}`, image: '', thumb: '' })) }));
-  const pages = layoutCuts(sections);
-  assert.equal(pages.flat().flatMap((b) => b.rows.flat()).length, 60);
-  for (const page of pages) assert.ok(page.reduce((h, b) => h + HEAD_H + b.rows.length * TILE_H, 0) <= BODY_H);
-  assert.equal(colourChart(sections).flatMap((t) => t.rows).length, 31);
+  const pages = layoutCuts([cut('Round', 24), cut('Rose', 5), cut('Cushion', 31), cut('Pear', 70)]);
+  assert.equal(pages.flat().flatMap((b) => b.rows.flat()).length, 130);
+  for (const page of pages) assert.ok(page.reduce((h, b) => h + HEAD_H + b.rows.length * tileH(b.cols), 0) <= BODY_H);
   assert.equal(groupByCut([{ cut: 'A', code: 'C-10' }, { cut: 'A', code: 'C-2' }])[0].items[0].code, 'C-2');
+});
+
+test('YOTCF: a 24-colour cut takes one page, and short cuts share one', () => {
+  const pages = layoutCuts([cut('Firecracker', 24), cut('Rose', 24), cut('Round', 24), cut('Birdnest', 11), cut('Checker', 11), cut('Starlight', 4), cut('Firework', 1), cut('Cushion', 6)]);
+  assert.deepEqual(pages.map((p) => p.map((b) => b.cut)), [['Firecracker'], ['Rose'], ['Round'], ['Birdnest', 'Starlight'], ['Checker', 'Firework'], ['Cushion']]);
+  assert.ok(pages.flat().every((b) => !b.continued));
+  assert.ok(blockH(24, 5) <= BODY_H);
+});
+
+test('the cover holds every cut on one page', () => {
+  for (let n = 1; n <= COVER_MAX; n++) {
+    const { cols, size } = coverGrid(n);
+    assert.ok(size >= 60 && size * cols <= CONTENT_W, `${n} across`);
+    assert.ok(Math.ceil(n / cols) * (size + COVER_LABEL_H) <= COVER_H, `${n} down`);
+  }
+});
+
+test('stones print centred at one size whatever margin the photo had', async () => {
+  const widthOf = async (r: number, cx: number) => {
+    const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#fff"/><circle cx="${cx}" cy="150" r="${r}" fill="#234"/></svg>`);
+    const { data, info } = await sharp(await onIvory(svg, 200)).raw().toBuffer({ resolveWithObject: true });
+    const dark = Array.from({ length: 200 }, (_, x) => x).filter((x) => data[(100 * 200 + x) * info.channels] < 140);
+    return [dark.length, (dark[0] + dark[dark.length - 1]) / 2];
+  };
+  for (const [r, cx] of [[60, 200], [130, 200], [80, 130]]) {
+    const [width, centre] = await widthOf(r, cx);
+    assert.ok(Math.abs(width - 176) <= 4 && Math.abs(centre - 99.5) <= 2, `r${r}: ${width} at ${centre}`);
+  }
 });
