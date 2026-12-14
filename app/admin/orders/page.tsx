@@ -5,6 +5,7 @@ import { getUsedPlaces } from '@/lib/customer-places-server';
 import OrderRowStatus from '@/components/admin/OrderRowStatus';
 import { OrderSelection, OrderSelectBox, OrderSelectAll } from '@/components/admin/OrderBulkStatus';
 import DeleteRowButton from '@/components/admin/DeleteRowButton';
+import { Fragment } from 'react';
 import Link from 'next/link';
 import Form from 'next/form';
 import CustomerNameDisplay from '@/components/admin/CustomerNameDisplay';
@@ -14,6 +15,7 @@ import DebouncedSearchField from '@/components/admin/DebouncedSearchField';
 import MultiSelectFilter from '@/components/admin/MultiSelectFilter';
 import { normalizePaymentStatus } from '@/lib/payment-status';
 import { countOrderDrafts } from '@/lib/order-drafts';
+import { findOrders } from './find-orders';
 
 // See app/admin/categories/page.tsx for why this is needed on every admin page.
 // (searchParams usage likely already forces this dynamic, but making it
@@ -47,7 +49,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
   const payments = listParam(searchParams.payment, PAYMENT_FILTERS.map((p) => p.key));
   const paymentFilter = payments.length ? payments.join(',') : undefined;
   const toggled = (list: string[], key: string) => (list.includes(key) ? list.filter((v) => v !== key) : [...list, key]).join(',') || undefined;
-  const search = (searchParams.q || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 80);
+  const search = (searchParams.q || '').trim().slice(0, 80);
   const usedPlaces = await getUsedPlaces();
   const places = (searchParams.place || '').split(',').map((v) => v.trim()).filter((v) => usedPlaces.includes(v));
   const validDate = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : undefined;
@@ -74,24 +76,14 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
     return `/admin/orders${params.size ? `?${params}` : ''}`;
   }
 
-  // The customer lookups behind the search and the place filter run side by side.
-  const [searchMatches, placeMatches] = await Promise.all([
-    search
-      ? supabaseAdmin.from('customers').select('id').or(`name.ilike.%${search}%,phone.ilike.%${search}%`).limit(1000)
-      : Promise.resolve(null),
+  // The search covers the order, its buyer and every line on it (lib/order-search.ts).
+  const [found, placeMatches] = await Promise.all([
+    search ? findOrders(search) : Promise.resolve(null),
     places.length
       ? supabaseAdmin.from('customers').select('id').in('place', places).limit(1000)
       : Promise.resolve(null)
   ]);
-  let searchFilters: string[] | null = null;
-  if (search && searchMatches) {
-    const { data: matches, error: customerError } = searchMatches;
-    if (customerError) return <p role="alert">Customer search could not be loaded. Please retry.</p>;
-    if ((matches || []).length >= 1000) return <p role="alert">This search matches too many customers. <Link href="/admin/orders">Return to orders</Link> and enter a more specific name or number.</p>;
-    searchFilters = [`contact_name.ilike.%${search}%`];
-    if (/^\d+$/.test(search) && Number.isSafeInteger(Number(search))) searchFilters.push(`id.eq.${Number(search)}`);
-    if (matches?.length) searchFilters.push(`customer_id.in.(${matches.map(row => row.id).join(',')})`);
-  }
+  if (search && !found) return <p role="alert">Orders could not be searched. Please refresh and try again.</p>;
   const placeCustomerIds: number[] | null = placeMatches ? (placeMatches.data || []).map((row: any) => row.id) : null;
 
   function baseQuery() {
@@ -105,7 +97,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
     if (payments.length) q = q.in('payment_status', payments);
     if (from) q = q.gte('created_at', `${from}T00:00:00+05:30`);
     if (to) q = q.lte('created_at', `${to}T23:59:59.999+05:30`);
-    if (searchFilters) q = q.or(searchFilters.join(','));
+    if (found) q = q.in('id', found.size ? [...found.keys()] : [-1]);
     if (placeCustomerIds) q = q.in('customer_id', placeCustomerIds.length ? placeCustomerIds : [-1]);
     return q;
   }
@@ -154,6 +146,17 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
     if (s.value === 0) return <span className="admin-muted">Not priced</span>;
     return <>₹{Math.round(s.value).toLocaleString('en-IN')}{s.unpriced > 0 && <span className="admin-muted"> + {s.unpriced} unpriced</span>}</>;
   }
+  // Why a search brought this order up, when it was something on its lines.
+  function MatchedLines({ orderId }: { orderId: number }) {
+    const labels = found?.get(orderId) || [];
+    if (!labels.length) return null;
+    return (
+      <div className="admin-order-matches">
+        {labels.slice(0, 3).map((label, i) => <span key={i}>{label}</span>)}
+        {labels.length > 3 && <span>+ {labels.length - 3} more matching {labels.length === 4 ? 'line' : 'lines'}</span>}
+      </div>
+    );
+  }
   function PaymentTag({ status }: { status: string | null }) {
     const key = normalizePaymentStatus(status);
     return <span className={`payment-badge payment-${key}`}>{PAYMENT_LABEL[key] || key}</span>;
@@ -192,6 +195,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
                   <div><dt>Value</dt><dd><OrderValue s={s} /></dd></div>
                   <div><dt>Payment</dt><dd><PaymentTag status={o.payment_status} /></dd></div>
                 </dl>
+                <MatchedLines orderId={o.id} />
                 {!!s.unpricedQuotes && <p>{s.unpricedQuotes} quotation lines need pricing</p>}
                 <span className="admin-card-open-label">Open order →</span>
                 <Link href={`/admin/orders/${o.id}?edit=1`} className="btn-ghost admin-card-edit-link" aria-label={`Edit order ${o.id}`}>Edit order</Link>
@@ -210,7 +214,8 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
                 const cust = custMap[o.customer_id];
                 const s = stats[o.id] || emptyStats;
                 return (
-                  <tr key={o.id}>
+                  <Fragment key={o.id}>
+                  <tr className={found?.get(o.id)?.length ? 'has-matches' : undefined}>
                     <td style={{ width: 1 }}><OrderSelectBox orderId={o.id} /></td>
                     <td>{o.id}</td>
                     <td>
@@ -228,6 +233,8 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
                       <DeleteRowButton endpoint={`/api/admin/orders/${o.id}`} label={`Move order ${o.id} to bin`} confirmText={`Move order #${o.id} to the bin? You can restore it later from Admin → Bin.`} />
                     </td>
                   </tr>
+                  {!!found?.get(o.id)?.length && <tr><td></td><td></td><td colSpan={8} style={{ paddingTop: 0 }}><MatchedLines orderId={o.id} /></td></tr>}
+                  </Fragment>
                 );
               })}
               {orders.length === 0 && (
@@ -259,7 +266,7 @@ export default async function AdminOrdersPage({ searchParams: searchParamsPromis
       <Form action="" replace scroll={false} id="admin-order-search-form" className="admin-order-search">
         {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
         {paymentFilter && <input type="hidden" name="payment" value={paymentFilter} />}
-        <label>Search<DebouncedSearchField name="q" defaultValue={search} placeholder="Search orders" /></label>
+        <label>Search<DebouncedSearchField name="q" defaultValue={search} placeholder="Buyer, order no., category, size, color…" /></label>
         <AutoSubmitField>
           <label style={{ flex: '0 1 200px' }}>
             Date range
