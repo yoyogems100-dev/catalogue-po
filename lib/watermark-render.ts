@@ -51,9 +51,10 @@ function font() {
 /**
  * One repeat of the mark, unrotated, as an SVG string.
  * @param fontSize the em size in pixels.
+ * @param fillOpacity how strong the white lettering is.
  * @returns null when the text has no drawable glyphs.
  */
-export function textWatermarkSvg(text: string, fontSize: number): string | null {
+export function textWatermarkSvg(text: string, fontSize: number, fillOpacity = FILL_OPACITY): string | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
   const f = font();
@@ -77,7 +78,7 @@ export function textWatermarkSvg(text: string, fontSize: number): string | null 
   // run so its ink sits inside the padded box.
   const transform = `translate(${pad - minX * scale} ${pad + maxY * scale}) scale(${scale} ${-scale})`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`
-    + `<path transform="${transform}" d="${d}" fill="#ffffff" fill-opacity="${FILL_OPACITY}" stroke="#000000" stroke-opacity="${EDGE_OPACITY}" stroke-width="${edge / scale}" stroke-linejoin="round" paint-order="stroke"/></svg>`;
+    + `<path transform="${transform}" d="${d}" fill="#ffffff" fill-opacity="${fillOpacity}" stroke="#000000" stroke-opacity="${EDGE_OPACITY}" stroke-width="${edge / scale}" stroke-linejoin="round" paint-order="stroke"/></svg>`;
 }
 
 /** Centres of the repeats: a square grid, turned with the text, centred on the photo. */

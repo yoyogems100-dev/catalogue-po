@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { textWatermarkSvg, WATERMARK_TEXT } from '@/lib/watermark-render';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import type { PriceListColorChart } from '@/lib/pdf/PriceListPdfDocument';
 
@@ -13,6 +14,15 @@ const COLOR_CHART_SHAPE: Record<number, number> = { 47: 1 };
 // width: keep the middle so the stone fills its tile.
 const KEEP = 0.7;
 const TILE_PX = 400;
+
+// The photos' own mark is too faint to read at print size, so one clear YOYO
+// GEMS is drawn across each stone, in the pixels.
+let cachedMark: Promise<Buffer> | null = null;
+function stoneMark(): Promise<Buffer> {
+  cachedMark ??= sharp(Buffer.from(textWatermarkSvg(WATERMARK_TEXT, 50, 0.5)!))
+    .rotate(-32, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  return cachedMark;
+}
 
 // Kept for the life of the server; a photo that failed is tried again next time.
 const cache = new Map<string, Promise<string | null>>();
@@ -32,6 +42,7 @@ function stoneDataUrl(storagePath: string): Promise<string | null> {
           .extract({ left: Math.round((width - side) / 2), top: Math.round((height - side) / 2), width: side, height: side })
           .resize(TILE_PX, TILE_PX)
           .flatten({ background: '#ffffff' })
+          .composite([{ input: await stoneMark(), gravity: 'centre' }])
           .jpeg({ quality: 88, chromaSubsampling: '4:4:4' })
           .toBuffer();
         return `data:image/jpeg;base64,${jpg.toString('base64')}`;
