@@ -29,6 +29,7 @@ export default function CategoryClient({
   pricing,
   priceUnit,
   optionLabel,
+  sizeColors,
   exploreDefault = NO_FILTER,
   onRaiseOrder
 }: {
@@ -42,6 +43,7 @@ export default function CategoryClient({
   pricing?: CategoryPricing;
   priceUnit?: string | null;
   optionLabel?: string | null;
+  sizeColors?: [number, number][];
   exploreDefault?: ExploreFilter;
   onRaiseOrder?: () => void;
 }) {
@@ -211,6 +213,7 @@ export default function CategoryClient({
           pricing={pricing}
           priceUnit={priceUnit}
           optionLabel={optionLabel}
+          sizeColors={sizeColors}
           position={{ index: openIndex, total: filtered.length }}
           onClose={closeSheet}
           onStep={stepSheet}

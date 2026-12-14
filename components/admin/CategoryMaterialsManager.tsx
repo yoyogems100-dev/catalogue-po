@@ -103,13 +103,15 @@ export default function CategoryMaterialsManager({
   const tickedHere = sizeId === null ? 0 : materials.filter((m) => ticks.has(`${sizeId}:${m.id}`)).length;
   const visibleMaterials = materials.filter((m) => looseIncludes(m.name, filter));
   const lower = label.toLowerCase();
+  // Lab Grown Stones is cut in the shared shapes, managed on their own tab.
+  const ownsShapes = !shapes.length || shapes.some((s) => s.owned);
 
   return (
     <div className="materials-manager">
       <section className="shape-reference-manager" aria-labelledby="materials-shapes-title">
         <div className="shape-reference-manager-head">
           <h3 id="materials-shapes-title">Shapes &amp; sizes</h3>
-          <p>Only this category uses these shapes. Tap a name to rename it. Type a size (e.g. 6 or 8x8) and press Enter to add it; &times; removes it. The photo shows beside the shape in the buyer&rsquo;s dropdown.</p>
+          <p>{ownsShapes ? <>Only this category uses these shapes. Tap a name to rename it. Type a size (e.g. 6 or 8x8) and press Enter to add it; &times; removes it.</> : <>Add or remove shapes and sizes on the Shapes &amp; sizes tab, then tick below which {lower}s come in each.</>} The photo shows beside the shape in the buyer&rsquo;s dropdown.</p>
         </div>
         <div className="shape-reference-admin-grid">
           {shapes.map((shape) => (
@@ -161,13 +163,13 @@ export default function CategoryMaterialsManager({
             </article>
           ))}
         </div>
-        <form className="materials-add-row" onSubmit={async (e) => {
+        {ownsShapes && <form className="materials-add-row" onSubmit={async (e) => {
           e.preventDefault();
           if (await call({ action: 'add_shape', name: newShape }, 'Shape added. Now add its sizes.')) setNewShape('');
         }}>
           <input aria-label="New shape name" placeholder="New shape name" value={newShape} onChange={(e) => setNewShape(e.target.value)} />
           <button type="submit" className="btn-ghost" disabled={busy || !newShape.trim()}>Add shape</button>
-        </form>
+        </form>}
       </section>
 
       <section className="shape-reference-manager" aria-labelledby="materials-list-title">

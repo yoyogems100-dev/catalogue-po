@@ -127,3 +127,36 @@ export function pickedSizeRows<R extends FacetRow>(groups: SizeGroup<R>[], sizeI
 export function keepAvailable(current: number[], available: Set<number>): number[] {
   return current.every((id) => available.has(id)) ? current : current.filter((id) => available.has(id));
 }
+
+/**
+ * Lab Grown Stones is ordered stone first: each stone is held in its own shape
+ * and size, so choosing the stone fills those in (owner, 2026-12-14). Only
+ * applies once the category lists which sizes each stone comes in.
+ */
+export const STONE_FIRST_CATEGORY_ID = 6;
+
+/** Shapes and sizes (as indexes into `groups`) that go with the picked stones. */
+export type StoneSizes = { shapeIds: number[]; sizeIdxs: number[] };
+
+const unique = (ids: number[]) => [...new Set(ids)];
+
+/** The usual shape and size of each picked stone: the first one it is listed in. */
+export function stoneDefaults<R extends FacetRow>(groups: SizeGroup<R>[], allowed: AllowedColors, colorIds: number[]): StoneSizes {
+  const picks = colorIds.flatMap((colorId) => {
+    for (let i = 0; i < groups.length; i++) {
+      const row = groups[i].rows.find((r) => allowed?.get(r.id)?.has(colorId));
+      if (row) return [{ shapeId: row.shapeId, sizeIdx: i }];
+    }
+    return [];
+  });
+  return { shapeIds: unique(picks.map((p) => p.shapeId)), sizeIdxs: unique(picks.map((p) => p.sizeIdx)) };
+}
+
+/** Every shape the picked stones come in, and every size they come in for the picked shapes. */
+export function stoneChoices<R extends FacetRow>(groups: SizeGroup<R>[], allowed: AllowedColors, colorIds: number[], shapeIds: number[]): StoneSizes {
+  const rows = groups.flatMap((g, i) => g.rows.map((row) => ({ row, i }))).filter(({ row }) => colorIds.some((c) => allowed?.get(row.id)?.has(c)));
+  return {
+    shapeIds: unique(rows.map(({ row }) => row.shapeId)),
+    sizeIdxs: unique(rows.filter(({ row }) => !shapeIds.length || shapeIds.includes(row.shapeId)).map(({ i }) => i))
+  };
+}

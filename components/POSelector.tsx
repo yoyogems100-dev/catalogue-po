@@ -12,7 +12,7 @@ import { useCategoryQualities, useOrderPreferences, useShapeQualities, useUsualP
 import { usualDropdownIds } from '@/lib/usual-picks';
 import { pickQualities, lineQualities, type ShapeQualities } from '@/lib/qualities';
 import IconSelect from './IconSelect';
-import { allowedColorsOf, facetAvailability, keepAvailable, pickedSizeRows, sizeGroupsOf } from '@/lib/faceted-picker';
+import { allowedColorsOf, facetAvailability, keepAvailable, pickedSizeRows, sizeGroupsOf, STONE_FIRST_CATEGORY_ID, stoneChoices, stoneDefaults } from '@/lib/faceted-picker';
 import { incompatibleShapeIds, NO_SHARED_SIZE_NOTE, NO_SHARED_SIZE_REASON } from '@/lib/shape-size-compat';
 import ColorSwatch from './ColorSwatch';
 import ShapeReferenceImage from './ShapeReferenceImage';
@@ -337,14 +337,39 @@ export default function POSelector({
   const allowedBySize = useMemo(() => allowedColorsOf(sizeColors), [sizeColors]);
   const comboAllowed = (sizeId: number, colorId: number) => !allowedBySize || !!allowedBySize.get(sizeId)?.has(colorId);
 
+  // Lab Grown Stones: the stone is chosen first and brings its own shape and size.
+  const stoneFirst = categoryId === STONE_FIRST_CATEGORY_ID && !!allowedBySize;
   const available = useMemo(
-    () => facetAvailability(shapes.map((s) => s.id), colors.map((c) => c.id), sizeGroups, allowedBySize,
-      { shapeIds: pickShapeIds, sizeIdxs: pickSizeIdxs, colorIds: pickColorIds }),
-    [shapes, colors, sizeGroups, allowedBySize, pickShapeIds, pickSizeIdxs, pickColorIds]
+    () => {
+      if (stoneFirst) {
+        const fits = stoneChoices(sizeGroups, allowedBySize, pickColorIds, pickShapeIds);
+        // Every stone stays on offer whatever is picked, as long as it has a size to order.
+        const stones = colors.filter((c) => stoneDefaults(sizeGroups, allowedBySize, [c.id]).sizeIdxs.length).map((c) => c.id);
+        return { shapeIds: new Set(fits.shapeIds), sizeIdxs: new Set(fits.sizeIdxs), colorIds: new Set(stones) };
+      }
+      return facetAvailability(shapes.map((s) => s.id), colors.map((c) => c.id), sizeGroups, allowedBySize,
+        { shapeIds: pickShapeIds, sizeIdxs: pickSizeIdxs, colorIds: pickColorIds });
+    },
+    [stoneFirst, shapes, colors, sizeGroups, allowedBySize, pickShapeIds, pickSizeIdxs, pickColorIds]
   );
+  // However the stone was picked (list, search, link), its shape and size follow.
+  const stoneKey = stoneFirst ? pickColorIds.join(',') : null;
+  useEffect(() => {
+    if (stoneKey === null) return;
+    const usualFor = stoneDefaults(sizeGroups, allowedBySize, pickColorIds);
+    setPickShapeIds(usualFor.shapeIds);
+    setPickSizeIdxs(usualFor.sizeIdxs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stoneKey, sizeGroups, allowedBySize]);
+  // Read-only unless one of the picked stones really comes in another shape or size.
+  const stoneSizesFixed = stoneFirst && (() => {
+    const all = stoneChoices(sizeGroups, allowedBySize, pickColorIds, []);
+    const usualFor = stoneDefaults(sizeGroups, allowedBySize, pickColorIds);
+    return all.shapeIds.length === usualFor.shapeIds.length && all.sizeIdxs.length === usualFor.sizeIdxs.length;
+  })();
   // Every shape is listed; those cut in the picked size(s) and colour(s) come
   // first. Picking one of the others clears the picks it doesn't come in.
-  const shapeOptions = shapes;
+  const shapeOptions = useMemo(() => (stoneFirst ? shapes.filter((s) => available.shapeIds.has(s.id)) : shapes), [stoneFirst, shapes, available]);
   // A signed-in buyer's usual picks for this stone lead each list ("Your
   // usual"), then what they ordered of it last time ("Your last order");
   // nothing is picked for them.
@@ -361,10 +386,13 @@ export default function POSelector({
 
   // Picks only ever narrow the other lists, so this is a safety net for a
   // pick left over from data that has since changed, not a normal path.
+  // Not for stone first: there the shape and size have just been set from the
+  // stones, and `available` still reflects the shapes picked before them.
   useEffect(() => {
+    if (stoneFirst) return;
     setPickSizeIdxs((cur) => keepAvailable(cur, available.sizeIdxs));
     setPickColorIds((cur) => keepAvailable(cur, available.colorIds));
-  }, [available]);
+  }, [available, stoneFirst]);
 
   // Among several shapes, a shape sharing no size with those already picked
   // is greyed out with the reason on the row, so an impossible combination
@@ -475,7 +503,7 @@ export default function POSelector({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [pickShapeIds, sizes, allowedBySize, pickColorIds]
   );
-  const tableOffered = !sizeGrid && !sizeHidden && tableSizeCount(tableGroupList) > 1
+  const tableOffered = !sizeGrid && !stoneFirst && !sizeHidden && tableSizeCount(tableGroupList) > 1
     && !tableGroupList.some((g) => g.sizes.some((s) => s.pcs_per_ct));
   const tableMode = tableOffered && sizeTable;
   // Sizes picked from the list before the shape don't apply to the table, and
@@ -621,8 +649,8 @@ export default function POSelector({
     (!colorLocked && pickColorIds.length > 0);
 
   const missingFields = [
-    categoryId !== GLASS_PEARLS_CATEGORY_ID && pickShapeIds.length === 0 && shapeLabel.toLowerCase(),
-    !tableMode && pickSizeIdxs.length === 0 && sizeLabel.toLowerCase(),
+    !(stoneFirst && !pickColorIds.length) && categoryId !== GLASS_PEARLS_CATEGORY_ID && pickShapeIds.length === 0 && shapeLabel.toLowerCase(),
+    !(stoneFirst && !pickColorIds.length) && !tableMode && pickSizeIdxs.length === 0 && sizeLabel.toLowerCase(),
     pickColorIds.length === 0 && lowerLabel,
     !tableMode && !isQuotation && multiCarat && ctNum <= 0 && 'weight',
     tableMode
@@ -636,6 +664,13 @@ export default function POSelector({
   function changeShapes(ids: number[]) {
     setSwapNext((r) => ({ ...r, shape: false }));
     setPickShapeIds(ids);
+    if (stoneFirst) {
+      // Drop sizes the picked stones don't come in for this shape; fall back to the first they do.
+      const fits = stoneChoices(sizeGroups, allowedBySize, pickColorIds, ids).sizeIdxs;
+      const kept = pickSizeIdxs.filter((i) => fits.includes(i));
+      setPickSizeIdxs(kept.length ? kept : fits.slice(0, 1));
+      return;
+    }
     const keptSizes = pickSizeIdxs.filter((i) => ids.every((sid) => sizeGroups[i]?.rows.some((r) => r.shapeId === sid)));
     if (keptSizes.length !== pickSizeIdxs.length) setPickSizeIdxs(keptSizes);
     if (allowedBySize) {
@@ -897,6 +932,13 @@ export default function POSelector({
 
 
 
+  // A shape or size the chosen stone settles, shown but not asked for.
+  const stoneFact = (text: string, name: string) => (
+    <div className={`icon-select-fixed${text ? '' : ' po-stone-fact-empty'}`} role="textbox" aria-readonly="true" aria-label={name}>
+      <span>{text || `Set by the ${lowerLabel}`}</span>
+    </div>
+  );
+
   const colorField = (
     <div>
       <label className="po-label">{label}{plural(names.color, pickColorIds.length)}</label>
@@ -969,10 +1011,10 @@ export default function POSelector({
               </div>
             </div>
           )}
-          {!allowedBySize && !colorHidden && colorField}
+          {(!allowedBySize || stoneFirst) && !colorHidden && colorField}
           {!sizeGrid && categoryId !== GLASS_PEARLS_CATEGORY_ID && !shapeHidden && <div>
             <label className="po-label">{shapeLabel}</label>
-            <IconSelect
+            {stoneSizesFixed ? stoneFact(shapes.filter((s) => pickShapeIds.includes(s.id)).map((s) => s.name).join(', '), shapeLabel) : <IconSelect
               categoryId={categoryId}
               multiple
               options={shapeOptions}
@@ -987,14 +1029,14 @@ export default function POSelector({
               usualIds={usual.shapeIds}
               recentIds={usual.recent.shapeIds}
               otherLabel={pickSizeIdxs.length ? `Not in ${pickSizeIdxs.length === 1 ? 'this size' : 'these sizes'} — picking one changes the size` : `Not in the chosen ${lowerLabel.toLowerCase()}`}
-              disabledIds={swapNext.shape ? [] : incompatibleShapes}
+              disabledIds={swapNext.shape || stoneFirst ? [] : incompatibleShapes}
               disabledReason={NO_SHARED_SIZE_REASON}
               disabledNote={NO_SHARED_SIZE_NOTE}
-            />
+            />}
           </div>}
           {!sizeGrid && !sizeHidden && !tableMode && <div>
             <label className="po-label">{sizeLabel}{plural(names.size, pickSizeIdxs.length)}{/mm/i.test(sizeLabel) ? '' : ' (mm)'}{swiss && <span className="po-label-note"> · weight of 1000 pcs</span>}</label>
-            <IconSelect
+            {stoneSizesFixed ? stoneFact(pickSizeIdxs.map((i) => `${sizeGroups[i]?.sizeMm} mm`).join(', '), sizeLabel) : <IconSelect
               categoryId={categoryId}
               multiple
               optionKind="size"
@@ -1014,14 +1056,14 @@ export default function POSelector({
                   ? 'Size'
                   : `Choose ${sizeLabel.toLowerCase()}${names.size ? '' : '(s)'}`
               }
-            />
+            />}
             {tableOffered && (
               <button type="button" className="po-size-entry-switch" onClick={() => { chooseSizeTable(true); setPickSizeIdxs([]); }}>
                 Type quantities in a {sizeLabel.toLowerCase()} table
               </button>
             )}
           </div>}
-          {allowedBySize && !colorHidden && colorField}
+          {allowedBySize && !stoneFirst && !colorHidden && colorField}
           {!sizeGrid && caratRows.length > 0 && (
             <div>
               <label className="po-label" htmlFor="po-new-carats">Weight (ct){multiCarat ? ' per size' : ''}</label>
