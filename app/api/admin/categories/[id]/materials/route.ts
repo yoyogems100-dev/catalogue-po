@@ -41,6 +41,12 @@ async function sizeOfOwnedShape(categoryId: number, sizeId: number) {
   return !!data;
 }
 
+/** Any size this category offers, its own or a shared one (Lab Grown Stones' Oval 10x12). */
+async function sizeOfCategory(categoryId: number, sizeId: number) {
+  const { data } = await supabaseAdmin.from('category_shape_sizes').select('shape_size_id').eq('category_id', categoryId).eq('shape_size_id', sizeId).maybeSingle();
+  return !!data;
+}
+
 async function orderCount(column: 'color_id' | 'shape_id' | 'shape_size_id', ids: number[]) {
   if (!ids.length) return 0;
   const { count } = await supabaseAdmin.from('order_items').select('id', { count: 'exact', head: true }).in(column, ids);
@@ -149,7 +155,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     case 'set_availability': {
       // Tick or untick one material for one shape/size.
       const colorId = Number(body.colorId);
-      if (!(await sizeOfOwnedShape(categoryId, id)) || !(await ownedColor(categoryId, colorId))) return fail('Not part of this category.', 404);
+      if (!(await sizeOfCategory(categoryId, id)) || !(await ownedColor(categoryId, colorId))) return fail('Not part of this category.', 404);
       const row = { category_id: categoryId, shape_size_id: id, color_id: colorId };
       const { error } = body.on
         ? await supabaseAdmin.from('category_size_colors').upsert(row, { onConflict: 'category_id,shape_size_id,color_id', ignoreDuplicates: true })

@@ -7,6 +7,7 @@ import { lineInrPrice, type CategoryPricing } from '@/lib/pricing-calc';
 import { specialCategory } from '@/lib/order-specs';
 import { priceUnitLabel } from '@/lib/price-unit';
 import type { PhotoGroup } from '@/lib/photo-groups';
+import { allowedColorsOf, STONE_FIRST_CATEGORY_ID } from '@/lib/faceted-picker';
 
 export type SheetPhoto = {
   id: number;
@@ -40,6 +41,10 @@ function offer<T extends { id: number }>(all: T[], taggedIds: number[]): { optio
   return { options, fixed: options.length === 1 ? options[0] : null };
 }
 
+/** photos.notes on a lab certificate, filed as one of the stone's views. */
+const CERTIFICATE_NOTE = 'Certificate';
+const isCertificate = (photo: SheetPhoto) => photo.notes?.trim() === CERTIFICATE_NOTE;
+
 export default function ProductSheet({
   categoryId,
   categoryName,
@@ -51,6 +56,7 @@ export default function ProductSheet({
   pricing,
   priceUnit,
   optionLabel,
+  sizeColors,
   position,
   onClose,
   onStep,
@@ -68,6 +74,8 @@ export default function ProductSheet({
   priceUnit?: string | null;
   /** What "Color" is called in this category ("Material" for Semi Precious Beads). */
   optionLabel?: string | null;
+  /** [shape_size_id, color_id] pairs this category offers; empty means any with any. */
+  sizeColors?: [number, number][];
   /** 1-based position in the filtered grid, for "3 of 18" and the arrows. */
   position?: { index: number; total: number };
   onClose: () => void;
@@ -92,20 +100,31 @@ export default function ProductSheet({
   const [requestType, setRequestType] = useState<RequestType>('Place Order');
   const [added, setAdded] = useState('');
 
-  const shapeOffer = useMemo(() => offer(shapes, lead.shapeIds), [shapes, lead.shapeIds]);
   const colorOffer = useMemo(() => offer(colors, lead.colorIds), [colors, lead.colorIds]);
-
-  const [shapeId, setShapeId] = useState<number | 'all'>(shapeOffer.fixed?.id ?? 'all');
   const [colorId, setColorId] = useState<number | 'all'>(colorOffer.fixed?.id ?? 'all');
+
+  // Lab Grown Stones: the stone is chosen first and brings its own shape and
+  // size. null: not that kind of category; []: no stone chosen yet.
+  const allowed = useMemo(() => allowedColorsOf(sizeColors), [sizeColors]);
+  const stoneFirst = categoryId === STONE_FIRST_CATEGORY_ID && !!allowed;
+  const stoneSizes = useMemo(
+    () => (stoneFirst ? sizes.filter((s) => colorId !== 'all' && allowed?.get(s.id)?.has(colorId)) : null),
+    [stoneFirst, sizes, allowed, colorId]
+  );
+  const shapeOffer = useMemo(
+    () => offer(stoneSizes?.length ? shapes.filter((s) => stoneSizes.some((z) => z.shape_id === s.id)) : shapes, lead.shapeIds),
+    [shapes, lead.shapeIds, stoneSizes]
+  );
+  const [shapeId, setShapeId] = useState<number | 'all'>(shapeOffer.fixed?.id ?? 'all');
 
   // Sizes belong to a shape, so the size list only means anything once a shape
   // is settled; within that, the photo's own tagged sizes win if it has any.
   const sizeOffer = useMemo(() => {
-    const forShape = shapeId === 'all' ? [] : sizes.filter((s) => s.shape_id === shapeId);
+    const forShape = shapeId === 'all' ? [] : (stoneSizes ?? sizes).filter((s) => s.shape_id === shapeId);
     const tagged = forShape.filter((s) => lead.sizeIds.includes(s.id));
     const options = tagged.length > 0 ? tagged : forShape;
     return { options, fixed: options.length === 1 ? options[0] : null };
-  }, [sizes, shapeId, lead.sizeIds]);
+  }, [sizes, stoneSizes, shapeId, lead.sizeIds]);
 
   // Settled up front, not in an effect: an effect doesn't run for the first
   // paint (or a server render), so a sheet whose shape, size and colour were
@@ -123,6 +142,14 @@ export default function ProductSheet({
       return sizeOffer.fixed ? [sizeOffer.fixed.id] : [];
     });
   }, [sizeOffer.options, sizeOffer.fixed]);
+
+  function chooseColor(next: number | 'all') {
+    setColorId(next);
+    if (!stoneFirst) return;
+    const usual = sizes.find((s) => next !== 'all' && allowed?.get(s.id)?.has(next));
+    setShapeId(usual?.shape_id ?? 'all');
+    setSizeIds(usual ? [usual.id] : []);
+  }
 
   const special = specialCategory(categoryId);
   const shape = shapeId === 'all' ? null : shapes.find((s) => s.id === shapeId) || null;
@@ -212,6 +239,26 @@ export default function ProductSheet({
   const activeView = media[active] || media[0];
   const activePhoto = activeView.photo;
 
+  const colorField = (
+    <div className="ps-field">
+      <label>{optionLabel || 'Color'}</label>
+      {colorOffer.fixed ? (
+        <span className="ps-fixed">{colorOffer.fixed.name}</span>
+      ) : (
+        <IconSelect
+          categoryId={categoryId}
+          optionKind="color"
+          options={colorOffer.options}
+          value={colorId}
+          onChange={chooseColor}
+          allLabel={`Select ${(optionLabel || 'Color').toLowerCase()}`}
+          leading="swatch"
+          searchable
+        />
+      )}
+    </div>
+  );
+
   return (
     <dialog
       ref={dialogRef}
@@ -257,7 +304,7 @@ export default function ProductSheet({
             ) : activePhoto.url && !failed.includes(activePhoto.id) ? (
               <img
                 src={activePhoto.url}
-                alt={`${title}${media.length > 1 ? `, view ${active + 1} of ${media.length}` : ''}`}
+                alt={`${title}${isCertificate(activePhoto) ? ' certificate' : ''}${media.length > 1 ? `, view ${active + 1} of ${media.length}` : ''}`}
                 onClick={() => setZoomed((v) => !v)}
                 onError={() => setFailed((ids) => [...ids, activePhoto.id])}
                 style={{ cursor: zoomed ? 'zoom-out' : 'zoom-in' }}
@@ -281,12 +328,13 @@ export default function ProductSheet({
                   type="button"
                   role="tab"
                   aria-selected={i === active}
-                  aria-label={videoUrl ? 'Play video' : `View ${i + 1}`}
+                  aria-label={videoUrl ? 'Play video' : isCertificate(photo) ? 'Certificate' : `View ${i + 1}`}
                   className={i === active ? 'active' : ''}
                   onClick={() => setActive(i)}
                 >
                   {photo.url && <img src={photo.url} alt="" loading="lazy" />}
                   {videoUrl && <span className="ps-thumb-play" aria-hidden="true">▶</span>}
+                  {!videoUrl && isCertificate(photo) && <span className="ps-thumb-cert" aria-hidden="true">Certificate</span>}
                 </button>
               ))}
             </div>
@@ -316,9 +364,13 @@ export default function ProductSheet({
             </div>
           ) : (
             <div className="ps-order">
+              {stoneFirst && colorField}
+
               <div className="ps-field">
                 <label>Shape/Cut</label>
-                {shapeOffer.fixed ? (
+                {stoneFirst && !color ? (
+                  <span className="ps-hint">Set by the stone</span>
+                ) : shapeOffer.fixed ? (
                   <span className="ps-fixed">{shapeOffer.fixed.name}</span>
                 ) : (
                   <IconSelect
@@ -336,8 +388,8 @@ export default function ProductSheet({
 
               <div className="ps-field">
                 <label>Size</label>
-                {shapeId === 'all' ? (
-                  <span className="ps-hint">Pick a shape first</span>
+                {shapeId === 'all' || (stoneFirst && !color) ? (
+                  <span className="ps-hint">{stoneFirst ? 'Set by the stone' : 'Pick a shape first'}</span>
                 ) : sizeOffer.options.length === 0 ? (
                   <span className="ps-hint">No sizes listed for this shape yet</span>
                 ) : sizeOffer.fixed ? (
@@ -357,23 +409,7 @@ export default function ProductSheet({
                 )}
               </div>
 
-              <div className="ps-field">
-                <label>{optionLabel || 'Color'}</label>
-                {colorOffer.fixed ? (
-                  <span className="ps-fixed">{colorOffer.fixed.name}</span>
-                ) : (
-                  <IconSelect
-                    categoryId={categoryId}
-                    optionKind="color"
-                    options={colorOffer.options}
-                    value={colorId}
-                    onChange={setColorId}
-                    allLabel={`Select ${(optionLabel || 'Color').toLowerCase()}`}
-                    leading="swatch"
-                    searchable
-                  />
-                )}
-              </div>
+              {!stoneFirst && colorField}
 
               <div className="ps-field ps-field-qty">
                 <label htmlFor={`ps-qty-${lead.id}`}>Quantity</label>
@@ -418,7 +454,7 @@ export default function ProductSheet({
                 </button>
                 {!canAdd && (
                   <p className="ps-hint">
-                    {!shape ? 'Choose a shape/cut' : pickedSizes.length === 0 ? 'Choose a size' : !color ? 'Choose a colour' : 'Enter a quantity'} to add this.
+                    {stoneFirst && !color ? `Choose a ${(optionLabel || 'colour').toLowerCase()}` : !shape ? 'Choose a shape/cut' : pickedSizes.length === 0 ? 'Choose a size' : !color ? 'Choose a colour' : 'Enter a quantity'} to add this.
                   </p>
                 )}
                 {added && <p className="ps-added" role="status" aria-live="polite">{added}</p>}

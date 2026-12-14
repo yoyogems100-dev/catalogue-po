@@ -142,6 +142,7 @@ export default function CategoryTabs({
           pricing={pricing}
           priceUnit={priceUnit}
           optionLabel={optionLabel}
+          sizeColors={sizeColors}
           exploreDefault={exploreDefault}
           onRaiseOrder={() => setTab('order')}
         />

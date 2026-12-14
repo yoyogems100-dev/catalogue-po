@@ -16,6 +16,7 @@ import { CUTS_PDF_CATEGORIES } from '@/lib/cuts-pdf';
 import { readDrill } from '@/lib/drill-data';
 import ShapeReferenceManager from '@/components/admin/ShapeReferenceManager';
 import { sizeFitsShape } from '@/lib/shape-size-fit';
+import { STONE_FIRST_CATEGORY_ID } from '@/lib/faceted-picker';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import CategoryMaterialsManager from '@/components/admin/CategoryMaterialsManager';
 import { parseExploreFilter } from '@/lib/explore-filter';
@@ -58,7 +59,8 @@ export default async function CategoryAdminPage({ params: paramsPromise, searchP
   if (head?.slug === 'accessories' && !raw) redirect('/admin/accessories');
   const optionLabel: string | null = head?.option_label ?? null;
   const TABS = (optionLabel
-    ? ['overview','photos','materials','pricing','suppliers']
+    // Lab Grown Stones uses the shared shapes, so those stay on their own tab.
+    ? ['overview','photos',...(categoryId===STONE_FIRST_CATEGORY_ID?['shapes']:[]),'materials','pricing','suppliers']
     : ['overview','photos','shapes','colors','pricing','suppliers',...(categoryId===29?['strip-counts']:[])])
     .filter((t) => ADMIN_PRICING_ENABLED || t !== 'pricing');
   const tab = TABS.includes(raw) ? raw : (optionLabel && ['shapes','colors','color-chart','specifications'].includes(raw) ? 'materials' : (LEGACY_TABS[raw] || 'overview'));

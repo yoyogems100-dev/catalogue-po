@@ -1455,6 +1455,7 @@ tr.has-matches > td { border-bottom: 0; }
 .icon-select-trigger:disabled { opacity: 1; color: var(--ink); background: #f4f2ec; cursor: default; }
 .size-chart-download { display: inline-flex; align-items: center; margin: 12px 0; min-height: 44px; font-size: 13px; }
 
+.icon-select-fixed.po-stone-fact-empty { color:#756e5c; }
 .icon-select-fixed { display:flex; align-items:center; gap:10px; min-height:46px; padding:10px 16px; border:1px solid #dedee1; border-radius:8px; background:#f7f6f2; color:#12233f; }
 .po-cart-card .po-item-main { display:flex; align-items:center; gap:12px; }
 .po-item-details { min-width:0; flex:1; }
@@ -2588,6 +2589,7 @@ tr.has-matches > td { border-bottom: 0; }
 .ps-thumbs button.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .ps-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ps-thumb-play { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(18, 35, 63, 0.38); color: #fff; font-size: 16px; }
+.ps-thumb-cert { position: absolute; inset: auto 0 0; padding: 2px 0; background: rgba(18, 35, 63, 0.78); color: #fff; font-size: 9px; line-height: 1.2; text-align: center; }
 .ps-info { padding: 12px 14px 24px; }
 .ps-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .ps-chip {

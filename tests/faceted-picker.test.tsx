@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allowedColorsOf, facetAvailability, pickedSizeRows, sizeGroupsOf } from '../lib/faceted-picker';
+import { allowedColorsOf, facetAvailability, pickedSizeRows, sizeGroupsOf, stoneChoices, stoneDefaults } from '../lib/faceted-picker';
 import { referencePhotos } from '../lib/order-reference-photos';
 
 // Round 5, 7 · Heart 6x6 · Cushion 6x6, 8x8 (6x6 and 6 are one size: lib/size-label)
@@ -63,4 +63,26 @@ test('a round 6 and a square-sided 6x6 are one size in the list', () => {
   const g = sizeGroupsOf([{ id: 1, shapeId: ROUND, sizeMm: '6.00' }, { id: 2, shapeId: CUSHION, sizeMm: '6x6' }, { id: 3, shapeId: CUSHION, sizeMm: '6.0' }]);
   assert.equal(g.length, 1);
   assert.deepEqual(g[0].rows.map((r) => r.id), [1, 2, 3]);
+});
+
+test('stone first: a picked stone brings its own shape and size', () => {
+  // Oval 10x12 (1) and 9x11 (2), Cushion Elongated 8x10 (3), Oval 8x10 (4)
+  const groups = sizeGroupsOf([
+    { id: 1, shapeId: 66, sizeMm: '10x12' }, { id: 2, shapeId: 66, sizeMm: '9x11' },
+    { id: 3, shapeId: 49, sizeMm: '8x10' }, { id: 4, shapeId: 66, sizeMm: '8x10' }
+  ]);
+  const [RUBY, BLUE, YELLOW, NONE] = [515, 517, 521, 999];
+  const allowed = allowedColorsOf([[1, RUBY], [3, BLUE], [2, YELLOW], [1, YELLOW]]);
+  const mm = (idxs: number[]) => idxs.map((i) => groups[i].sizeMm);
+
+  const ruby = stoneDefaults(groups, allowed, [RUBY]);
+  assert.deepEqual([ruby.shapeIds, mm(ruby.sizeIdxs)], [[66], ['10x12']]);
+  const both = stoneDefaults(groups, allowed, [RUBY, BLUE]);
+  assert.deepEqual([both.shapeIds, mm(both.sizeIdxs)], [[66, 49], ['10x12', '8x10']]);
+  assert.deepEqual(stoneDefaults(groups, allowed, []), { shapeIds: [], sizeIdxs: [] });
+  assert.deepEqual(stoneDefaults(groups, allowed, [NONE]), { shapeIds: [], sizeIdxs: [] });
+
+  // A stone held in two sizes starts on the first and offers both.
+  assert.deepEqual(mm(stoneDefaults(groups, allowed, [YELLOW]).sizeIdxs), ['9x11']);
+  assert.deepEqual(mm(stoneChoices(groups, allowed, [YELLOW], [66]).sizeIdxs), ['9x11', '10x12']);
 });
