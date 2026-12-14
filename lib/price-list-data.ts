@@ -3,6 +3,7 @@ import { getSettings } from '@/lib/settings';
 import { getPdfLogoDataUrl } from '@/lib/pdf/brand';
 import { priceColumns, groupsInScope, showShapeHeadings, withoutCategoryPrefix } from '@/lib/price-columns';
 import { customerListEntries } from '@/lib/customer-prices';
+import { loadColorChart } from '@/lib/price-color-chart';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { compareSizes } from '@/lib/price-filter';
 import type { PriceListData, PriceListShapeSection } from '@/lib/pdf/PriceListPdfDocument';
@@ -145,7 +146,8 @@ export async function loadStandardPriceList(
       contactWhatsapp: settings.whatsapp_number || null,
       contactLocation: settings.location || null,
       customerName: opts.customerName || null,
-      date: opts.date || null
+      date: opts.date || null,
+      colorChart: sections.length ? await loadColorChart(categoryId) : null
     }
   };
 }

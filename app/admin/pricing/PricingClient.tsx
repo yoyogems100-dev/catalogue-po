@@ -10,6 +10,8 @@ import GSeriesPricing from '@/components/admin/GSeriesPricing';
 import { categoryIconUrl } from '@/lib/category-icons';
 import { DEFAULT_PRICE_UNIT, PRICE_UNIT_PRESETS, PRICE_UNIT_MAX, priceUnitLabel } from '@/lib/price-unit';
 import { QUANTITY_LABEL_MAX, QUANTITY_UNIT_MAX } from '@/lib/quantity-field';
+import PriceFormulaPanel from '@/components/admin/PriceFormulaPanel';
+import { rupeePrice, type PriceFormula } from '@/lib/price-formula';
 import { formatPrice, rmbToInr, type PriceCurrency } from '@/lib/price-currency';
 
 type Category = { id: number; name: string; slug: string | null };
@@ -48,6 +50,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
   // RMB pricing: this category's currency and the saved RMB -> ₹ multiplier.
   const [currency, setCurrency] = useState<PriceCurrency>('INR');
   const [multiplier, setMultiplier] = useState(16);
+  const [formula, setFormula] = useState<PriceFormula | null>(null);
   const [multInput, setMultInput] = useState('16');
   const [savingCurrency, setSavingCurrency] = useState(false);
   // Search: price column / colour name, and a size.
@@ -85,6 +88,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         setColumns(data.columns || []);
         setPrices((data.prices || []).map((p: any) => ({ ...p, priceInr: p.priceInr === null ? null : Number(p.priceInr), priceRmb: p.priceRmb === null || p.priceRmb === undefined ? null : Number(p.priceRmb) })));
         setCurrency(data.currency === 'RMB' ? 'RMB' : 'INR');
+        setFormula(data.formula || null);
         if (data.multiplier) { setMultiplier(Number(data.multiplier)); setMultInput(String(data.multiplier)); }
         setActiveShapeId(data.shapes?.[0]?.id ?? null);
         const q = { label: data.quantityField?.label || '', defaultQty: data.quantityField?.defaultQty ? String(data.quantityField.defaultQty) : '', unit: data.quantityField?.unit || '', weightUnit: data.quantityField?.weightUnit === 'ct' ? 'ct' : 'g' };
@@ -256,6 +260,20 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
     finally { setSavingCurrency(false); }
   }
 
+  async function saveFormula(next: PriceFormula | null): Promise<string | null> {
+    try {
+      const res = await fetch('/api/pricing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category_id: categoryId, formula: next }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return body.error || 'The calculation could not be saved. Please retry.';
+      const saved: PriceFormula | null = body.formula;
+      setFormula(saved);
+      const sizeOf = new Map(sizes.map((s) => [s.id, s.sizeMm]));
+      setPrices((cur) => cur.map((p) => (p.priceRmb != null ? { ...p, priceInr: rupeePrice(p.priceRmb, sizeOf.get(p.shapeSizeId) || '', saved, multiplier) } : p)));
+      setToast('Saved. The rupee prices are updated.');
+      return null;
+    } catch { return 'The calculation could not be saved. Please retry.'; }
+  }
+
   async function switchCurrency(next: PriceCurrency) {
     if (!categoryId || next === currency) return;
     const msg = next === 'RMB'
@@ -268,6 +286,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'Could not switch currency.');
       setCurrency(next);
+      setFormula(null);
       if (next === 'RMB') setPrices((cur) => cur.map((p) => ({ ...p, priceRmb: p.priceInr == null ? null : Math.round((p.priceInr / multiplier) * 10000) / 10000 })));
       setToast(next === 'RMB' ? 'Now priced in RMB.' : 'Now priced in rupees.');
     } catch (e) { setToast((e as Error).message); }
@@ -281,7 +300,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
     if (value !== '' && (!Number.isFinite(typed!) || typed! < 0)) { setToast('Enter a valid non-negative price.'); return; }
     if (typed === (rmb ? rmbAt(shapeSizeId, groupId) : priceAt(shapeSizeId, groupId))) return;
     // In an RMB category the typed number is RMB; rupees follow from it.
-    const priceInr = typed === null ? null : rmb ? rmbToInr(typed, multiplier) : typed;
+    const priceInr = typed === null ? null : rmb ? rupeePrice(typed, sizes.find((s) => s.id === shapeSizeId)?.sizeMm || '', formula, multiplier) : typed;
     setSavingPrice(true);
     try {
 
@@ -468,12 +487,15 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             <option value="INR">₹ Rupees</option>
             <option value="RMB">¥ RMB</option>
           </select>
+          {!(rmb && formula) && <>
           <label htmlFor="rmb-multiplier">¥1 =</label>
           <span className="currency-mult">₹<input id="rmb-multiplier" inputMode="decimal" value={multInput} onChange={(e) => setMultInput(e.target.value.replace(/[^\d.]/g, ''))} disabled={savingCurrency} /></span>
           <button type="button" className="btn-ghost" onClick={saveMultiplier} disabled={savingCurrency || multInput.trim() === '' || Number(multInput) === multiplier}>{savingCurrency ? 'Saving…' : 'Save'}</button>
-          <span className="price-unit-hint">{rmb ? `Type RMB prices; each shows its rupee price (× ${multiplier}) underneath.` : 'Categories priced in RMB use this multiplier for rupee prices.'}</span>
+          </>}
+          <span className="price-unit-hint">{rmb && formula ? 'Type the RMB cost; the selling price in rupees shows underneath.' : rmb ? `Type RMB prices; each shows its rupee price (× ${multiplier}) underneath.` : 'Categories priced in RMB use this multiplier for rupee prices.'}</span>
         </div>
       )}
+      {categoryId && rmb && !loading && !isCustomer && <PriceFormulaPanel key={categoryId} formula={formula} multiplier={multiplier} onSave={saveFormula} />}
       <div className="price-unit-row">
         <label htmlFor="price-unit">Price per</label>
         <select
