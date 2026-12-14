@@ -4547,3 +4547,25 @@ tr.line-picked > td { background: #fdf6e3; }
 }
 .price-list-round { display: flex; flex-direction: column; gap: 5px; margin: 12px 0 0; font-size: 12px; font-weight: 500; color: var(--gold); text-transform: uppercase; letter-spacing: .4px; }
 .price-list-round select { min-height: 44px; padding: 8px 10px; font-size: 15px; text-transform: none; letter-spacing: 0; border: 1px solid #d8d5cb; border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
+
+/* Pricing: an RMB category's own price calculation. */
+.price-formula { margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--line, #e4ddc9); border-radius: 10px; background: #fff; }
+.price-formula-start { margin: 0 0 14px; }
+.price-formula-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.price-formula-line label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 14px; letter-spacing: 0; text-transform: none; color: inherit; font-weight: 400; }
+.price-formula .price-formula-line input { flex: none; width: 68px !important; min-height: 36px; padding: 5px 8px; }
+.price-formula-try { margin: 4px 0 12px; }
+.price-formula .price-formula-try input { width: 78px !important; }
+.price-formula details { margin: 10px 0; }
+.price-formula summary { cursor: pointer; font-size: 14px; padding: 6px 0; }
+.price-formula-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin: 10px 0; }
+.price-formula-rows > div { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.price-formula-line span, .price-formula-rows span { white-space: nowrap; }
+.price-formula .price-formula-rows input { flex: 0 1 58px; width: 58px !important; min-width: 0; min-height: 36px; padding: 5px 6px; }
+.price-formula-rows button { min-width: 32px; min-height: 36px; border: 0; background: none; color: var(--text-dim); font-size: 17px; cursor: pointer; }
+@media (max-width: 600px) {
+  .price-formula-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+  .price-formula-rows > div { gap: 3px; }
+  .price-formula .price-formula-rows input { padding: 5px 4px !important; text-align: center; }
+  .price-formula-rows button { flex: none; width: 24px; min-width: 24px; padding: 0; }
+}
