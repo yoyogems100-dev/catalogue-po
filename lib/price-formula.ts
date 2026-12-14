@@ -1,0 +1,65 @@
+import { rmbToInr } from '@/lib/price-currency';
+
+/**
+ * How an RMB category's rupee price is worked out, when it isn't simply
+ * RMB x the shared multiplier:
+ *
+ *   ((cost in RMB x rate) + carrying cost) + profit %
+ *
+ * Carrying cost goes by the stone's longest side in mm, always taking the
+ * upper size: 3.5x4.5 pays the 5 mm cost, and 3.5 mm the 4 mm cost. A stone
+ * still under the first row once rounded up (3 mm) has none; one past the last
+ * row pays the last row's. Saved per
+ * category in settings.rmb_price_formulas, which buyers can't read.
+ * recompute_rmb_prices() in the database follows the same rules.
+ */
+export type PriceFormula = { rate: number; profit: number; carrying: [number, number][] };
+
+export const PRICE_FORMULAS_KEY = 'rmb_price_formulas';
+
+const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN);
+
+/** A formula typed in admin or read from settings; a sentence when it's wrong. */
+export function parseFormula(v: any): PriceFormula | { error: string } {
+  const rate = num(v?.rate), profit = num(v?.profit);
+  if (!(rate > 0 && rate < 1000)) return { error: 'Enter what ¥1 costs, e.g. 15.5.' };
+  if (!(profit >= 0 && profit <= 1000)) return { error: 'Enter the profit as a percent, e.g. 20.' };
+  const carrying: [number, number][] = [];
+  for (const row of Array.isArray(v?.carrying) ? v.carrying : []) {
+    const mm = num(row?.[0]), cost = num(row?.[1]);
+    if (!(mm > 0 && mm <= 1000) || !(cost >= 0 && cost < 100000)) return { error: 'Each carrying cost needs a size in mm and a cost.' };
+    if (carrying.some(([m]) => m === mm)) return { error: `${mm} mm is in the carrying cost table twice.` };
+    carrying.push([mm, cost]);
+  }
+  if (carrying.length > 200) return { error: 'Keep the carrying cost table under 200 sizes.' };
+  return { rate, profit, carrying: carrying.sort((a, b) => a[0] - b[0]) };
+}
+
+/** Every category's saved formula, from the settings value. */
+export function parseFormulas(value: string | null | undefined): Record<number, PriceFormula> {
+  const out: Record<number, PriceFormula> = {};
+  try {
+    for (const [id, raw] of Object.entries(JSON.parse(value || '{}') || {})) {
+      const f = parseFormula(raw);
+      if (Number(id) > 0 && !('error' in f)) out[Number(id)] = f;
+    }
+  } catch { /* unreadable: no formulas */ }
+  return out;
+}
+
+/** "15x20" -> 20, "7x3x2" -> 7, "4.50" -> 4.5. */
+export function longestSide(sizeMm: string): number {
+  return Math.max(0, ...(sizeMm.match(/\d+(?:\.\d+)?/g) || []).map(Number));
+}
+
+export function carryingCost(sizeMm: string, carrying: [number, number][]): number {
+  const mm = longestSide(sizeMm);
+  if (!carrying.length || Math.ceil(mm) < carrying[0][0]) return 0;
+  return (carrying.find(([row]) => row >= mm) || carrying[carrying.length - 1])[1];
+}
+
+/** The rupee price, kept to 4 decimals; without a formula, RMB x multiplier. */
+export function rupeePrice(rmb: number, sizeMm: string, formula: PriceFormula | null, multiplier: number): number {
+  if (!formula) return rmbToInr(rmb, multiplier);
+  return Math.round((rmb * formula.rate + carryingCost(sizeMm, formula.carrying)) * (1 + formula.profit / 100) * 10000) / 10000;
+}

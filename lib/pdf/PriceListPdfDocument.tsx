@@ -10,6 +10,9 @@ export type PriceListGroup = { id: number; name: string; colors?: string[] };
 export type PriceListRow = { sizeMm: string; prices: Record<number, number | null> }; // groupId -> INR price
 export type PriceListShapeSection = { shapeName: string; rows: PriceListRow[] };
 
+/** One block per photographed shape: each colour's own stone, with its code. */
+export type PriceListColorChart = { shapeName: string; stones: { color: string; image: string }[] }[];
+
 export type PriceListData = {
   categoryName: string;
   generatedAt: string;
@@ -30,6 +33,8 @@ export type PriceListData = {
   customerName?: string | null;
   /** The date to print (YYYY-MM-DD); else the day it was generated. */
   date?: string | null;
+  /** Printed as a last page of reference photos. */
+  colorChart?: PriceListColorChart | null;
 };
 
 // Helvetica has no Rupee sign (U+20B9), so the sign alone is set in Geist --
@@ -80,6 +85,10 @@ const styles = StyleSheet.create({
   priceSign: { fontFamily: SIGN_FONT, fontSize: 7 },
   dash: { fontSize: 7.5, color: '#c9c2ac', textAlign: 'center' },
   comment: { marginTop: 18, fontSize: 9.5, color: '#756e5c' },
+  chartGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  chartCell: { width: `${100 / 12}%`, alignItems: 'center', marginBottom: 5 },
+  chartStone: { width: 44, height: 44, borderRadius: 22 },
+  chartCode: { fontSize: 6.5, color: '#12233F', fontFamily: 'Helvetica-Bold', marginTop: 2 },
   footer: {
     position: 'absolute', bottom: 20, left: 32, right: 32, fontSize: 7.5, color: '#756e5c',
     textAlign: 'center', borderTopWidth: 1, borderTopColor: '#e4ddc9', borderTopStyle: 'solid', paddingTop: 6
@@ -116,6 +125,66 @@ function chunkRows(rows: PriceListRow[], first = ROWS_PER_PAGE): PriceListRow[][
   return chunks;
 }
 
+// A one-price list this long (YOTCF: 442 sizes) ran to dozens of pages with a
+// size and a price per line, so it prints several size/price pairs side by
+// side, read down each column and then across. Shorter lists keep the plain table.
+export const PAIRS_FROM_ROWS = 80;
+const PAIRS_PER_LINE = 5;
+
+export function pairLines(rows: PriceListRow[], perLine = PAIRS_PER_LINE): (PriceListRow | null)[][] {
+  const height = Math.ceil(rows.length / perLine);
+  return Array.from({ length: height }, (_, r) => Array.from({ length: perLine }, (_, c) => rows[c * height + r] ?? null));
+}
+
+function Masthead({ data, title }: { data: PriceListData; title: string }) {
+  return (
+    <View style={styles.headerRow}>
+      <View style={styles.brandBlock}>
+        {data.logoUrl ? <Image src={data.logoUrl} style={styles.logo} /> : <Text style={styles.docType}>YOYO GEMS</Text>}
+        <Text style={styles.tagline}>{PDF_BRAND_TAGLINE}</Text>
+      </View>
+      <View>
+        <Text style={styles.docType}>{title}</Text>
+        <Text style={styles.docMeta}>
+          {data.date ? printDate(data.date) : `Generated ${new Date(data.generatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function PageFooter({ data }: { data: PriceListData }) {
+  return (
+    <Text style={styles.footer}>
+      {[data.contactLocation, data.contactWhatsapp ? `WhatsApp: ${data.contactWhatsapp}` : null].filter(Boolean).join('   ·   ')}
+      {'\n'}Prices are indicative and subject to change without notice. This is a computer-generated document from YOYO GEMS.
+    </Text>
+  );
+}
+
+function ColorChartPage({ data, chart }: { data: PriceListData; chart: PriceListColorChart }) {
+  return (
+    <Page size="A4" orientation="landscape" style={styles.page}>
+      <PageWatermark landscape />
+      <Masthead data={data} title={`${data.categoryName} Colour Chart`} />
+      {chart.map((section) => (
+        <View key={section.shapeName} wrap={false}>
+          <Text style={[styles.shapeHeading, { marginTop: 4 }]}>{section.shapeName}</Text>
+          <View style={styles.chartGrid}>
+            {section.stones.map((stone) => (
+              <View key={stone.color} style={styles.chartCell}>
+                <Image src={stone.image} style={styles.chartStone} />
+                <Text style={styles.chartCode}>{stone.color}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+      <PageFooter data={data} />
+    </Page>
+  );
+}
+
 /** One category's pages, so several can share one document (the all-categories download). */
 export function PriceListPdfPage({ data }: { data: PriceListData }) {
   // A single price column stretched to 88% of a landscape page put one number
@@ -126,22 +195,14 @@ export function PriceListPdfPage({ data }: { data: PriceListData }) {
   // 0.75) so the column lines up instead of mixing 1, 1.1 and 0.75.
   const sign = CURRENCY_SIGN[data.currency || 'INR'];
   const paise = data.sections.some((sec) => sec.rows.some((r) => Object.values(r.prices).some((v) => v !== null && !Number.isInteger(v))));
+  const pairs = data.groups.length === 1 && data.sections.reduce((n, sec) => n + sec.rows.length, 0) >= PAIRS_FROM_ROWS;
+  const pairColW = 100 / PAIRS_PER_LINE / 2;
 
   return (
+    <>
       <Page size="A4" orientation="landscape" style={styles.page}>
         <PageWatermark landscape />
-        <View style={styles.headerRow}>
-          <View style={styles.brandBlock}>
-            {data.logoUrl ? <Image src={data.logoUrl} style={styles.logo} /> : <Text style={styles.docType}>YOYO GEMS</Text>}
-            <Text style={styles.tagline}>{PDF_BRAND_TAGLINE}</Text>
-          </View>
-          <View>
-            <Text style={styles.docType}>Price List</Text>
-            <Text style={styles.docMeta}>
-              {data.date ? printDate(data.date) : `Generated ${new Date(data.generatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`}
-            </Text>
-          </View>
-        </View>
+        <Masthead data={data} title="Price List" />
 
         <View style={styles.metaBar}>
           <View>
@@ -180,7 +241,32 @@ export function PriceListPdfPage({ data }: { data: PriceListData }) {
           <Text style={styles.comment}>No prices have been saved for this category yet.</Text>
         )}
 
-        {data.sections.map((section, si) =>
+        {pairs && data.sections.map((section, si) => (
+          <View key={si} wrap={false}>
+            {data.showShapeHeadings !== false && <Text style={styles.shapeHeading}>{section.shapeName}</Text>}
+            <View style={styles.tableHeaderRow}>
+              {Array.from({ length: Math.min(PAIRS_PER_LINE, section.rows.length) }, (_, c) => [
+                <Text key={`s${c}`} style={[styles.tableHeaderCell, { width: `${pairColW}%` }]}>Size (mm)</Text>,
+                <Text key={`p${c}`} style={[styles.tableHeaderCell, { width: `${pairColW}%` }]}>{data.groups[0].name}</Text>
+              ])}
+            </View>
+            {pairLines(section.rows).map((line, ri) => (
+              <View key={ri} style={[styles.tableRow, ri % 2 === 1 ? styles.tableRowAlt : {}]}>
+                {line.map((row, c) => {
+                  const price = row?.prices[data.groups[0].id] ?? null;
+                  return [
+                    <Text key={`s${c}`} style={[styles.sizeCell, { width: `${pairColW}%` }]}>{row?.sizeMm || ''}</Text>,
+                    <View key={`p${c}`} style={[styles.priceCell, { width: `${pairColW}%` }]}>
+                      {price === null ? null : <Text style={styles.priceInr}><Text style={styles.priceSign}>{sign}</Text>{money(price, paise)}</Text>}
+                    </View>
+                  ];
+                })}
+              </View>
+            ))}
+          </View>
+        ))}
+
+        {!pairs && data.sections.map((section, si) =>
           chunkRows(section.rows, si === 0 ? FIRST_PAGE_ROWS : ROWS_PER_PAGE).map((rows, ci) => (
             <View key={`${si}-${ci}`} wrap={false}>
               {/* The shape is named once, over the first chunk -- a repeated
@@ -213,11 +299,10 @@ export function PriceListPdfPage({ data }: { data: PriceListData }) {
           ))
         )}
 
-        <Text style={styles.footer}>
-          {[data.contactLocation, data.contactWhatsapp ? `WhatsApp: ${data.contactWhatsapp}` : null].filter(Boolean).join('   ·   ')}
-          {'\n'}Prices are indicative and subject to change without notice. This is a computer-generated document from YOYO GEMS.
-        </Text>
+        <PageFooter data={data} />
       </Page>
+      {data.colorChart ? <ColorChartPage data={data} chart={data.colorChart} /> : null}
+    </>
   );
 }
 

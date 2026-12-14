@@ -5,8 +5,9 @@ import { priceColumns, groupsInScope, withoutCategoryPrefix } from '@/lib/price-
 import { normalizePriceUnit, PRICE_UNIT_MAX } from '@/lib/price-unit';
 import { parseQuantityFields, quantityFieldFor, QUANTITY_FIELDS_SETTING_KEY } from '@/lib/quantity-field';
 import { catalogueChanged } from '@/lib/catalogue-cache';
-import { categoryCurrency, getRmbMultiplier } from '@/lib/price-currency-server';
-import { RMB_MULTIPLIER_KEY, inrToRmb, parseCurrency, parseMultiplier, rmbToInr } from '@/lib/price-currency';
+import { categoryCurrency, getPriceFormulas, getRmbMultiplier, savePriceFormula } from '@/lib/price-currency-server';
+import { RMB_MULTIPLIER_KEY, inrToRmb, parseCurrency, parseMultiplier } from '@/lib/price-currency';
+import { parseFormula, rupeePrice, type PriceFormula } from '@/lib/price-formula';
 
 export async function GET(req: NextRequest) {
   if (!(await isAdminAuthed())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
   ]);
 
   const currency = parseCurrency((category as any)?.price_currency);
-  const multiplier = await getRmbMultiplier();
+  const [multiplier, formulas] = await Promise.all([getRmbMultiplier(), getPriceFormulas()]);
   const shapeIds = (shapes || []).map((s: any) => s.shape_id);
   const { data: sizes } = shapeIds.length
     ? await supabaseAdmin
@@ -51,9 +52,11 @@ export async function GET(req: NextRequest) {
     columns: priceColumns(groupsInScope(groups || [], categoryId), colorsFormatted, groupMembers || [], categoryId)
       .map((c) => ({ ...c, label: withoutCategoryPrefix(c.label, (category as any)?.name) })),
     prices: (prices || []).map((p: any) => ({ shapeId: p.shape_id, shapeSizeId: p.shape_size_id, groupId: p.price_group_id, priceInr: p.price_inr, priceRmb: p.price_rmb })),
-    // RMB categories are typed in RMB; rupees = RMB x multiplier.
+    // RMB categories are typed in RMB; rupees = RMB x multiplier, or the
+    // category's own calculation when it has one.
     currency,
     multiplier,
+    formula: formulas[categoryId] || null,
     // null means "piece" in the column; the UI and the PDFs resolve that
     // through priceUnitLabel() rather than each guessing a default.
     priceUnit: (category as any)?.price_unit ?? null,
@@ -79,11 +82,20 @@ export async function PATCH(req: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }
+  let rupees: number | null = null;
+  if (rmbCategory) {
+    const [multiplier, formulas, { data: size }] = await Promise.all([
+      getRmbMultiplier(), getPriceFormulas(),
+      supabaseAdmin.from('shape_sizes').select('size_mm').eq('id', shape_size_id).maybeSingle()
+    ]);
+    if (!size) return NextResponse.json({ error: 'That size was not found.' }, { status: 400 });
+    rupees = rupeePrice(Number(typed), size.size_mm, formulas[Number(category_id)] || null, multiplier);
+  }
   const { error } = await supabaseAdmin
     .from('shape_size_prices')
     .upsert(
       rmbCategory
-        ? { category_id, shape_id, shape_size_id, price_group_id, price_rmb: Number(typed), price_inr: rmbToInr(Number(typed), await getRmbMultiplier()) }
+        ? { category_id, shape_id, shape_size_id, price_group_id, price_rmb: Number(typed), price_inr: rupees }
         : { category_id, shape_id, shape_size_id, price_group_id, price_inr },
       { onConflict: 'category_id,shape_id,shape_size_id,price_group_id' }
     );
@@ -110,6 +122,9 @@ export async function PUT(req: NextRequest) {
  * RMB pricing controls on Admin > Pricing (POST, beside the price edits).
  *  { multiplier }                    saves "1 RMB = ₹x" and re-derives the rupee
  *                                price of every RMB-priced category.
+ *  { category_id, formula }  saves the category's own calculation (rate,
+ *                                profit %, carrying cost), or null for the
+ *                                plain multiplier, and re-derives its prices.
  *  { category_id, currency } switches a category between rupee and RMB
  *                                pricing. Switching to RMB starts each RMB
  *                                price from the rupee price ÷ multiplier, so
@@ -132,10 +147,24 @@ export async function POST(req: NextRequest) {
   }
 
   const categoryId = Number(body?.category_id);
+  if (categoryId && body?.formula !== undefined) {
+    const formula = body.formula === null ? null : parseFormula(body.formula);
+    if (formula && 'error' in formula) return NextResponse.json({ error: formula.error }, { status: 400 });
+    if ((await categoryCurrency(categoryId)) !== 'RMB') return NextResponse.json({ error: 'Only a category priced in RMB uses a price calculation.' }, { status: 400 });
+    try { await savePriceFormula(categoryId, formula as PriceFormula | null); }
+    catch { return NextResponse.json({ error: 'The calculation could not be saved. Please retry.' }, { status: 500 }); }
+    const { error: rpcError } = await supabaseAdmin.rpc('recompute_rmb_prices');
+    if (rpcError) return NextResponse.json({ error: 'Saved, but the rupee prices could not be updated. Please save again.' }, { status: 500 });
+    return NextResponse.json({ ok: true, formula });
+  }
   const currency = body?.currency;
   if (!categoryId || (currency !== 'INR' && currency !== 'RMB')) {
     return NextResponse.json({ error: 'category_id and currency (INR or RMB) required' }, { status: 400 });
   }
+  // Switching starts from today's rupee prices at the plain multiplier, so a
+  // calculation left from before must not change them afterwards.
+  try { if ((await getPriceFormulas())[categoryId]) await savePriceFormula(categoryId, null); }
+  catch { return NextResponse.json({ error: 'The category could not be switched. Please retry.' }, { status: 500 }); }
   if (currency === 'RMB') {
     const m = await getRmbMultiplier();
     const { data: rows, error: readError } = await supabaseAdmin
