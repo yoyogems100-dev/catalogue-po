@@ -12,9 +12,11 @@ function routeFiles(dir: string): string[] {
 }
 
 // Admin routes that never touch catalogue data, so there's nothing to expire
-// (Tally sync; draft orders, customer discussions and China order tracking, which live in their own tables).
+// (Tally sync; draft orders, customer discussions and China order tracking, which live in their own tables;
+// photos-zip only builds downloads: its POST makes the cuts & colours PDF and writes nothing).
 const NOT_CATALOGUE = ['app/api/admin/tally/', 'app/api/admin/order-drafts/', 'app/api/admin/customers/[id]/discussions/',
-  'app/api/admin/tracking/china/', 'app/api/admin/tracking/links/', 'app/api/admin/tracking/shipments/'];
+  'app/api/admin/tracking/china/', 'app/api/admin/tracking/links/', 'app/api/admin/tracking/shipments/',
+  'app/api/admin/categories/[id]/photos-zip/'];
 
 test('every admin write expires the cached catalogue, so an edit shows on the next load', () => {
   const missing: string[] = [];

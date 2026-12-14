@@ -4,6 +4,68 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { photoUrl } from '@/lib/photos';
 import archiver from 'archiver';
 import { PassThrough, Readable } from 'stream';
+import React from 'react';
+import { renderToBuffer } from '@react-pdf/renderer';
+import { loadOriginalBytes, type PhotoFiles } from '@/lib/photo-files';
+import { parseCutsPdfRequest, groupByCut } from '@/lib/cuts-pdf';
+import { onIvory } from '@/lib/pdf/ivory';
+import { getPdfLogoDataUrl } from '@/lib/pdf/brand';
+import CutsPdfDocument from '@/lib/pdf/CutsPdfDocument';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+const jpegUrl = (bytes: Buffer) => `data:image/jpeg;base64,${bytes.toString('base64')}`;
+
+/**
+ * The "cuts & colours" PDF of the chosen photos, under the cut names and
+ * colour codes the admin sees (and may have corrected) in the download
+ * dialog. Writes nothing. Kept in this route because the Vercel plan limits
+ * how many functions a deployment may have.
+ */
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await isAdminAuthed())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const categoryId = Number((await params).id);
+  const parsed = parseCutsPdfRequest(await req.json().catch(() => null));
+  if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const { items } = parsed;
+
+  const [{ data: category }, { data: rows, error }] = await Promise.all([
+    supabaseAdmin.from('categories').select('name').eq('id', categoryId).single(),
+    supabaseAdmin.from('photos').select('id, category_id, storage_path, original_path, drive_id').eq('category_id', categoryId).in('id', items.map((i) => i.photoId))
+  ]);
+  if (!category) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+  if (error) return NextResponse.json({ error: 'The photos could not be loaded. Please retry.' }, { status: 503 });
+  const photos = new Map((rows || []).map((r) => [r.id, r as PhotoFiles]));
+  if (items.some((i) => !photos.has(i.photoId))) return NextResponse.json({ error: 'Some of these photos have been removed. Refresh and try again.' }, { status: 409 });
+
+  // Vercel caps a response at 4.5 MB, so a long list prints smaller pictures.
+  const size = items.length > 60 ? 300 : 440;
+  const images = new Map<number, { image: string; thumb: string }>();
+  const queue = [...items];
+  let failed = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let item = queue.shift(); item; item = queue.shift()) {
+      try {
+        // The clean original: the PDF carries its own watermark on every page.
+        const image = await onIvory(await loadOriginalBytes(supabaseAdmin, photos.get(item.photoId)!), size);
+        images.set(item.photoId, { image: jpegUrl(image), thumb: jpegUrl(await onIvory(image, 120)) });
+      } catch { failed++; }
+    }
+  }));
+  // Never hand over a PDF that is quietly missing stones.
+  if (failed) return NextResponse.json({ error: `${failed} photo${failed === 1 ? '' : 's'} could not be loaded, so no PDF was made. Please retry.` }, { status: 502 });
+
+  const sections = groupByCut(items).map((g) => ({ cut: g.cut, stones: g.items.map((i) => ({ code: i.code, ...images.get(i.photoId)! })) }));
+  const pdf = await renderToBuffer(React.createElement(CutsPdfDocument, { data: { title: category.name, sections, logoUrl: await getPdfLogoDataUrl() } }) as any);
+  return new NextResponse(new Uint8Array(pdf), {
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="YOYO-GEMS-${category.name.replace(/[^a-z0-9]+/gi, '-')}-Cuts-Colours.pdf"`,
+      'Cache-Control': 'private, no-store'
+    }
+  });
+}
 
 // Zips every photo in a category (cover included) at full quality, named
 // after the category, for a one-click bulk download from the admin.
