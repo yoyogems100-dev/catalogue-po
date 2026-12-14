@@ -10,8 +10,8 @@ export type PriceListGroup = { id: number; name: string; colors?: string[] };
 export type PriceListRow = { sizeMm: string; prices: Record<number, number | null> }; // groupId -> INR price
 export type PriceListShapeSection = { shapeName: string; rows: PriceListRow[] };
 
-/** One block per photographed shape: each colour's own stone, with its code. */
-export type PriceListColorChart = { shapeName: string; stones: { color: string; image: string }[] }[];
+/** Each colour once: a stone in that colour, with its code. */
+export type PriceListColorChart = { color: string; image: string }[];
 
 export type PriceListData = {
   categoryName: string;
@@ -86,9 +86,10 @@ const styles = StyleSheet.create({
   dash: { fontSize: 7.5, color: '#c9c2ac', textAlign: 'center' },
   comment: { marginTop: 18, fontSize: 9.5, color: '#756e5c' },
   chartGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  chartCell: { width: `${100 / 12}%`, alignItems: 'center', marginBottom: 5 },
-  chartStone: { width: 44, height: 44, borderRadius: 22 },
-  chartCode: { fontSize: 6.5, color: '#12233F', fontFamily: 'Helvetica-Bold', marginTop: 2 },
+  chartNote: { fontSize: 9, color: '#3A3F44', marginBottom: 10, lineHeight: 1.35 },
+  chartCell: { width: '12.5%', alignItems: 'center', marginBottom: 10 },
+  chartStone: { width: 88, height: 88, borderRadius: 44 },
+  chartCode: { fontSize: 8.5, color: '#12233F', fontFamily: 'Helvetica-Bold', marginTop: 2 },
   footer: {
     position: 'absolute', bottom: 20, left: 32, right: 32, fontSize: 7.5, color: '#756e5c',
     textAlign: 'center', borderTopWidth: 1, borderTopColor: '#e4ddc9', borderTopStyle: 'solid', paddingTop: 6
@@ -166,20 +167,18 @@ function ColorChartPage({ data, chart }: { data: PriceListData; chart: PriceList
   return (
     <Page size="A4" orientation="landscape" style={styles.page}>
       <PageWatermark landscape />
-      <Masthead data={data} title={`${data.categoryName} Colour Chart`} />
-      {chart.map((section) => (
-        <View key={section.shapeName} wrap={false}>
-          <Text style={[styles.shapeHeading, { marginTop: 4 }]}>{section.shapeName}</Text>
-          <View style={styles.chartGrid}>
-            {section.stones.map((stone) => (
-              <View key={stone.color} style={styles.chartCell}>
-                <Image src={stone.image} style={styles.chartStone} />
-                <Text style={styles.chartCode}>{stone.color}</Text>
-              </View>
-            ))}
+      <Masthead data={data} title={`${data.categoryName} Colour Reference`} />
+      <Text style={styles.chartNote}>
+        Colour reference for all {data.categoryName} shapes{data.sections.length > 1 ? `: ${data.sections.map((section) => section.shapeName).join(', ')}.` : '.'}
+      </Text>
+      <View style={styles.chartGrid}>
+        {chart.map((stone) => (
+          <View key={stone.color} style={styles.chartCell} wrap={false}>
+            <Image src={stone.image} style={styles.chartStone} />
+            <Text style={styles.chartCode}>{stone.color}</Text>
           </View>
-        </View>
-      ))}
+        ))}
+      </View>
       <PageFooter data={data} />
     </Page>
   );
