@@ -10,6 +10,7 @@ import { VOICE_ORDER_OPEN_EVENT } from '@/components/VoiceOrderButton';
 import { useColorButtons, useColorNames } from '@/components/useOrderPreferences';
 import { layoutHomeSections, menuGroups, type HomeSections } from '@/lib/home-sections';
 import { nameMatchScore, nameWordScore } from '@/lib/name-match';
+import { splitWordNumber } from '@/lib/loose-name';
 import { categoryIconUrl } from '@/lib/category-icons';
 import CategoryMenu from '@/components/CategoryMenu';
 import { FOR_YOU_TITLE, MAX_INTERESTS, toggleInterest, withInterests } from '@/lib/customer-interests';
@@ -209,7 +210,9 @@ export default function HomeCatalogue({
       // The name matches inside a word or with a slip ("tcf" finds YOTCF);
       // shapes and colours only from a word's start.
       const { name, rest } = searchIndex.get(c.id)!;
-      return tokens.every((t) => name.some((w) => nameWordScore(t, w) > 0) || rest.some((w) => w.startsWith(t)));
+      // "ruby5" without the space counts as "ruby 5".
+      const hit = (t: string): boolean => name.some((w) => nameWordScore(t, w) > 0) || rest.some((w) => w.startsWith(t)) || (splitWordNumber(t)?.every(hit) ?? false);
+      return tokens.every(hit);
     });
     // A category named for the search comes before one that only carries a
     // matching shape or colour -- a name's start before a near miss; within

@@ -13,6 +13,7 @@ import ReusePicker from '@/components/admin/ReusePicker';
 import { useDragReorder, moveItem } from '@/hooks/useDragReorder';
 import { confirmAction, notify } from '@/components/admin/AdminDialogs';
 import { imageDownload } from '@/lib/image-download';
+import { looseIncludes } from '@/lib/loose-name';
 
 type ColorRow = { id: number; name: string; hex_value: string | null; ref_photo_url?: string | null; owner_category_id?: number | null; admin_code?: string | null };
 type Category = { id: number; num: number; name: string; slug: string | null };
@@ -60,7 +61,7 @@ export default function ColorsClient({
   const [localColors, setLocalColors] = useState(colors);
   useEffect(() => setLocalColors(colors), [colors]);
 
-  const visibleColors = localColors.filter(color => (!scoped || catColors.some(link => link.category_id === categoryFilter && link.color_id === color.id)) && color.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleColors = localColors.filter(color => (!scoped || catColors.some(link => link.category_id === categoryFilter && link.color_id === color.id)) && looseIncludes(color.name, search));
 
   // Bulk select/delete: only ever holds ids currently in view (search/category
   // filtered), so switching the filter can't leave a stale, invisible color

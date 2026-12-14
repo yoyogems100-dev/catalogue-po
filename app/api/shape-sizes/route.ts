@@ -2,6 +2,7 @@ import { isAdminAuthed } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { catalogueChanged } from '@/lib/catalogue-cache';
+import { sameSizeKey } from '@/lib/size-label';
 import { ROUND_SIZE_MESSAGE, sizeFitsShape } from '@/lib/shape-size-fit';
 
 // Accepts either a single size (size_mm [+ weight_ct]) or a bulk list
@@ -28,6 +29,17 @@ export async function POST(req: NextRequest) {
   const { data: shape } = await supabaseAdmin.from('shapes').select('name').eq('id', shape_id).maybeSingle();
   const misfit = rows.find((r) => !sizeFitsShape(shape?.name, r.size_mm));
   if (misfit) return NextResponse.json({ error: `${misfit.size_mm}: ${ROUND_SIZE_MESSAGE}` }, { status: 400 });
+
+  // "3", "3.0" and "3x3" are one size: a second spelling would make a twin.
+  const { data: existing } = await supabaseAdmin.from('shape_sizes').select('size_mm').eq('shape_id', shape_id);
+  const have = new Map((existing || []).map((s: any) => [sameSizeKey(s.size_mm), s.size_mm as string]));
+  const twins: string[] = [];
+  for (const r of rows) {
+    const key = sameSizeKey(r.size_mm), same = have.get(key);
+    if (same !== undefined) twins.push(same === r.size_mm ? same : `${r.size_mm} (listed as ${same})`);
+    else have.set(key, r.size_mm);
+  }
+  if (twins.length) return NextResponse.json({ error: `Already there for this shape: ${twins.join(', ')}. Remove and try again.` }, { status: 400 });
 
   const { data, error } = await supabaseAdmin.from('shape_sizes').insert(rows).select();
   if (error) {

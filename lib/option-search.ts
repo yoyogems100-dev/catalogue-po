@@ -1,10 +1,12 @@
 import { colorFamilyId } from './color-family';
+import { looseIncludes, looseKey } from './loose-name';
 
 // The filter box in the shape/colour dropdowns. Buyers type shorthand and
 // typos -- "m pink", "mpink", "monalsa", "rose" -- and still mean Monalisa
 // Pink, so a plain "name contains the text" test isn't enough. Scores, best
 // first; 0 means leave the option out:
-//   4  the name contains what was typed, as typed
+//   4  the name contains what was typed, spaces and # ignored ("ruby#5",
+//      "ruby 5" and "ruby5" all find Ruby #5)
 //   3  every typed word starts a word of the name ("m pink", "mon pi")
 //   2  run-together starts of the name's words ("mpink", "mp"), a word
 //      inside a joined-up name ("rose" in Creamrose), skipped letters
@@ -46,7 +48,8 @@ function wordScore(q: string, w: string): number {
   if (q.length >= 3 && w.includes(q)) return 2;
   // Letters skipped, as in "wht", "blk", "grn".
   if (q.length >= 3 && q[0] === w[0] && isSubsequence(q, w)) return 2;
-  if (q.length >= 4) {
+  // A number is never a slip: "ruby5" is not Ruby #3.
+  if (q.length >= 4 && !/\d/.test(q)) {
     // Against the whole word, or the start of a longer one ("monalsa" ~ "monalisa").
     if (closeEnough(q, w, 1) || closeEnough(q, w.slice(0, q.length), 1)) return 2;
   }
@@ -68,7 +71,7 @@ export function optionSearchScore(query: string, name: string, color?: { hex?: s
   const q = query.trim().toLowerCase();
   if (!q) return 1;
   const n = name.toLowerCase();
-  if (n.replace(/[x*×]/g, 'x').includes(q.replace(/[x*×]/g, 'x'))) return 4;
+  if (n.replace(/[x*×]/g, 'x').includes(q.replace(/[x*×]/g, 'x')) || looseIncludes(name, q)) return 4;
 
   const nameWords = words(name);
   const typed = words(q).filter((w) => !FILLER.has(w));
@@ -79,7 +82,7 @@ export function optionSearchScore(query: string, name: string, color?: { hex?: s
   for (const t of typed) {
     let best = Math.max(0, ...nameWords.map((w) => wordScore(t, w)));
     if (!best && t.length >= 2 && runTogether(t, nameWords)) best = 2;
-    if (!best && family !== null && t.length >= 3 && colorFamilyId(t) === family) best = 1;
+    if (!best && family !== null && t.length >= 3 && !/\d/.test(t) && colorFamilyId(t) === family) best = 1;
     if (!best) return 0;
     worst = Math.min(worst, best);
   }
@@ -89,9 +92,12 @@ export function optionSearchScore(query: string, name: string, color?: { hex?: s
 /** The options that match, best first, keeping the list's own order within a score. */
 export function searchOptions<T extends { name: string; hex?: string | null }>(options: T[], query: string, isColor: boolean): T[] {
   if (!query.trim()) return options;
+  // The very name typed comes first: "green" is Green before Green Nano.
+  const typed = query.trim().toLowerCase(), key = looseKey(typed);
+  const exact = (name: string) => (name.toLowerCase() === typed ? 2 : key && looseKey(name) === key ? 1 : 0);
   return options
     .map((o, i) => ({ o, i, score: optionSearchScore(query, o.name, isColor ? { hex: o.hex } : undefined) }))
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .sort((a, b) => exact(b.o.name) - exact(a.o.name) || b.score - a.score || a.i - b.i)
     .map((x) => x.o);
 }

@@ -2,6 +2,8 @@
 // "2.00", "1.2-1.8", "3, 3.5, 4", "1x1.5x2". Used by the Moissanite quick
 // order sheet (components/SizeGridComposer).
 
+import { sameSizeKey } from './size-label';
+
 export type QuickSize = { id: number; shape_id: number; size_mm: string; pcs_per_ct?: number | null };
 
 const EPS = 1e-6;
@@ -37,6 +39,15 @@ const sameDims = (a: number[], b: number[]) => {
   return sa.length === sb.length && sa.every((v, i) => Math.abs(v - sb[i]) < EPS);
 };
 
+/** "1.5" and "1.50" are one size listed twice: keep the first, so a range never adds it twice. */
+function oncePerSize<S extends QuickSize>(list: S[]): S[] {
+  const seen = new Set<string>();
+  return list.filter((s) => {
+    const key = `${s.shape_id}:${sameSizeKey(s.size_mm)}`;
+    return !seen.has(key) && !!seen.add(key);
+  });
+}
+
 export function sortSizes<S extends QuickSize>(list: S[]): S[] {
   return [...list].sort((a, b) => {
     const da = sizeDims(a), db = sizeDims(b);
@@ -61,7 +72,7 @@ export function resolveSizes<S extends QuickSize>(shapeSizes: S[], text: string)
       if ('error' in r) return r;
       r.sizes.forEach((s) => found.set(s.id, s));
     }
-    return found.size ? { sizes: sortSizes([...found.values()]) } : { error: 'Type a size' };
+    return found.size ? { sizes: oncePerSize(sortSizes([...found.values()])) } : { error: 'Type a size' };
   }
   const t = text.trim().toLowerCase().replace(/\s*mm\b/g, '');
   if (!t) return { error: 'Type a size' };
@@ -70,10 +81,10 @@ export function resolveSizes<S extends QuickSize>(shapeSizes: S[], text: string)
     const a = dim(range[1]), b = dim(range[2]);
     if (a === null || b === null) return { error: `“${text.trim()}” is not a size` };
     const [lo, hi] = a <= b ? [a, b] : [b, a];
-    const hit = sortSizes(shapeSizes.filter((s) => {
+    const hit = oncePerSize(sortSizes(shapeSizes.filter((s) => {
       const d = sizeDims(s);
       return d.length === 1 && d[0] >= lo - EPS && d[0] <= hi + EPS;
-    }));
+    })));
     return hit.length ? { sizes: hit } : { error: `No sizes from ${lo} to ${hi} mm` };
   }
   const want = dims(t);
@@ -114,12 +125,12 @@ export function suggestSizes<S extends QuickSize>(shapeSizes: S[], text: string,
   const digits = /^\d{2,}$/.test(t) ? t : null;
   // "7x" or "7x5" also suggests 5x7: the same size written the other way round.
   const flipped = /[x×*]/.test(t) ? t.split(/[x×*]/).reverse().join('x') : null;
-  return sortSizes(shapeSizes)
+  return oncePerSize(sortSizes(shapeSizes)
     .filter((s) => {
       const name = s.size_mm.toLowerCase().replace(/\s+/g, '').replace(/[×*]/g, 'x');
       const turned = name.split('x').reverse().join('x');
       return name.startsWith(t) || (flipped !== null && (turned.startsWith(t.replace(/[×*]/g, 'x')) || name === flipped))
         || (digits !== null && /^\d(\.|$)/.test(name) && (name.replace('.', '') + '00').startsWith(digits));
-    })
+    }))
     .slice(0, limit);
 }

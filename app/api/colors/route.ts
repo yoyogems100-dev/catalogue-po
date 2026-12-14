@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { isExistingPhoto } from '@/lib/reuse-options';
 import { catalogueChanged } from '@/lib/catalogue-cache';
-import { createSharedColor } from '@/lib/create-color';
+import { createSharedColor, sameNamedColor } from '@/lib/create-color';
+import { sameNameKey } from '@/lib/loose-name';
 
 export async function POST(req: NextRequest) {
   if (!(await isAdminAuthed())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -29,6 +30,12 @@ export async function PATCH(req: NextRequest) {
   if (name !== undefined) {
     if (!name.trim()) return NextResponse.json({ error: 'Name required' }, { status: 400 });
     updates.name = name.trim();
+    // Renaming into a colour that only differs in spacing would make a twin.
+    const { data: own } = await supabaseAdmin.from('colors').select('name, owner_category_id').eq('id', id).maybeSingle();
+    if (own && own.owner_category_id === null && sameNameKey(own.name) !== sameNameKey(updates.name)) {
+      const same = await sameNamedColor(updates.name, Number(id));
+      if (same) return NextResponse.json({ error: `This colour already exists as "${same.name}".` }, { status: 400 });
+    }
   }
   if (Object.keys(updates).length === 0) return NextResponse.json({ error: 'Nothing to update' }, { status: 400 });
   const { error } = await supabaseAdmin.from('colors').update(updates).eq('id', id);

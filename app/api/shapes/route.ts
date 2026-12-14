@@ -4,6 +4,13 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { THREE_VIEW_KEYS } from '@/lib/three-view';
 import { isExistingPhoto } from '@/lib/reuse-options';
 import { catalogueChanged } from '@/lib/catalogue-cache';
+import { looseLike, sameNameKey } from '@/lib/loose-name';
+
+/** A shared shape whose name differs only in spacing, dashes or capitals. */
+async function twinShape(name: string, exceptId?: number): Promise<string | null> {
+  const { data } = await supabaseAdmin.from('shapes').select('id, name').is('owner_category_id', null).ilike('name', looseLike(name));
+  return (data || []).find((s: any) => s.id !== exceptId && sameNameKey(s.name) === sameNameKey(name))?.name ?? null;
+}
 
 export async function POST(req: NextRequest) {
   if (!(await isAdminAuthed())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -12,6 +19,8 @@ export async function POST(req: NextRequest) {
   if (!name?.trim()) return NextResponse.json({ error: 'Name required' }, { status: 400 });
   // The drawing picked for it when it was added; none means the generic one.
   if (icon_key != null && !THREE_VIEW_KEYS.includes(icon_key)) return NextResponse.json({ error: 'Unknown drawing.' }, { status: 400 });
+  const twin = await twinShape(name);
+  if (twin) return NextResponse.json({ error: `This shape already exists as "${twin}".` }, { status: 400 });
   const { data, error } = await supabaseAdmin.from('shapes').insert({ name: name.trim(), ...(icon_key ? { icon_key } : {}) }).select().single();
   if (error) {
     const message = error.code === '23505' ? 'A shape with this name already exists.' : error.message;
@@ -46,6 +55,9 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json(data);
   }
   if (!name?.trim()) return NextResponse.json({ error: 'Name required' }, { status: 400 });
+  const { data: own } = await supabaseAdmin.from('shapes').select('owner_category_id').eq('id', id).maybeSingle();
+  const twin = own && own.owner_category_id === null ? await twinShape(name, Number(id)) : null;
+  if (twin) return NextResponse.json({ error: `This shape already exists as "${twin}".` }, { status: 400 });
   const { data, error } = await supabaseAdmin.from('shapes').update({ name: name.trim() }).eq('id', id).select().single();
   if (error) {
     const message = error.code === '23505' ? 'A shape with this name already exists.' : error.message;

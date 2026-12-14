@@ -3,6 +3,7 @@
 // next without going back to the catalogue (owner, 2026-10-17).
 import type { CatalogueMap } from './catalogue-map';
 import { nameMatchScore, nameWordScore } from './name-match';
+import { splitWordNumber } from './loose-name';
 
 export type StoneHit = {
   categoryId: number;
@@ -39,10 +40,13 @@ export function searchStones(map: CatalogueMap, query: string, limit = 8): Stone
       if (!color) continue;
       const colorWords = words(color.name);
       let colourMatches = 0;
-      const ok = q.every((t) => {
+      const matches = (t: string): boolean => {
         if (colorWords.some((w) => w.startsWith(t))) { colourMatches++; return true; }
-        return catWords.some((w) => nameWordScore(t, w) > 0);
-      });
+        if (catWords.some((w) => nameWordScore(t, w) > 0)) return true;
+        // "ruby5" without the space.
+        return splitWordNumber(t)?.every(matches) ?? false;
+      };
+      const ok = q.every(matches);
       // A pair needs at least one word of the colour; "nano" alone is the stone.
       if (!ok || !colourMatches) continue;
       const exact = colorWords.join(' ') === q.filter((t) => colorWords.some((w) => w.startsWith(t))).join(' ') ? 2 : 0;

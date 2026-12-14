@@ -7,6 +7,7 @@ import ShapeReferenceImage from '@/components/ShapeReferenceImage';
 import ColorSwatch from '@/components/ColorSwatch';
 import { confirmAction } from '@/components/admin/AdminDialogs';
 import { imageDownload } from '@/lib/image-download';
+import { looseIncludes } from '@/lib/loose-name';
 
 // Semi Precious Beads' own shapes, sizes and materials, in one place: the
 // materials never appear on the shared Colors page, and every name here
@@ -100,7 +101,7 @@ export default function CategoryMaterialsManager({
     return counts;
   }, [ticks]);
   const tickedHere = sizeId === null ? 0 : materials.filter((m) => ticks.has(`${sizeId}:${m.id}`)).length;
-  const visibleMaterials = materials.filter((m) => m.name.toLowerCase().includes(filter.trim().toLowerCase()));
+  const visibleMaterials = materials.filter((m) => looseIncludes(m.name, filter));
   const lower = label.toLowerCase();
 
   return (
