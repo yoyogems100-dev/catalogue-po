@@ -11,13 +11,18 @@ test('the owner’s example: 15x20 oval at ¥17', () => {
 test('carrying cost goes by the longest side', () => {
   assert.equal(longestSide('7x3x2'), 7);
   assert.equal(longestSide('4.50'), 4.5);
-  assert.equal(carryingCost('3.00', yotcf.carrying), 0);
+  assert.equal(carryingCost('3.00', yotcf.carrying), 0.1);
   assert.equal(carryingCost('2.5x3.5', yotcf.carrying), 0.1);
   assert.equal(carryingCost('3.5x4.5', yotcf.carrying), 0.15);
   assert.equal(carryingCost('4.00', yotcf.carrying), 0.1);
   assert.equal(carryingCost('4.25', yotcf.carrying), 0.15);
   assert.equal(carryingCost('20x30', yotcf.carrying), 20);
   assert.equal(carryingCost('20x30', []), 0);
+});
+
+test('rupee prices round up to 2 decimals', () => {
+  assert.equal(rupeePrice(0.046, '1.50', yotcf, 16), 0.98); // ((0.046 x 15.5) + 0.1) x 1.20 = 0.9756
+  assert.equal(rupeePrice(0.3, '3.50', yotcf, 16), 5.7); // exact: no extra paisa
 });
 
 test('without a formula the shared multiplier is used', () => {

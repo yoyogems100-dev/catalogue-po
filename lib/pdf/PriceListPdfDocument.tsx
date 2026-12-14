@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { Document, Page, Text, View, Image, StyleSheet, Font } from '@react-pdf/renderer';
 import { CURRENCY_SIGN, formatPrice, type PriceCurrency } from '../price-currency';
-import { PDF_BRAND_TAGLINE } from './brand';
+import { PDF_BRAND_TAGLINE, PRICE_LIST_STATEMENT } from './brand';
 import { priceUnitLabel } from '../price-unit';
 import { printDate } from '../price-list-options';
 import { PageWatermark } from './PageWatermark';
@@ -90,6 +90,7 @@ const styles = StyleSheet.create({
   chartCell: { width: '12.5%', alignItems: 'center', marginBottom: 10 },
   chartStone: { width: 88, height: 88, borderRadius: 44 },
   chartCode: { fontSize: 8.5, color: '#12233F', fontFamily: 'Helvetica-Bold', marginTop: 2 },
+  statement: { position: 'absolute', bottom: 9, left: 32, right: 32, fontSize: 6.5, color: '#756e5c', textAlign: 'center' },
   footer: {
     position: 'absolute', bottom: 20, left: 32, right: 32, fontSize: 7.5, color: '#756e5c',
     textAlign: 'center', borderTopWidth: 1, borderTopColor: '#e4ddc9', borderTopStyle: 'solid', paddingTop: 6
@@ -98,9 +99,9 @@ const styles = StyleSheet.create({
 
 // Each price carries its sign (₹ or ¥) instead of a "Currency" line in the
 // meta bar -- the owner's call: the sign alone says which it is.
-function money(n: number | null, paise = false) {
+function money(n: number | null, paise = false, currency: PriceCurrency = 'INR') {
   if (n === null) return null;
-  return formatPrice(n, paise);
+  return formatPrice(n, paise, currency);
 }
 
 // Rows a table can hold and still fit on one landscape page beneath the
@@ -158,7 +159,7 @@ function PageFooter({ data }: { data: PriceListData }) {
   return (
     <Text style={styles.footer}>
       {[data.contactLocation, data.contactWhatsapp ? `WhatsApp: ${data.contactWhatsapp}` : null].filter(Boolean).join('   ·   ')}
-      {'\n'}Prices are indicative and subject to change without notice. This is a computer-generated document from YOYO GEMS.
+      {'\n'}Prices are indicative and subject to change without notice.
     </Text>
   );
 }
@@ -167,6 +168,7 @@ function ColorChartPage({ data, chart }: { data: PriceListData; chart: PriceList
   return (
     <Page size="A4" orientation="landscape" style={styles.page}>
       <PageWatermark landscape />
+      <Text style={styles.statement} fixed>{PRICE_LIST_STATEMENT}</Text>
       <Masthead data={data} title={`${data.categoryName} Colour Reference`} />
       <Text style={styles.chartNote}>
         Colour reference for all {data.categoryName} shapes{data.sections.length > 1 ? `: ${data.sections.map((section) => section.shapeName).join(', ')}.` : '.'}
@@ -201,6 +203,7 @@ export function PriceListPdfPage({ data }: { data: PriceListData }) {
     <>
       <Page size="A4" orientation="landscape" style={styles.page}>
         <PageWatermark landscape />
+        <Text style={styles.statement} fixed>{PRICE_LIST_STATEMENT}</Text>
         <Masthead data={data} title="Price List" />
 
         <View style={styles.metaBar}>
@@ -256,7 +259,7 @@ export function PriceListPdfPage({ data }: { data: PriceListData }) {
                   return [
                     <Text key={`s${c}`} style={[styles.sizeCell, { width: `${pairColW}%` }]}>{row?.sizeMm || ''}</Text>,
                     <View key={`p${c}`} style={[styles.priceCell, { width: `${pairColW}%` }]}>
-                      {price === null ? null : <Text style={styles.priceInr}><Text style={styles.priceSign}>{sign}</Text>{money(price, paise)}</Text>}
+                      {price === null ? null : <Text style={styles.priceInr}><Text style={styles.priceSign}>{sign}</Text>{money(price, paise, data.currency)}</Text>}
                     </View>
                   ];
                 })}
@@ -287,7 +290,7 @@ export function PriceListPdfPage({ data }: { data: PriceListData }) {
                         {price === null ? (
                           <Text style={styles.dash}>--</Text>
                         ) : (
-                          <Text style={styles.priceInr}><Text style={styles.priceSign}>{sign}</Text>{money(price, paise)}</Text>
+                          <Text style={styles.priceInr}><Text style={styles.priceSign}>{sign}</Text>{money(price, paise, data.currency)}</Text>
                         )}
                       </View>
                     );

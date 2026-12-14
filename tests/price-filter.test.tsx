@@ -37,9 +37,11 @@ test('price columns: category name dropped from labels', async () => {
 
 test('price currency: RMB to rupees and print format', async () => {
   const { rmbToInr, formatPrice, parseMultiplier } = await import('../lib/price-currency');
-  assert.equal(rmbToInr(0.011, 16), 0.176);
+  assert.equal(rmbToInr(0.011, 16), 0.18);
   assert.equal(rmbToInr(2.85, 16), 45.6);
-  assert.equal(formatPrice(0.0023), '0.0023');
+  assert.equal(formatPrice(0.0023, false, 'RMB'), '0.0023');
+  assert.equal(formatPrice(0.8556), '0.86');
+  assert.equal(formatPrice(334.2, true), '334.20');
   assert.equal(formatPrice(1.1, true), '1.10');
   assert.equal(parseMultiplier(' 16 '), 16);
   assert.equal(parseMultiplier('0'), null);

@@ -23,9 +23,15 @@ export function parseMultiplier(v: unknown): number | null {
   return Number.isFinite(n) && n > 0 && n < 1000 ? n : null;
 }
 
-/** RMB -> rupees, kept to 4 decimals (small stones cost fractions of a rupee). */
+/** Rupee prices have at most 2 decimals, always rounded up: 0.8556 -> 0.86. */
+export function roundUpPaise(inr: number): number {
+  // Trimmed first, so 334.2 held as 334.20000000000005 doesn't gain a paisa.
+  return Math.ceil(Number((inr * 100).toFixed(6))) / 100;
+}
+
+/** RMB -> rupees. */
 export function rmbToInr(rmb: number, multiplier: number): number {
-  return Math.round(rmb * multiplier * 10000) / 10000;
+  return roundUpPaise(rmb * multiplier);
 }
 
 /** Rupees -> RMB, for a category switched from rupee to RMB pricing. */
@@ -34,13 +40,13 @@ export function inrToRmb(inr: number, multiplier: number): number {
 }
 
 /**
- * A price for print: up to 2 decimals from 1 up, up to 4 below 1 (RMB and
- * rupee prices of small stones run to fractions), and 2 decimals throughout
- * when `paise` says the table has any fractional price, so columns line up.
+ * A price for print. Rupees: at most 2 decimals, rounded up. RMB is the
+ * supplier's own cost, so below 1 it keeps up to 4 decimals. 2 decimals
+ * throughout when `paise` says the table has any fractional price, so columns line up.
  */
-export function formatPrice(n: number, paise = false): string {
-  const small = Math.abs(n) < 1 && !Number.isInteger(n);
-  return n.toLocaleString('en-IN', {
+export function formatPrice(n: number, paise = false, currency: PriceCurrency = 'INR'): string {
+  const small = currency === 'RMB' && Math.abs(n) < 1 && !Number.isInteger(n);
+  return (currency === 'INR' ? roundUpPaise(n) : n).toLocaleString('en-IN', {
     minimumFractionDigits: paise ? 2 : 0,
     maximumFractionDigits: small ? 4 : 2
   });
