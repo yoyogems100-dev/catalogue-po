@@ -1,5 +1,5 @@
 import { colorFamilyId } from './color-family';
-import { looseIncludes } from './loose-name';
+import { looseIncludes, looseKey } from './loose-name';
 
 // The filter box in the shape/colour dropdowns. Buyers type shorthand and
 // typos -- "m pink", "mpink", "monalsa", "rose" -- and still mean Monalisa
@@ -92,9 +92,12 @@ export function optionSearchScore(query: string, name: string, color?: { hex?: s
 /** The options that match, best first, keeping the list's own order within a score. */
 export function searchOptions<T extends { name: string; hex?: string | null }>(options: T[], query: string, isColor: boolean): T[] {
   if (!query.trim()) return options;
+  // The very name typed comes first: "green" is Green before Green Nano.
+  const typed = query.trim().toLowerCase(), key = looseKey(typed);
+  const exact = (name: string) => (name.toLowerCase() === typed ? 2 : key && looseKey(name) === key ? 1 : 0);
   return options
     .map((o, i) => ({ o, i, score: optionSearchScore(query, o.name, isColor ? { hex: o.hex } : undefined) }))
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .sort((a, b) => exact(b.o.name) - exact(a.o.name) || b.score - a.score || a.i - b.i)
     .map((x) => x.o);
 }
