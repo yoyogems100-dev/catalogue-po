@@ -12,6 +12,7 @@ import { ColorsWorkspace } from '../../colors/ColorsWorkspace';
 import PricingClient from '../../pricing/PricingClient';
 import PriceListDownloadButton from '@/components/admin/PriceListDownloadButton';
 import { PdfPreviewLink } from '@/components/admin/PdfPreview';
+import { CUTS_PDF_CATEGORIES } from '@/lib/cuts-pdf';
 import { readDrill } from '@/lib/drill-data';
 import ShapeReferenceManager from '@/components/admin/ShapeReferenceManager';
 import { sizeFitsShape } from '@/lib/shape-size-fit';
@@ -194,6 +195,8 @@ export default async function CategoryAdminPage({ params: paramsPromise, searchP
       <div className="category-downloads">
         {ADMIN_PRICING_ENABLED && <PriceListDownloadButton categoryId={categoryId} className="btn-ghost size-chart-download" />}
         {!category.archived_at && <PdfPreviewLink className="btn-ghost size-chart-download" href={`/api/categories/${categoryId}/size-chart`} title="Shape & size chart preview">Download shape &amp; size chart</PdfPreviewLink>}
+        {/* Opens the Photos tab with the download dialog, where codes can be corrected first. */}
+        {CUTS_PDF_CATEGORIES.includes(categoryId) && <Link className="btn-ghost size-chart-download" href={`/admin/categories/${categoryId}?tab=photos&cuts=1`} scroll={false}>Download cuts &amp; colours PDF</Link>}
         {!category.archived_at && <CategoryArchiveToggle id={category.id} name={category.name} archivedAt={null} />}
       </div>
       <nav className="admin-coverage-filters" aria-label="Category workspace">

@@ -13,6 +13,8 @@ import { buildPhotoGroups, groupMemberIds } from '@/lib/photo-groups';
 import PhotoTagPicker, { EMPTY_TAG_SET, tagSetCount, type PhotoTagSet } from '@/components/admin/PhotoTagPicker';
 import { NO_FILTER, isFilterEmpty, matchesFilter, sizeGroupsFor, type ExploreFilter } from '@/lib/explore-filter';
 import { confirmAction, notify } from '@/components/admin/AdminDialogs';
+import CutsPdfButton from '@/components/admin/CutsPdfButton';
+import { CUTS_PDF_CATEGORIES } from '@/lib/cuts-pdf';
 
 type Ref = { id: number; name: string };
 type ColorRef = Ref & { hexValue?: string | null; refPhotoUrl?: string | null };
@@ -869,6 +871,9 @@ export default function CategoryAdminClient({
                 <a className="btn-ghost" style={{ fontSize: 12, marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 }} href={`/api/admin/categories/${categoryId}/photos-zip`}>
                   <DownloadIcon size={14} /> Download all photos
                 </a>
+              )}
+              {galleryPhotos.length > 0 && CUTS_PDF_CATEGORIES.includes(categoryId) && (
+                <CutsPdfButton categoryId={categoryId} photos={galleryPhotos} shapes={linkedShapes} colors={linkedColors} onSaved={(n) => { setToast(`${n} photo${n === 1 ? '' : 's'} updated.`); router.refresh(); }} />
               )}
               <button type="button" className={selectMode ? 'btn' : 'btn-ghost'} style={{ fontSize: 12, marginLeft: galleryPhotos.length > 0 ? 0 : 'auto' }} onClick={toggleSelectMode}>
                 {selectMode ? 'Done selecting' : 'Select'}
