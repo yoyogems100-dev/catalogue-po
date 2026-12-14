@@ -1,4 +1,4 @@
-import { photoUrl } from '@/lib/photos';
+import { photoUrl, photoVideoUrl } from '@/lib/photos';
 import { supabasePublic } from '@/lib/supabase-public';
 import { cachedCatalogue } from '@/lib/catalogue-cache';
 import { holePhotos } from '@/lib/drill-data';
@@ -83,6 +83,7 @@ async function loadCategoryData(slug: string) {
   const photosWithUrl = (photos || []).map((p: any) => ({
     id: p.id,
     url: photoUrl(p, 800),
+    videoUrl: photoVideoUrl(p),
     // Set when this photo is another angle of a grouped stone -- the grid
     // shows one card per group and swipes through the angles inside it.
     parentId: p.parent_photo_id ?? null,
