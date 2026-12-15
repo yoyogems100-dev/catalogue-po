@@ -6,11 +6,20 @@ const nextConfig = {
     // The illustrated G-Series price list prints colour and shape photos.
     '/api/admin/pricing/pdf': ['./public/reference/colors/crushed-ice/*', './public/reference/stones/*', './public/moissanite-shapes/*.png'],
     '/api/categories/*/size-chart': ['./public/moissanite-shapes/*.png', './public/reference/stones/*'],
+    // The order and invoice PDFs print each colour's reference photo.
+    '/api/admin/orders/\\[id\\]/{pdf,invoice}': ['./public/reference/colors/**', './public/pearl-colors/*'],
     // assets/fonts is the watermark typeface. It is read from disk at
     // request time by every route that stores a photo, so without this trace they get ENOENT in
     // production while working perfectly here -- the same failure the PDFKit
     // font trace above exists to prevent.
     '/api/**': ['./node_modules/pdfkit/js/standard-fonts/**', './node_modules/pdfkit/js/data/**', './public/brand/yoyo-gems-pdf-wordmark.png', './assets/fonts/*.ttf']
+  },
+  // Those PDFs read colour photos from public/ by a computed path, which makes
+  // the tracer pack the whole 650 MB folder into them; Vercel then gives them
+  // functions of their own and the deploy goes over the Hobby plan's 12.
+  // Only the folders listed above are kept.
+  outputFileTracingExcludes: {
+    '/api/admin/orders/\\[id\\]/{pdf,invoice}': ['./public/!(reference|pearl-colors|brand)/**', './public/reference/!(colors)/**', './public/*.*']
   },
   // The catalogue used to live at the site root. Bookmarks, WhatsApp links and
   // order PDFs sent before the move still point at those addresses, so they

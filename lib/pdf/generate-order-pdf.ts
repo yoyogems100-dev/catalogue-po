@@ -9,6 +9,7 @@ import { stagesForOrder } from '@/lib/order-stages-server';
 import OrderPdfDocument from './OrderPdfDocument';
 import { getPdfLogoDataUrl } from './brand';
 import { buildPdfItems } from './build-pdf-items';
+import { publicThumbDataUrl } from './image-data-url';
 import { getQuantityFields } from '../quantity-fields-server';
 import { normalizePacketWeights, weighedPackets } from '../packet-weights';
 
@@ -48,7 +49,7 @@ export async function generateOrderPdf(orderId: number, { isInvoice = false }: {
     categoryIds.length ? supabaseAdmin.from('categories').select('id, name').in('id', categoryIds) : Promise.resolve({ data: [] }),
     shapeIds.length ? supabaseAdmin.from('shapes').select('id, name').in('id', shapeIds) : Promise.resolve({ data: [] }),
     sizeIds.length ? supabaseAdmin.from('shape_sizes').select('id, size_mm').in('id', sizeIds) : Promise.resolve({ data: [] }),
-    colorIds.length ? supabaseAdmin.from('colors').select('id, name').in('id', colorIds) : Promise.resolve({ data: [] })
+    colorIds.length ? supabaseAdmin.from('colors').select('id, name, ref_photo_url').in('id', colorIds) : Promise.resolve({ data: [] })
   ]);
 
   const catMap: Record<number, string> = Object.fromEntries((cats || []).map((c: any) => [c.id, c.name]));
@@ -56,8 +57,15 @@ export async function generateOrderPdf(orderId: number, { isInvoice = false }: {
   const sizeMap: Record<number, string> = Object.fromEntries((sizesData || []).map((s: any) => [s.id, s.size_mm]));
   const colorMap: Record<number, string> = Object.fromEntries((colorsData || []).map((c: any) => [c.id, c.name]));
 
+  // The colour's reference photo prints beside its name, so the buyer and the
+  // team see the actual stone colour on paper too. A photo that can't be read
+  // just leaves the name on its own.
+  const colorPhoto: Record<number, string | null> = Object.fromEntries(
+    await Promise.all((colorsData || []).map(async (c: any) => [c.id, await publicThumbDataUrl(c.ref_photo_url, 120)] as const))
+  );
+
   const fieldOf = await getQuantityFields();
-  const pdfItems = buildPdfItems(items || [], { categoryName: catMap, shapeName: shapeMap, sizeMm: sizeMap, colorName: colorMap }, (id) => fieldOf(id).unit);
+  const pdfItems = buildPdfItems(items || [], { categoryName: catMap, shapeName: shapeMap, sizeMm: sizeMap, colorName: colorMap, colorPhoto }, (id) => fieldOf(id).unit);
 
   // Read on its own so a PDF still generates if the column isn't there yet.
   const { data: packetRow } = await supabaseAdmin.from('orders').select('packet_weights').eq('id', orderId).maybeSingle();
