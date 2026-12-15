@@ -11,6 +11,8 @@ export type PdfItem = {
   shapeName: string;
   sizeMm: string;
   colorName: string;
+  /** The colour's reference photo as a JPEG data URL, printed beside its name. */
+  colorPhoto?: string | null;
   quantity: number;
   /** "lines" for Semi Precious Beads; absent means pieces (printed bare, as before). */
   qtyUnit?: string | null;
@@ -89,6 +91,8 @@ const styles = StyleSheet.create({
   },
   grandTotalLabel: { fontSize: 11, color: '#12233F', fontFamily: 'Helvetica-Bold' },
   grandTotalValue: { fontSize: 11, color: '#12233F', fontFamily: 'Helvetica-Bold' },
+  colorCell: { flexDirection: 'row', alignItems: 'flex-start', paddingRight: 4 },
+  colorPhoto: { width: 22, height: 22, marginTop: -4, marginRight: 4, borderRadius: 3 },
   comment: { marginTop: 16, fontSize: 9.5, color: '#3A3F44' },
   packetsTitle: { marginTop: 18, marginBottom: 4, fontSize: 8.5, color: '#9C7A25', fontFamily: 'Helvetica-Bold', letterSpacing: 0.5 },
   packetRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#e4ddc9', borderBottomStyle: 'solid', paddingVertical: 6, paddingHorizontal: 6 },
@@ -184,7 +188,14 @@ export default function OrderPdfDocument({ data }: { data: PdfOrderData }) {
               <Text style={[styles.cell, { width: `${cols.category * 100}%` }]}>{item.categoryName}</Text>
               <Text style={[styles.cell, { width: `${cols.shape * 100}%` }]}>{item.shapeName}{item.orderSpecs ? `\n${specText(item.orderSpecs,item.quantity)}` : ""}{item.note ? `\nNote: ${item.note}` : ""}</Text>
               <Text style={[styles.cell, { width: `${cols.size * 100}%` }]}>{item.sizeMm} mm</Text>
-              <Text style={[styles.cell, { width: `${cols.color * 100}%` }]}>{item.colorName}</Text>
+              {item.colorPhoto ? (
+                <View style={[styles.colorCell, { width: `${cols.color * 100}%` }]}>
+                  <Image src={item.colorPhoto} style={styles.colorPhoto} />
+                  <Text style={[styles.cell, { flex: 1 }]}>{item.colorName}</Text>
+                </View>
+              ) : (
+                <Text style={[styles.cell, { width: `${cols.color * 100}%` }]}>{item.colorName}</Text>
+              )}
               <Text style={[styles.cell, { width: `${cols.qty * 100}%`, textAlign: 'right' }]}>{item.quantity === 0 ? 'To confirm' : `${item.quantity.toLocaleString('en-IN')}${item.qtyUnit ? ` ${item.qtyUnit}` : ''}`}</Text>
               {hasPricing && (
                 <Text style={[styles.cell, { width: `${cols.price * 100}%`, textAlign: 'right' }]}>

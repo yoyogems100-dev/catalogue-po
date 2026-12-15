@@ -14,6 +14,8 @@ export function buildPdfItems(
     shapeName: Record<number, string>;
     sizeMm: Record<number, string>;
     colorName: Record<number, string>;
+    /** JPEG data URLs of colour reference photos, keyed by colour id. */
+    colorPhoto?: Record<number, string | null>;
   },
   qtyUnitOf: (categoryId: number) => string | null = () => null
 ): PdfItem[] {
@@ -22,6 +24,7 @@ export function buildPdfItems(
     shapeName: maps.shapeName[it.shape_id] || '—',
     sizeMm: maps.sizeMm[it.shape_size_id] || it.custom_size || '—',
     colorName: maps.colorName[it.color_id] || '—',
+    colorPhoto: maps.colorPhoto?.[it.color_id] || null,
     orderSpecs: it.order_specs || null,
     note: it.note || null,
     quantity: it.quantity,
