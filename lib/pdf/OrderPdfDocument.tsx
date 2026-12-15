@@ -45,7 +45,9 @@ export type PdfOrderData = {
 };
 
 const styles = StyleSheet.create({
-  page: { padding: 40, fontSize: 10, fontFamily: 'Helvetica', color: '#3A3F44' },
+  // paddingBottom clears the fixed footer (bottom: 30, about 36pt tall), so
+  // the last row on a full page ends above it instead of running under it.
+  page: { padding: 40, paddingBottom: 84, fontSize: 10, fontFamily: 'Helvetica', color: '#3A3F44' },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -183,7 +185,7 @@ export default function OrderPdfDocument({ data }: { data: PdfOrderData }) {
             {hasPricing && <Text style={[styles.tableHeaderCell, { width: `${cols.total * 100}%`, textAlign: 'right' }]}>Total</Text>}
           </View>
           {data.items.map((item, i) => (
-            <View key={i} style={styles.tableRow}>
+            <View key={i} style={styles.tableRow} wrap={false}>
               {showType && <Text style={[styles.cell, { width: `${cols.type * 100}%` }]}>{item.requestType === 'Request Quotation' ? 'RQ' : 'Order'}</Text>}
               <Text style={[styles.cell, { width: `${cols.category * 100}%` }]}>{item.categoryName}</Text>
               <Text style={[styles.cell, { width: `${cols.shape * 100}%` }]}>{item.shapeName}{item.orderSpecs ? `\n${specText(item.orderSpecs,item.quantity)}` : ""}{item.note ? `\nNote: ${item.note}` : ""}</Text>
