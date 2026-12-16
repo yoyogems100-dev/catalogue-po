@@ -16,6 +16,8 @@ import { CUTS_PDF_CATEGORIES } from '@/lib/cuts-pdf';
 import { categoryCatalogues, categoryPhotoPage } from '@/lib/category-catalogues';
 import { readDrill } from '@/lib/drill-data';
 import ShapeReferenceManager from '@/components/admin/ShapeReferenceManager';
+import SizeWeightsEditor from '@/components/admin/SizeWeightsEditor';
+import { weightList } from '@/lib/size-weights';
 import { sizeFitsShape } from '@/lib/shape-size-fit';
 import { STONE_FIRST_CATEGORY_ID } from '@/lib/faceted-picker';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
@@ -128,6 +130,28 @@ export default async function CategoryAdminPage({ params: paramsPromise, searchP
   const linkedColorIds = linkedColors.map((c: any) => c.id);
   const linkedTagIds = linkedTags.map((t: any) => t.id);
   const linkedSizeIds = linkedSizes.map((sz: any) => sz.id);
+
+  // Weights of 1000 pcs per size (Swiss HHW). Read on its own so a database
+  // without the column yet still shows the tab; the card only appears for a
+  // category whose sizes have weights.
+  let weightsPanel: React.ReactNode = null;
+  if (tab === 'shapes') {
+    const { data: weightRows, error: weightError } = await supabaseAdmin.from('category_shape_sizes').select('shape_size_id, weight_options').eq('category_id', categoryId);
+    const weightsBySize = new Map<number, string[]>((weightError ? [] : weightRows || []).map((r: any) => [r.shape_size_id, weightList(r.weight_options)]));
+    if ([...weightsBySize.values()].some((w) => w.length)) {
+      const shape = linkedShapes.length === 1 ? { id: linkedShapes[0].id, name: linkedShapes[0].name } : null;
+      weightsPanel = <SizeWeightsEditor
+        key={categoryId}
+        categoryId={categoryId}
+        shape={shape}
+        rows={linkedSizes
+          .filter((sz: any) => !shape || sz.shape_id === shape.id)
+          .map((sz: any) => ({ id: sz.id, sizeMm: sz.size_mm, weights: weightsBySize.get(sz.id) || [] }))
+          .sort((a: any, b: any) => Number(a.sizeMm) - Number(b.sizeMm))}
+        masterSizes={shape ? allSizes.filter((sz) => sz.shape_id === shape.id) : []}
+      />;
+    }
+  }
 
   let materialsPanel: React.ReactNode = null;
   if (tab === 'materials') {
@@ -246,7 +270,7 @@ export default async function CategoryAdminPage({ params: paramsPromise, searchP
         photos={photosFormatted}
         otherCategories={otherCategories}
         currentCategory={{ id: category.id, name: category.name, slug: category.slug }}
-        shapeReference={tab === 'shapes' ? <ShapeReferenceManager
+        shapeReference={tab === 'shapes' ? <>{weightsPanel}<ShapeReferenceManager
         categoryId={categoryId}
         references={linkedShapes.map((shape: any) => {
           const link = (linkedShapesRaw || []).find((r: any) => r.shape_id === shape.id);
@@ -266,7 +290,7 @@ export default async function CategoryAdminPage({ params: paramsPromise, searchP
             drill: readDrill(link?.drill, link?.ref_photo_url || null),
           };
         })}
-/> : null}
+/></> : null}
         badgeTypes={(category.badge_types || []) as ('shapes' | 'colors' | 'sizes')[]}
         optionLabel={optionLabel}
         exploreDefault={parseExploreFilter((category as any).explore_default_filter)}

@@ -1,6 +1,7 @@
 import {supabaseAdmin} from './supabase-admin';
 import {ANY_CATEGORY_ID} from './cart-storage';
 import {specialCategory,validLineQuantity,gradeSpec,optionSpec,type OrderSpecs} from './order-specs';
+import {normalWeight,weightList} from './size-weights';
 import {parseCategoryQualities,parseShapeQualities,lineQualities,QUALITIES_SETTING_KEY,SHAPE_QUALITIES_SETTING_KEY,TYPES_SETTING_KEY,parseCategoryTypes,typesFor,type CategoryQualities,type ShapeQualities} from './qualities';
 // Canonicalize only the two scoped category configurations before any order writes.
 export async function validateOrderSpecs<T extends {categoryId:number;shapeId:number;sizeId:number|null;colorId:number|null;qty:number;orderSpecs?:OrderSpecs|null}>(items:T[], database:any=supabaseAdmin, options:{allowQtyLater?:boolean}={}):Promise<T[]> {
@@ -71,8 +72,16 @@ export async function validateOrderSpecs<T extends {categoryId:number;shapeId:nu
      if(grade&&!lineQualities(qualities,shapeQualities,item.categoryId,item.shapeId).includes(grade))throw Error('This quality is not offered for this category. Please choose the quality again.');
      const offered=typesFor(types,item.categoryId);
      if(type&&!offered.includes(type))throw Error('This type is not offered for this category. Please choose the type again.');
+     // A weight of 1000 pcs must be one this size is listed in (Swiss HHW).
+     let weight:string|null=null;
+     if(spec.weight!==undefined&&spec.weight!==null&&spec.weight!=='') {
+      weight=normalWeight(spec.weight);
+      const listed=weight&&item.sizeId!==null?await database.from('category_shape_sizes').select('weight_options').eq('category_id',item.categoryId).eq('shape_size_id',item.sizeId).maybeSingle():null;
+      if(listed?.error)throw Error('Could not validate category options. Please retry.');
+      if(!weight||!weightList(listed?.data?.weight_options).includes(weight))throw Error('This weight is not offered for this size. Please choose the weight again.');
+     }
      // A line without a type (Quick Order, voice, paste, admin) is the default: the first type.
-     canonical=optionSpec(grade,type||offered[0])??null;
+     canonical=optionSpec(grade,type||offered[0],weight)??null;
     }
    } else {
     await loadOptions();

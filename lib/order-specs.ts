@@ -1,4 +1,5 @@
 import { qualitiesFor, type CategoryQualities } from './qualities';
+import { weightText } from './size-weights';
 // Stable IDs from the existing YOYO catalogue; names may be edited without changing behavior.
 export const RAINBOW_CATEGORY_ID = 29;
 export const DRILLED_CATEGORY_ID = 20;
@@ -28,17 +29,26 @@ export function caratsFor(pcs: number, pcsPerCt: number): number { return pcs > 
 // in admin (lib/qualities.ts); without that map, the built-in lists apply.
 export function categoryGrades(categoryId: number, qualities?: CategoryQualities | null): string[] { return qualitiesFor(qualities, categoryId); }
 // The same spec carries the line's type (TSP / OSP / Chatam...) for
-// categories that have types; either part may be absent.
-export type GradeSpec = {kind:'grade'; grade?:string; type?:string};
-export function gradeSpec(grade?: string | null, type?: string | null): GradeSpec { return { kind: 'grade', ...(grade ? { grade } : {}), ...(type ? { type } : {}) }; }
-/** gradeSpec, or nothing when neither part is set. */
-export function optionSpec(grade?: string | null, type?: string | null): GradeSpec | undefined { return grade || type ? gradeSpec(grade, type) : undefined; }
+// categories that have types, and the chosen weight of 1000 pcs (gm) for
+// sizes that come in several weights (Swiss HHW, lib/size-weights.ts); any
+// part may be absent.
+export type GradeSpec = {kind:'grade'; grade?:string; type?:string; weight?:string};
+export function gradeSpec(grade?: string | null, type?: string | null, weight?: string | null): GradeSpec { return { kind: 'grade', ...(grade ? { grade } : {}), ...(type ? { type } : {}), ...(weight ? { weight } : {}) }; }
+/** gradeSpec, or nothing when no part is set. */
+export function optionSpec(grade?: string | null, type?: string | null, weight?: string | null): GradeSpec | undefined { return grade || type || weight ? gradeSpec(grade, type, weight) : undefined; }
 export function specGrade(spec?: OrderSpecs | null): string | null { return spec?.kind === 'grade' ? spec.grade || null : null; }
 export function specType(spec?: OrderSpecs | null): string | null { return spec?.kind === 'grade' ? spec.type || null : null; }
+export function specWeight(spec?: OrderSpecs | null): string | null { return spec?.kind === 'grade' ? spec.weight || null : null; }
+/** The spec without its weight -- a weight belongs to one size, so a line moved to another size drops it. */
+export function withoutWeight(spec?: OrderSpecs | null): OrderSpecs | undefined {
+  if (!spec) return undefined;
+  if (spec.kind !== 'grade' || !spec.weight) return spec;
+  return optionSpec(spec.grade, spec.type);
+}
 export function specText(spec?:OrderSpecs|null, quantity?:number):string {
  if(!spec) return '';
  if(spec.kind==='drilled') return 'holes' in spec ? (spec.holes===1?'1 hole':`${spec.holes} holes`) : spec.drill==='half'?'Half drill':'Full drill';
- if(spec.kind==='grade') return [spec.type, spec.grade ? `Quality ${spec.grade}` : ''].filter(Boolean).join(' · ');
+ if(spec.kind==='grade') return [spec.type, spec.grade ? `Quality ${spec.grade}` : '', spec.weight ? weightText(spec.weight) : ''].filter(Boolean).join(' · ');
  if(spec.kind==='carat') return quantity ? `${quantity/spec.pcsPerCt} ct (1ct = ~${spec.pcsPerCt} pcs)` : `1ct = ~${spec.pcsPerCt} pcs`;
  if(spec.packing==='loose') return 'Loose packet';
  return `${spec.colorMode==='default'?'Default colors':`Custom colors: ${spec.colors.map(c=>c.name).join(', ')}`} · ${quantity ? `${quantity/spec.stonesPerStrip} strips × ` : ''}${spec.stonesPerStrip} stones${quantity?'':' per strip'}`;

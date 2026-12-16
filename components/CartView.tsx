@@ -14,7 +14,7 @@ import OrderPhotoPicker from './OrderPhotoPicker';
 import type { PastedLine } from '@/lib/paste-order';
 import { cleanLineNote, LINE_NOTE_MAX } from '@/lib/line-note';
 import WhatsAppIcon from './admin/WhatsAppIcon';
-import { specText, quantityFactor, drilledHoles, gradeSpec ,isRainbowStrip} from '@/lib/order-specs';
+import { specText, quantityFactor, drilledHoles, gradeSpec ,isRainbowStrip, withoutWeight} from '@/lib/order-specs';
 import { photoForHoles, type HoleCount } from '@/lib/drill-data';
 import { CATALOGUE_PRICES_ENABLED, cartLinePrice, type CategoryPricing } from '@/lib/pricing-calc';
 import {
@@ -276,8 +276,11 @@ export default function CartView({ loggedIn = false, whatsappNumber }: {
       for (const colorId of nextColorIds) {
         const color = opts.colors.find((o) => o.id === colorId);
         if (!color) continue;
+        // A weight of 1000 pcs is that size's own (Swiss HHW): another size drops it.
+        const orderSpecs = size.id === item.sizeId ? item.orderSpecs : withoutWeight(item.orderSpecs);
         next = mergeIntoCart(next, {
           ...item,
+          ...(orderSpecs ? { orderSpecs } : { orderSpecs: undefined }),
           id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
           sizeId: size.id,
           sizeMm: size.size_mm,
