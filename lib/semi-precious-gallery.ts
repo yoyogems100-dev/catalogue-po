@@ -1,4 +1,4 @@
-// The logic behind the Semi Precious Beads photo page (/po/semi-precious),
+// The logic behind the Semi Precious Beads photo page (/semiprecious, public),
 // kept apart from the React so it can be tested: which photo stands for each
 // stone in a shape, what a set of filters leaves on screen, how it is grouped,
 // and how the filters ride in the page address so a link reopens the same view.

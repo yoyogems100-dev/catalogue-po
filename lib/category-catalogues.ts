@@ -1,4 +1,5 @@
-// Ready-made catalogue PDFs, shown as downloads on a category's admin page only.
+// Ready-made catalogue PDFs: downloads on a category's admin page, and the
+// buyer copy (with Ask buttons) on its public photo page.
 // The files sit in the public `photos` storage bucket under catalogues/<id>/ and
 // are replaced there when a catalogue is rebuilt; the links here stay the same.
 
@@ -19,8 +20,7 @@ export function categoryCatalogues(categoryId: number): { label: string; href: s
   }));
 }
 
-// Categories with a photos-only page buyers can be sent to (signed-in, no purchase form).
-// The short link; it forwards to /po/semi-precious (next.config.js).
+// Public photo pages (no sign-in).
 const PHOTO_PAGES: Record<number, string> = { 45: '/semiprecious' };
 
 export function categoryPhotoPage(categoryId: number): string | null {

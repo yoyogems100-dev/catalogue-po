@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { DEALS_IN_OPTIONS } from './ProfileCompletionForm';
 import { rememberLogin } from '@/lib/remember-login';
+import { pinRequestUrl } from '@/lib/pin-request';
 
 type Tab = 'login' | 'signup';
 
@@ -105,7 +106,7 @@ export default function LoginForm({ onSuccess, initialTab = 'login', autoFocus =
             // Owner, 2026-12-16: a buyer without a PIN asks for one on WhatsApp.
             <a
               className="login-pin-request"
-              href={`https://wa.me/${pinRequestNumber}?text=${encodeURIComponent(`Hi YOYO GEMS, I don't know my catalogue PIN. Please send me a PIN.${phone.trim() ? ` My WhatsApp number is ${phone.trim()}.` : ''}`)}`}
+              href={pinRequestUrl(phone, pinRequestNumber)}
               target="_blank"
               rel="noopener noreferrer"
             >

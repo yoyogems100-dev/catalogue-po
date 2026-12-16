@@ -4598,7 +4598,7 @@ tr.line-picked > td { background: #fdf6e3; }
 .pdf-audience-error { color: #a3341f; font-size: 13px; margin: 10px 0 0; }
 .aob-for-toggle { margin-bottom: 14px; }
 
-/* Semi Precious Beads photo catalogue (/po/semi-precious): stone patterns to pick, photos only, no purchase form. */
+/* Semi Precious Beads photo catalogue (/semiprecious, public): stone patterns to pick, photos only, no purchase form. */
 .spg { --spg-line: rgba(28,45,80,.12); --spg-line-2: rgba(28,45,80,.22); --spg-dim: #6f6856; --spg-soft: #FBF6EA; --spg-wa: #1d8a4b;
   --spg-shadow: 0 18px 40px -22px rgba(18,35,63,.45); min-height: 100vh; background: var(--ivory); color: #3A3F44; }
 .spg button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
@@ -4753,3 +4753,21 @@ tr.line-picked > td { background: #fdf6e3; }
 .login-pin-request { display: block; margin-top: 14px; text-align: center; font-size: 13.5px; color: #756E5C; text-decoration: none; line-height: 1.4; }
 .login-pin-request strong { color: #1f8f4e; font-weight: 500; }
 .login-pin-request:hover strong { text-decoration: underline; }
+
+/* /semiprecious is public: a way into the full catalogue, and a PIN request. */
+.spg-signin { color: #fff; font-size: 12.5px; font-weight: 500; letter-spacing: .02em; text-decoration: none; padding: 8px 14px; min-height: 36px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; white-space: nowrap; }
+.spg-signin:hover, .spg-signin:focus-visible { background: rgba(255,255,255,.12); border-color: #fff; }
+.spg-access { margin-top: 8px; margin-bottom: 26px; padding: 20px; border-radius: 18px; background: linear-gradient(135deg, #12233F, #1B3A6B); color: #fff; display: grid; gap: 16px; }
+.spg-access h2 { font-family: 'Playfair Display', Georgia, serif; font-size: 21px; line-height: 1.25; margin: 0 0 6px; color: #fff; }
+.spg-access p { margin: 0; font-size: 13.5px; line-height: 1.5; color: rgba(255,255,255,.78); }
+.spg-access-actions { display: grid; gap: 12px; justify-items: start; }
+.spg-access .spg-primary { background: #fff; color: #12233F; text-decoration: none; }
+.spg-pin-link { color: rgba(255,255,255,.85); font-size: 13.5px; text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.spg-pin-link strong { color: #E9D49A; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 760px) {
+  .spg-access { grid-template-columns: 1fr auto; align-items: center; padding: 24px 28px; }
+  .spg-access-actions { justify-items: end; }
+}
+.spg-pdf { display: inline-flex; align-items: center; gap: 7px; margin: 12px 0 0 4px; color: #E9D49A; font-size: 13.5px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }
+.spg-pdf:hover, .spg-pdf:focus-visible { color: #fff; }
+@media (min-width: 560px) { .spg-pdf { margin-left: 16px; } }

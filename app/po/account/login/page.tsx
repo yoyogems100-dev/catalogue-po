@@ -3,6 +3,7 @@ import { getCustomerId } from '@/lib/customer-auth';
 import { getSettings } from '@/lib/settings';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { safeNext } from '@/lib/safe-next';
+import { PIN_REQUEST_WHATSAPP } from '@/lib/pin-request';
 import LoginClient from './LoginClient';
 
 // This is what a browser tab, a bookmark and a shared link all show now that
@@ -35,8 +36,5 @@ export default async function CustomerLoginPage({
     ? buildWhatsAppUrl(settings.whatsapp_number, `Hi YOYO GEMS, I'd like access to your catalogue.`)
     : null;
 
-  const digits = (settings.whatsapp_number || '').replace(/\D/g, '');
-  const whatsappNumber = digits ? (digits.length === 10 ? `91${digits}` : digits) : null;
-
-  return <LoginClient next={next || '/po'} whatsappUrl={waUrl} whatsappNumber={whatsappNumber} />;
+  return <LoginClient next={next || '/po'} whatsappUrl={waUrl} whatsappNumber={PIN_REQUEST_WHATSAPP} />;
 }
