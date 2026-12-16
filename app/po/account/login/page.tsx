@@ -35,5 +35,8 @@ export default async function CustomerLoginPage({
     ? buildWhatsAppUrl(settings.whatsapp_number, `Hi YOYO GEMS, I'd like access to your catalogue.`)
     : null;
 
-  return <LoginClient next={next || '/po'} whatsappUrl={waUrl} />;
+  const digits = (settings.whatsapp_number || '').replace(/\D/g, '');
+  const whatsappNumber = digits ? (digits.length === 10 ? `91${digits}` : digits) : null;
+
+  return <LoginClient next={next || '/po'} whatsappUrl={waUrl} whatsappNumber={whatsappNumber} />;
 }

@@ -10,8 +10,11 @@ type Tab = 'login' | 'signup';
 // Log in is WhatsApp number + a PIN the team sets in admin, and Sign up only
 // sends a request for access, which shows on the admin overview. The owner
 // tells buyers the rest directly, so the form carries no explanations.
-export default function LoginForm({ onSuccess, initialTab = 'login', autoFocus = true }: {
+export default function LoginForm({ onSuccess, initialTab = 'login', autoFocus = true, pinRequestNumber }: {
   onSuccess: () => void;
+  /** WhatsApp number (digits, with country code) for "Don't know your PIN?".
+   *  Left out, the link isn't shown. */
+  pinRequestNumber?: string | null;
   initialTab?: Tab;
   /** Off where the form sits below other content (the cart): focusing it
    *  jumped the page to the bottom and opened the phone keyboard over the list. */
@@ -98,6 +101,17 @@ export default function LoginForm({ onSuccess, initialTab = 'login', autoFocus =
           </div>
           {error && <p className="login-error">{error}</p>}
           <button type="submit" className="btn" style={{ width: '100%' }} disabled={sending}>{sending ? 'Logging in…' : 'Log in'}</button>
+          {pinRequestNumber && (
+            // Owner, 2026-12-16: a buyer without a PIN asks for one on WhatsApp.
+            <a
+              className="login-pin-request"
+              href={`https://wa.me/${pinRequestNumber}?text=${encodeURIComponent(`Hi YOYO GEMS, I don't know my catalogue PIN. Please send me a PIN.${phone.trim() ? ` My WhatsApp number is ${phone.trim()}.` : ''}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Don&rsquo;t know your PIN? <strong>Request PIN on WhatsApp</strong>
+            </a>
+          )}
         </form>
       )}
 

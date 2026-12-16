@@ -18,3 +18,11 @@ export function categoryCatalogues(categoryId: number): { label: string; href: s
     href: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/photos/catalogues/${categoryId}/${encodeURIComponent(c.file)}`,
   }));
 }
+
+// Categories with a photos-only page buyers can be sent to (signed-in, no purchase form).
+// The short link; it forwards to /po/semi-precious (next.config.js).
+const PHOTO_PAGES: Record<number, string> = { 45: '/semiprecious' };
+
+export function categoryPhotoPage(categoryId: number): string | null {
+  return PHOTO_PAGES[categoryId] || null;
+}

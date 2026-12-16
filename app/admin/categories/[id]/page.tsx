@@ -13,7 +13,7 @@ import PricingClient from '../../pricing/PricingClient';
 import PriceListDownloadButton from '@/components/admin/PriceListDownloadButton';
 import { PdfPreviewLink } from '@/components/admin/PdfPreview';
 import { CUTS_PDF_CATEGORIES } from '@/lib/cuts-pdf';
-import { categoryCatalogues } from '@/lib/category-catalogues';
+import { categoryCatalogues, categoryPhotoPage } from '@/lib/category-catalogues';
 import { readDrill } from '@/lib/drill-data';
 import ShapeReferenceManager from '@/components/admin/ShapeReferenceManager';
 import { sizeFitsShape } from '@/lib/shape-size-fit';
@@ -200,6 +200,7 @@ export default async function CategoryAdminPage({ params: paramsPromise, searchP
         {!category.archived_at && <PdfPreviewLink className="btn-ghost size-chart-download" href={`/api/categories/${categoryId}/size-chart`} title="Shape & size chart preview">Download shape &amp; size chart</PdfPreviewLink>}
         {/* Opens the Photos tab with the download dialog, where codes can be corrected first. */}
         {categoryCatalogues(categoryId).map(c => <PdfPreviewLink key={c.href} className="btn-ghost size-chart-download" href={c.href} title={c.label}>{c.label}</PdfPreviewLink>)}
+        {categoryPhotoPage(categoryId) && <a className="btn-ghost size-chart-download" href={categoryPhotoPage(categoryId)!} target="_blank" rel="noopener noreferrer" title="Photos-only page for buyers. They sign in with their PIN.">Open photo page</a>}
         {CUTS_PDF_CATEGORIES.includes(categoryId) && <Link className="btn-ghost size-chart-download" href={`/admin/categories/${categoryId}?tab=photos&cuts=1`} scroll={false}>Download cuts &amp; colours PDF</Link>}
         {!category.archived_at && <CategoryArchiveToggle id={category.id} name={category.name} archivedAt={null} />}
       </div>
