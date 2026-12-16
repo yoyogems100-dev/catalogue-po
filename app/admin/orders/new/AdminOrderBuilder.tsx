@@ -83,10 +83,15 @@ type CartItem = {
 };
 type SupplierChoice = { id: number; name: string; categoryIds: number[] };
 
-export default function AdminOrderBuilder({ allCategories: initialCategories, allCustomers, initialCustomerId = null, repeatItems = [], initialRequestType = 'Place Order', usualByCustomer = {}, initialDraft = null, suppliers = [], tallySuppliers = [], categoryTypes = {} }: { categoryTypes?: Record<number, string[]>; suppliers?: SupplierChoice[]; tallySuppliers?: { name: string; country: string | null }[]; allCategories: Category[]; allCustomers: Customer[]; initialCustomerId?: number | null; repeatItems?: CartItem[]; initialRequestType?: string; usualByCustomer?: Record<number, UsualSource>; initialDraft?: { id: number; payload: DraftPayload } | null }) {
+export default function AdminOrderBuilder({ allCategories: initialCategories, allCustomers, initialCustomerId = null, repeatItems = [], initialRequestType = 'Place Order', usualByCustomer = {}, initialDraft = null, suppliers = [], tallySuppliers = [], categoryTypes = {}, initialFor = 'customer', initialSupplierId = null }: { initialFor?: 'customer' | 'supplier'; initialSupplierId?: number | null; categoryTypes?: Record<number, string[]>; suppliers?: SupplierChoice[]; tallySuppliers?: { name: string; country: string | null }[]; allCategories: Category[]; allCustomers: Customer[]; initialCustomerId?: number | null; repeatItems?: CartItem[]; initialRequestType?: string; usualByCustomer?: Record<number, UsualSource>; initialDraft?: { id: number; payload: DraftPayload } | null }) {
   const router = useRouter();
   const draft = initialDraft?.payload;
 
+  // Who the order is for: a buyer (an order in Orders) or a supplier (an
+  // order placed with them, saved under China orders & dispatch).
+  const [orderFor, setOrderFor] = useState<'customer' | 'supplier'>(draft ? 'customer' : initialFor);
+  const forSupplier = orderFor === 'supplier';
+  const [orderSupplierId, setOrderSupplierId] = useState<number | null>(initialSupplierId);
   const [customerMode, setCustomerMode] = useState<'existing' | 'new'>(draft?.customerMode ?? 'existing');
   const [customerSearch, setCustomerSearch] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(draft ? draft.selectedCustomerId : initialCustomerId);
@@ -331,7 +336,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
 
   const selectedCustomer = allCustomers.find((c) => c.id === selectedCustomerId) || null;
   // Past Tally rates for each line, for this customer (once chosen) and others.
-  const tallyCustomerId = customerMode === 'existing' ? selectedCustomerId : null;
+  const tallyCustomerId = customerMode === 'existing' && !forSupplier ? selectedCustomerId : null;
   const priceLines = useMemo(() => cart.filter((item) => item.categoryId > 0).map((item) => ({
     key: item.id, categoryId: item.categoryId, shapeId: item.shapeId || null, sizeMm: item.sizeId ? item.sizeMm : null,
     colorId: item.colorId || null, grade: specGrade(item.orderSpecs)
@@ -383,7 +388,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   const shapeOptions = useMemo(() => (currentOptions?.shapes || []).filter((s) => available.shapeIds.has(s.id)), [currentOptions, available]);
   // The chosen buyer's go-to categories and usual picks lead each list
   // ("Their usual"), then what they ordered last ("Their last order").
-  const buyerId = customerMode === 'existing' ? selectedCustomerId : null;
+  const buyerId = customerMode === 'existing' && !forSupplier ? selectedCustomerId : null;
   const [lastOrders, setLastOrders] = useState<Record<number, LastOrder>>({});
   useEffect(() => {
     if (!buyerId || lastOrders[buyerId]) return;
@@ -630,6 +635,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
       setToast('Add at least one line to the order first.');
       return;
     }
+    if (forSupplier) { await submitSupplierOrder(); return; }
     if (customerMode === 'existing' && !selectedCustomerId) {
       setToast('Pick an existing customer, or switch to "New customer".');
       return;
@@ -681,9 +687,74 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
     }
   }
 
+  // A supplier order is saved as a supplier order (China orders & dispatch),
+  // one line per cart line, so it can be tracked, received and linked to
+  // buyers' lines there like any other.
+  async function submitSupplierOrder() {
+    if (!orderSupplierId) { setToast('Pick the supplier this order is for.'); return; }
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/admin/tracking/china', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          supplier_id: orderSupplierId,
+          placed_on: orderDate,
+          notes: comment.trim() || null,
+          lines: cart.map((i) => ({
+            description: supplierLineText(i),
+            quantity: i.qty || 0,
+            notes: i.note || null,
+            category_id: i.categoryId > 0 ? i.categoryId : null,
+            shape_id: i.shapeId || null,
+            shape_size_id: i.sizeId || null,
+            color_id: i.colorId || null
+          }))
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.id) {
+        dirtyRef.current = false;
+        setSavedSnapshot(snapshot);
+        router.push(`/admin/tracking/china/${data.id}${res.ok ? '' : '?warn=lines'}`);
+        return;
+      }
+      setToast(data.error || 'Could not create the supplier order. Please retry.');
+    } catch {
+      setToast('Connection failed. Please retry.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  async function pickOrderSupplier(choice: number | 'all' | { typed: string }) {
+    const id = await resolveSupplier(choice);
+    if (id !== undefined) setOrderSupplierId(id);
+  }
+
   return (
     <div className="po-wrap aob-layout">
       <section className="po-card aob-customer">
+        {!draftId && (
+          <div className="po-type-toggle aob-for-toggle" role="group" aria-label="Order for">
+            <button type="button" aria-pressed={!forSupplier} className={!forSupplier ? 'active' : ''} onClick={() => setOrderFor('customer')}>For a customer</button>
+            <button type="button" aria-pressed={forSupplier} className={forSupplier ? 'active' : ''} onClick={() => setOrderFor('supplier')}>For a supplier</button>
+          </div>
+        )}
+        {forSupplier ? (
+          <>
+            <h2 className="po-heading">Supplier</h2>
+            <IconSelect
+              options={supplierOptions()}
+              value={orderSupplierId || 'all'}
+              onChange={(v) => void pickOrderSupplier(v)}
+              allLabel={addingSupplier ? 'Adding…' : 'Choose the supplier'}
+              searchable
+              onAddNew={(typed) => void pickOrderSupplier({ typed })}
+              addNewNoun="supplier"
+            />
+            <p className="cust-pick-hint">The order is saved under China orders &amp; dispatch, where you can download its PDF for the supplier. No customer is named on it.</p>
+          </>
+        ) : (<>
         <h2 className="po-heading">Customer</h2>
         <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
           <button
@@ -775,6 +846,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
             <SimilarCustomers matches={similarToNew} onUse={(c) => switchToExistingCustomer(c.id)} />
           </div>
         )}
+        </>)}
       </section>
 
       <section className="po-card aob-compose">
@@ -972,8 +1044,8 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
           </span>
         </div>
 
-        {cart.length > 0 && <TallyPartyBar customerId={tallyCustomerId} {...tally} />}
-        {cart.length > 1 && (
+        {cart.length > 0 && !forSupplier && <TallyPartyBar customerId={tallyCustomerId} {...tally} />}
+        {cart.length > 1 && !forSupplier && (
           <div className="aob-supplier-tools">
             <LineFilterBar lines={filterLines} filter={lineFilter} onChange={setLineFilter} supplierName={supplierName} matchCount={targetLines.length} />
             <div className={`admin-order-supplier-all${filtersOn ? ' is-scoped' : ''}`}>
@@ -1005,7 +1077,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
                     <strong>{item.shapeName} · {shapeSizeLabel(item.shapeName, item.sizeMm)}</strong>
                     <span>{item.categoryName} · {adminColorLabel(item.colorName, item.colorCode)}{item.orderSpecs && <small style={{display:"block"}}>{specText(item.orderSpecs,item.qty)}</small>} · {orderQtyText(item.qty)}</span>
                     {item.note && <span className="po-line-note-text">Note: {item.note}</span>}
-                    <div className="aob-line-supplier">
+                    {!forSupplier && <div className="aob-line-supplier">
                       <span>Supplier</span>
                       <IconSelect
                         options={supplierOptions(item.categoryId > 0 ? item.categoryId : undefined)}
@@ -1017,7 +1089,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
                         addNewNoun="supplier"
                         fixedPanel
                       />
-                    </div>
+                    </div>}
                     <TallyPriceHint prices={tally.reply?.results?.[item.id]} party={tally.reply?.party} />
                     {unit !== null && item.qty > 0 && (
                       <span className="mono po-item-price">&#8377;{unit.toFixed(2)} &times; {item.qty} = &#8377;{(unit * item.qty).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
@@ -1036,7 +1108,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         )}
 
         <div className="po-send-box">
-          <div className="po-send-row" hidden={!QUOTATIONS_ENABLED && requestType === 'Place Order'}>
+          <div className="po-send-row" hidden={forSupplier || (!QUOTATIONS_ENABLED && requestType === 'Place Order')}>
             <label>
               Request type
               <select value={requestType} onChange={(e) => setRequestType(e.target.value)}>
@@ -1057,9 +1129,9 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
             Note
             <textarea rows={2} placeholder="e.g. Taken over phone call" value={comment} onChange={(e) => setComment(e.target.value)} />
           </label>
-          <OrderPhotoPicker photos={photos} onChange={setPhotos} uploadUrl="/api/admin/orders/photos" disabled={submitting}
-            onError={(m) => setToast(m)} onBusy={setPhotosUploading} hint="Optional: the buyer's sample, design or reference picture." />
-          <label className="dispatch-jaipur" style={{ marginTop: 0, marginBottom: 10 }}>
+          {!forSupplier && <OrderPhotoPicker photos={photos} onChange={setPhotos} uploadUrl="/api/admin/orders/photos" disabled={submitting}
+            onError={(m) => setToast(m)} onBusy={setPhotosUploading} hint="Optional: the buyer's sample, design or reference picture." />}
+          <label className="dispatch-jaipur" hidden={forSupplier} style={{ marginTop: 0, marginBottom: 10 }}>
             <input type="checkbox" checked={fromJaipur} onChange={(e) => setFromJaipur(e.target.checked)} />
             <span>
               <strong>Dispatch from Jaipur</strong>
@@ -1067,15 +1139,15 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
             </span>
           </label>
           <div className="po-send-actions">
-            <button type="button" className="po-draft-btn" onClick={saveDraft} disabled={savingDraft || submitting || photosUploading}>
+            <button type="button" className="po-draft-btn" hidden={forSupplier} onClick={saveDraft} disabled={savingDraft || submitting || photosUploading}>
               {savingDraft ? 'Saving…' : draftId && !dirty ? 'Draft saved' : draftId ? 'Save draft' : 'Save as draft'}
             </button>
             <button type="button" className="po-send-btn" onClick={submit} disabled={submitting || savingDraft || photosUploading}>
-              {submitting ? 'Creating…' : 'Create order'}
+              {submitting ? 'Creating…' : forSupplier ? 'Create supplier order' : 'Create order'}
             </button>
           </div>
           <p className="po-draft-hint">
-            {draftId
+            {forSupplier ? 'Saved as a supplier order: no customer is told, and no customer is named on its PDF.' : draftId
               ? (dirty ? 'Unsaved changes to this draft.' : 'Saved as a draft — not an order yet. Create order places it.')
               : 'A draft is not an order: the customer is not told and it gets no order number.'}
           </p>
@@ -1085,4 +1157,12 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
       </section>
     </div>
   );
+}
+
+// One supplier-order line: "CZ · Round 3 mm · Red", plus any grade or spec.
+function supplierLineText(i: CartItem): string {
+  const size = i.sizeMm ? shapeSizeLabel(i.shapeName, i.sizeMm) : '';
+  const parts = [i.categoryName, [i.shapeName, size].filter(Boolean).join(' '), i.colorName].map((p) => (p || '').trim()).filter(Boolean);
+  const spec = i.orderSpecs ? specText(i.orderSpecs, i.qty) : '';
+  return [parts.join(' · '), spec].filter(Boolean).join(' · ').slice(0, 300);
 }

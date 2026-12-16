@@ -18,7 +18,16 @@ export type PdfItem = {
   qtyUnit?: string | null;
   unitPrice: number | null;
   requestType: string;
+  /** A free-text line ("Red round 3 mm CZ"), printed in one wide Item column. */
+  description?: string | null;
 };
+
+/**
+ * The copy for a supplier: the supplier is named where the customer would be,
+ * and the buyer, their prices, status, packets and order note are all left
+ * out. Prices shown are the supplier's own rates, when entered.
+ */
+export type PdfSupplier = { name: string; company?: string | null; phone?: string | null; address?: string | null };
 
 /** A weighed packet: "Oval 6x8 mm", "12 materials · 96 lines", "14.2 ct". */
 export type PdfPacket = { label: string; detail: string; weight: string };
@@ -42,6 +51,12 @@ export type PdfOrderData = {
       invoice API route, not here). Cost price never appears in this document
       either way -- it's an internal-only field, never sent to the customer. */
   isInvoice?: boolean;
+  /** Set for the supplier copy (see PdfSupplier). */
+  supplier?: PdfSupplier | null;
+  /** The reference printed under the title; default "Order #<id>". */
+  refLabel?: string;
+  /** Currency of unitPrice: INR (default, "Rs."), RMB or USD. */
+  currency?: string;
 };
 
 const styles = StyleSheet.create({
@@ -119,11 +134,18 @@ const COLS_WITH_PRICE = { type: 0.08, category: 0.16, shape: 0.14, size: 0.1, co
 // The default Helvetica PDF font has no glyph for the Rupee sign (U+20B9) --
 // it renders as a broken/superscript character instead. "Rs." is the plain
 // ASCII fallback every PDF viewer renders correctly.
-function money(n: number) {
-  return `Rs. ${n.toLocaleString('en-IN')}`;
+function money(n: number, currency = 'INR') {
+  const prefix = currency === 'RMB' ? 'RMB' : currency === 'USD' ? 'USD' : 'Rs.';
+  return `${prefix} ${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
+const COLS_DESC_NO_PRICE = { n: 0.06, item: 0.74, qty: 0.2 };
+const COLS_DESC_WITH_PRICE = { n: 0.06, item: 0.5, qty: 0.14, price: 0.14, total: 0.16 };
+
 export default function OrderPdfDocument({ data }: { data: PdfOrderData }) {
+  const supplier = data.supplier || null;
+  const cur = data.currency || 'INR';
+  const descLayout = data.items.some((i) => i.description);
   const hasPricing = data.items.some((i) => i.unitPrice != null);
   const allPriced = data.items.every(i => i.unitPrice != null);
   const grandTotal = hasPricing ? data.items.reduce((sum, i) => sum + (i.unitPrice || 0) * i.quantity, 0) : null;
@@ -134,7 +156,10 @@ export default function OrderPdfDocument({ data }: { data: PdfOrderData }) {
   const showType = data.items.some((i) => i.requestType === 'Request Quotation');
   const base: Record<string, number> = hasPricing ? COLS_WITH_PRICE : COLS_NO_PRICE;
   const cols: Record<string, number> = showType ? base : { ...base, type: 0, category: base.category + base.type };
-  const docTitle = data.isInvoice
+  const dcols: Record<string, number> = hasPricing ? COLS_DESC_WITH_PRICE : COLS_DESC_NO_PRICE;
+  const docTitle = supplier
+    ? 'Purchase Order'
+    : data.isInvoice
     ? 'Invoice'
     : distinctTypes.size > 1
       ? 'Order Summary & Quotation'
@@ -153,13 +178,30 @@ export default function OrderPdfDocument({ data }: { data: PdfOrderData }) {
           </View>
           <View>
             <Text style={styles.docType}>{docTitle}</Text>
-            <Text style={styles.docMeta}>Order #{data.orderId}</Text>
+            <Text style={styles.docMeta}>{data.refLabel || `Order #${data.orderId}`}</Text>
             <Text style={styles.docMeta}>
               {new Date(data.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
             </Text>
           </View>
         </View>
 
+        {supplier ? (
+          <View style={styles.metaGrid}>
+            <View style={styles.metaBlock}>
+              <Text style={styles.metaLabel}>SUPPLIER</Text>
+              <Text style={styles.metaValue}>{supplier.name}</Text>
+              {supplier.company && supplier.company.toLowerCase() !== supplier.name.toLowerCase() && <Text style={styles.metaValue}>{supplier.company}</Text>}
+              {supplier.address && <Text style={styles.metaValue}>{supplier.address}</Text>}
+              {supplier.phone && <Text style={styles.metaValue}>{supplier.phone}</Text>}
+            </View>
+            <View style={styles.metaBlock}>
+              <Text style={styles.metaLabel}>ORDERED BY</Text>
+              <Text style={styles.metaValue}>YOYO GEMS</Text>
+              {data.contactLocation && <Text style={styles.metaValue}>{data.contactLocation}</Text>}
+              {data.contactWhatsapp && <Text style={styles.metaValue}>WhatsApp: {data.contactWhatsapp}</Text>}
+            </View>
+          </View>
+        ) : (
         <View style={styles.metaGrid}>
           <View style={styles.metaBlock}>
             <Text style={styles.metaLabel}>CUSTOMER</Text>
@@ -172,7 +214,31 @@ export default function OrderPdfDocument({ data }: { data: PdfOrderData }) {
             <Text style={styles.metaValue}>{data.statusLabel}</Text>
           </View>
         </View>
+        )}
 
+        {descLayout ? (
+          <View style={styles.table}>
+            <View style={styles.tableHeaderRow}>
+              <Text style={[styles.tableHeaderCell, { width: `${dcols.n * 100}%` }]}>#</Text>
+              <Text style={[styles.tableHeaderCell, { width: `${dcols.item * 100}%` }]}>Item</Text>
+              <Text style={[styles.tableHeaderCell, { width: `${dcols.qty * 100}%`, textAlign: 'right' }]}>Qty</Text>
+              {hasPricing && <Text style={[styles.tableHeaderCell, { width: `${dcols.price * 100}%`, textAlign: 'right' }]}>Rate</Text>}
+              {hasPricing && <Text style={[styles.tableHeaderCell, { width: `${dcols.total * 100}%`, textAlign: 'right' }]}>Total</Text>}
+            </View>
+            {data.items.map((item, i) => (
+              <View key={i} style={styles.tableRow} wrap={false}>
+                <Text style={[styles.cell, { width: `${dcols.n * 100}%` }]}>{i + 1}</Text>
+                <View style={[styles.colorCell, { width: `${dcols.item * 100}%` }]}>
+                  {item.colorPhoto && <Image src={item.colorPhoto} style={styles.colorPhoto} />}
+                  <Text style={[styles.cell, { flex: 1 }]}>{item.description}{item.note ? `\nNote: ${item.note}` : ''}</Text>
+                </View>
+                <Text style={[styles.cell, { width: `${dcols.qty * 100}%`, textAlign: 'right' }]}>{item.quantity === 0 ? 'To confirm' : `${item.quantity.toLocaleString('en-IN')}${item.qtyUnit ? ` ${item.qtyUnit}` : ''}`}</Text>
+                {hasPricing && <Text style={[styles.cell, { width: `${dcols.price * 100}%`, textAlign: 'right' }]}>{item.unitPrice != null ? money(item.unitPrice, cur) : '-'}</Text>}
+                {hasPricing && <Text style={[styles.cell, { width: `${dcols.total * 100}%`, textAlign: 'right' }]}>{item.unitPrice != null ? money(item.unitPrice * item.quantity, cur) : '-'}</Text>}
+              </View>
+            ))}
+          </View>
+        ) : (
         <View style={styles.table}>
           <View style={styles.tableHeaderRow}>
             {showType && <Text style={[styles.tableHeaderCell, { width: `${cols.type * 100}%` }]}>Type</Text>}
@@ -201,28 +267,29 @@ export default function OrderPdfDocument({ data }: { data: PdfOrderData }) {
               <Text style={[styles.cell, { width: `${cols.qty * 100}%`, textAlign: 'right' }]}>{item.quantity === 0 ? 'To confirm' : `${item.quantity.toLocaleString('en-IN')}${item.qtyUnit ? ` ${item.qtyUnit}` : ''}`}</Text>
               {hasPricing && (
                 <Text style={[styles.cell, { width: `${cols.price * 100}%`, textAlign: 'right' }]}>
-                  {item.unitPrice != null ? money(item.unitPrice) : '-'}
+                  {item.unitPrice != null ? money(item.unitPrice, cur) : '-'}
                 </Text>
               )}
               {hasPricing && (
                 <Text style={[styles.cell, { width: `${cols.total * 100}%`, textAlign: 'right' }]}>
-                  {item.unitPrice != null ? money(item.unitPrice * item.quantity) : '-'}
+                  {item.unitPrice != null ? money(item.unitPrice * item.quantity, cur) : '-'}
                 </Text>
               )}
             </View>
           ))}
         </View>
+        )}
 
         {hasPricing && grandTotal !== null && (
           <View style={styles.totalsBlock}>
             <View style={styles.grandTotalRow}>
               <Text style={styles.grandTotalLabel}>{allPriced ? 'Total' : 'Priced lines subtotal'}</Text>
-              <Text style={styles.grandTotalValue}>{money(grandTotal)}</Text>
+              <Text style={styles.grandTotalValue}>{money(grandTotal, cur)}</Text>
             </View>
           </View>
         )}
 
-        {data.packets && data.packets.length > 0 && (
+        {!supplier && data.packets && data.packets.length > 0 && (
           <View wrap={false}>
             <Text style={styles.packetsTitle}>PACKETS</Text>
             {data.packets.map((p, i) => (
@@ -241,7 +308,9 @@ export default function OrderPdfDocument({ data }: { data: PdfOrderData }) {
             line priced at all there is no totals block, and this sentence used
             to dangle beneath the table referring to a subtotal that was not
             on the page. */}
-        {!allPriced && (
+        {supplier ? (
+          <Text style={styles.comment}>Please confirm availability, rate and delivery date.</Text>
+        ) : !allPriced && (
           <Text style={styles.comment}>
             {hasPricing
               ? 'Unpriced lines are excluded from the subtotal. Pricing to be confirmed.'
