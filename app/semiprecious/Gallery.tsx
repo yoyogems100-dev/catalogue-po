@@ -6,13 +6,20 @@ import {
   readState, shapeCountByStone, sizeText, stonesMatching, visiblePhotos, writeState,
   type GalleryPhoto, type GalleryShape, type GalleryState, type GalleryStone, type ViewMode
 } from '@/lib/semi-precious-gallery';
+import { pinRequestUrl } from '@/lib/pin-request';
+
+// The full catalogue and order form are behind the trade sign-in.
+const CATALOGUE_SIGN_IN = '/po/account/login?next=%2Fpo';
 
 // Photos only (owner, 2026-12-16): stone patterns at the top, pick any number
-// of them and the photos narrow to those stones; shapes filter too. Buyers ask
-// about a stone on WhatsApp; there is no purchase form here. The filters live
+// of them and the photos narrow to those stones; shapes filter too. Public: no PIN needed
+// (the full catalogue and order form still are). Buyers ask about a stone on
+// WhatsApp; there is no purchase form here. The filters live
 // in the address, so a refresh, the back button or a shared link keeps them.
-export default function Gallery({ shapes, stones, photos, whatsapp }: {
+export default function Gallery({ shapes, stones, photos, whatsapp, pdf }: {
   shapes: GalleryShape[]; stones: GalleryStone[]; photos: GalleryPhoto[]; whatsapp: string | null;
+  /** The ready-made PDF catalogue (public storage), if there is one. */
+  pdf?: string | null;
 }) {
   const [state, setState] = useState<GalleryState>(EMPTY_STATE);
   const [ready, setReady] = useState(false);
@@ -70,8 +77,8 @@ export default function Gallery({ shapes, stones, photos, whatsapp }: {
     <div className="spg">
       <header className="spg-hero">
         <div className="spg-wrap spg-top-row">
-          <a href="/po" aria-label="YOYO GEMS catalogue home"><img src="/brand/yoyo-logo-horizontal-white.png" alt="YOYO GEMS" /></a>
-          <span>Photo catalogue</span>
+          <a href="/" aria-label="YOYO GEMS home"><img src="/brand/yoyo-logo-horizontal-white.png" alt="YOYO GEMS" /></a>
+          <a className="spg-signin" href={CATALOGUE_SIGN_IN}>Sign in to order</a>
         </div>
         <div className="spg-wrap spg-hero-body">
           <div className="spg-hero-text">
@@ -84,6 +91,12 @@ export default function Gallery({ shapes, stones, photos, whatsapp }: {
               </span>
               {picked.length ? `${picked.length} ${picked.length === 1 ? 'stone' : 'stones'} chosen · Change` : 'Choose your stones'}
             </button>
+            {pdf && (
+              <a className="spg-pdf" href={pdf} target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                Download PDF catalogue
+              </a>
+            )}
           </div>
           <div className="spg-hero-art" aria-hidden="true">
             {stones.slice(0, 7).map((s, i) => s.swatch && <img key={s.id} src={s.swatch} alt="" style={{ ['--i' as string]: i }} />)}
@@ -189,6 +202,19 @@ export default function Gallery({ shapes, stones, photos, whatsapp }: {
           );
         })}
       </main>
+
+      <section className="spg-wrap spg-access" aria-labelledby="spg-access-title">
+        <div>
+          <h2 id="spg-access-title">See the complete catalogue and place orders</h2>
+          <p>Every category, every shape and size, and the order form. Sign in with your WhatsApp number and PIN.</p>
+        </div>
+        <div className="spg-access-actions">
+          <a className="spg-primary" href={CATALOGUE_SIGN_IN}>Sign in with PIN</a>
+          <a className="spg-pin-link" href={pinRequestUrl()} target="_blank" rel="noopener noreferrer">
+            Don&rsquo;t know your PIN? <strong>Request PIN on WhatsApp</strong>
+          </a>
+        </div>
+      </section>
 
       <footer className="spg-foot">
         <div className="spg-wrap">

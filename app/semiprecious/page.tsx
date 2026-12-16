@@ -4,6 +4,7 @@ import { getSettings } from '@/lib/settings';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import Gallery from './Gallery';
 import { onePerStoneAndShape, type GalleryPhoto, type GalleryShape, type GalleryStone } from '@/lib/semi-precious-gallery';
+import { categoryCatalogues } from '@/lib/category-catalogues';
 
 // A photos-only view of Semi Precious Beads (owner, 2026-12-16): a link of its
 // own, like /accessories, with no purchase form. It sits under /po, so the
@@ -72,7 +73,7 @@ export default async function SemiPreciousPhotosPage() {
   const digits = (settings.whatsapp_number || '').replace(/\D/g, '');
   const whatsapp = digits ? (digits.length === 10 ? `91${digits}` : digits) : null;
 
-  return <Gallery shapes={shapesWithPhotos} stones={stones} photos={items} whatsapp={whatsapp} />;
+  return <Gallery shapes={shapesWithPhotos} stones={stones} photos={items} whatsapp={whatsapp} pdf={categoryCatalogues(CATEGORY_ID).find((c) => /Ask/.test(c.label))?.href ?? null} />;
 }
 
 // photo id -> linked ids, for this category's photos only.

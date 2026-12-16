@@ -99,3 +99,15 @@ test('WhatsApp texts name the stones and the photo', () => {
     'Hi YOYO GEMS, from your Semi Precious Beads photos: Amazonite, Heart 6x6 mm (photo 13). Please share price and availability.'
   );
 });
+
+import { pinRequestText, pinRequestUrl, PIN_REQUEST_WHATSAPP } from '../lib/pin-request';
+
+test('Request PIN goes to the PIN number with the ready-made message', () => {
+  assert.equal(PIN_REQUEST_WHATSAPP, '919950760695');
+  assert.match(pinRequestText(), /PIN to see your complete catalogue and place orders/);
+  assert.match(pinRequestText(' 98290 12345 '), /WhatsApp number: 98290 12345$/);
+  const url = pinRequestUrl('9829012345');
+  assert.ok(url.startsWith('https://wa.me/919950760695?text='));
+  assert.equal(decodeURIComponent(url.split('text=')[1]), pinRequestText('9829012345'));
+  assert.ok(pinRequestUrl(undefined, '911234567890').startsWith('https://wa.me/911234567890?'));
+});
