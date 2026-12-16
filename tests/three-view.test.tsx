@@ -28,3 +28,16 @@ test('checker cuts: round, pear, oval and marquise outlines with a checkerboard 
     assert.ok(!/NaN|Infinity/.test(checker.d), `${key} draws cleanly`);
   }
 });
+
+test('cabochon (pota) cuts: smooth domes on the round, oval, pear, marquise, heart and cushion outlines', () => {
+  for (const base of ['round', 'oval', 'pear', 'marquise', 'heart', 'cushion']) {
+    const key = `${base}-cabochon`;
+    assert.ok(THREE_VIEW_KEYS.includes(key), key);
+    const cab = threeView(key);
+    assert.notEqual(cab.d, threeView(base).d);
+    assert.equal(cab.height, 24);
+    assert.ok(!/NaN|Infinity/.test(cab.d), `${key} draws cleanly`);
+    // No facets: far fewer separate strokes than the faceted cut.
+    assert.ok(cab.d.split('M').length < threeView(base).d.split('M').length / 2, `${key} has no facet lines`);
+  }
+});
