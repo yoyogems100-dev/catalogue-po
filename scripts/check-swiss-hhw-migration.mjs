@@ -18,6 +18,10 @@ try {
     CREATE TABLE category_shape_sizes(category_id int references categories(id) on delete cascade, shape_size_id int references shape_sizes(id) on delete cascade,
       diamond_equivalent_ct numeric, pcs_per_ct int, primary key(category_id, shape_size_id));
     INSERT INTO shapes(id, name) VALUES (1, 'Round'), (2, 'Oval');
+    -- As in production: linking a shape links all of its sizes.
+    CREATE FUNCTION link_all() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      INSERT INTO category_shape_sizes(category_id, shape_size_id) SELECT NEW.category_id, id FROM shape_sizes WHERE shape_id = NEW.shape_id ON CONFLICT DO NOTHING; RETURN NEW; END $$;
+    CREATE TRIGGER category_shapes_default_sizes AFTER INSERT ON category_shapes FOR EACH ROW EXECUTE FUNCTION link_all();
     INSERT INTO colors(id, name) VALUES (1, 'White'), (2, 'Canary Yellow');
     SELECT setval('categories_id_seq', 52);
     INSERT INTO categories(id, num, name, slug, thumbnail_photo_id) VALUES (39, 12, 'Swiz High Density CZ', 'high-density-cz', 432);
@@ -25,8 +29,11 @@ try {
     INSERT INTO category_shape_sizes(category_id, shape_size_id) SELECT 39, id FROM shape_sizes WHERE shape_id = 1;
   `);
   const sql = readFileSync('supabase/migrations/20261216120000_swiss_hhw.sql', 'utf8');
+  const fix = readFileSync('supabase/migrations/20261216130000_swiss_hhw_sizes.sql', 'utf8');
   await db.exec(sql);
+  await db.exec(fix);
   await db.exec(sql); // repeat-safe
+  await db.exec(fix);
 
   const cat = (await db.query(`SELECT id, num, name, thumbnail_photo_id FROM categories WHERE slug = 'swiss-hhw'`)).rows;
   assert.equal(cat.length, 1, 'one Swiss HHW category');
@@ -41,6 +48,12 @@ try {
   assert.equal(sizes.find((s) => s.size_mm === '1.45').w, '{13.8}');
   assert.equal(Number((await db.query(`SELECT count(*) n FROM category_shape_sizes WHERE category_id = 39 AND weight_options IS NULL`)).rows[0].n), 10, 'category 39 untouched');
   assert.equal(Number((await db.query(`SELECT count(*) n FROM shape_sizes`)).rows[0].n), 11, 'no master sizes added');
+  // Once weights exist, re-running the fix keeps an admin's later changes.
+  await db.exec(`INSERT INTO category_shape_sizes(category_id, shape_size_id) SELECT ${id}, id FROM shape_sizes WHERE size_mm = '1.4'`);
+  await db.exec(`UPDATE category_shape_sizes SET weight_options = '{2.2}' WHERE category_id = ${id} AND shape_size_id = (SELECT id FROM shape_sizes WHERE size_mm = '0.90')`);
+  await db.exec(fix);
+  assert.equal(Number((await db.query(`SELECT count(*) n FROM category_shape_sizes WHERE category_id = ${id}`)).rows[0].n), 10, 'later size kept');
+  assert.equal((await db.query(`SELECT weight_options::text w FROM category_shape_sizes WHERE category_id = ${id} AND shape_size_id = (SELECT id FROM shape_sizes WHERE size_mm = '0.90')`)).rows[0].w, '{2.2}', 'later weight kept');
   await assert.rejects(db.exec(`UPDATE category_shape_sizes SET weight_options = '{0}' WHERE category_id = ${id}`), /check constraint/);
   await assert.rejects(db.exec(`UPDATE category_shape_sizes SET weight_options = '{}' WHERE category_id = ${id}`), /check constraint/);
   console.log('swiss_hhw migration: ok');
