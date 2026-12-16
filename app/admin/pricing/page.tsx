@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import PricingClient from './PricingClient';
+import { PdfPreviewLink } from '@/components/admin/PdfPreview';
 import { pricedCategories, MOISSANITE_CATEGORY_ID } from '@/lib/price-list-data';
 
 // See app/admin/categories/page.tsx for why this is needed on every admin page.
@@ -31,11 +32,11 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
               {anyRmb ? (
                 <>
                   <span>Download all ({inAllPdf.length})</span>
-                  <a className="btn" href="/api/admin/pricing/pdf?all=1" download>₹ Rupees</a>
-                  <a className="btn" href="/api/admin/pricing/pdf?all=1&currency=RMB" download title="RMB for categories priced in RMB; the rest in rupees">¥ RMB</a>
+                  <PdfPreviewLink className="btn" href="/api/admin/pricing/pdf?all=1" title="All price lists · ₹ Rupees">₹ Rupees</PdfPreviewLink>
+                  <PdfPreviewLink className="btn" href="/api/admin/pricing/pdf?all=1&currency=RMB" title="All price lists · ¥ RMB" tooltip="RMB for categories priced in RMB; the rest in rupees">¥ RMB</PdfPreviewLink>
                 </>
               ) : (
-                <a className="btn" href="/api/admin/pricing/pdf?all=1" download>Download all ({inAllPdf.length})</a>
+                <PdfPreviewLink className="btn" href="/api/admin/pricing/pdf?all=1" title="All price lists">Download all ({inAllPdf.length})</PdfPreviewLink>
               )}
             </div>
           )}
@@ -54,11 +55,11 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                 </div>
                 {c.currency === 'RMB' ? (
                   <span className="price-lists-pair">
-                    <a className="btn-ghost" href={`/api/admin/pricing/pdf?category_id=${c.id}`} download aria-label={`${c.name} price list in rupees`}>₹ PDF</a>
-                    <a className="btn-ghost" href={`/api/admin/pricing/pdf?category_id=${c.id}&currency=RMB`} download aria-label={`${c.name} price list in RMB`}>¥ PDF</a>
+                    <PdfPreviewLink href={`/api/admin/pricing/pdf?category_id=${c.id}`} title={`${c.name} price list · ₹`} ariaLabel={`${c.name} price list in rupees`}>₹ PDF</PdfPreviewLink>
+                    <PdfPreviewLink href={`/api/admin/pricing/pdf?category_id=${c.id}&currency=RMB`} title={`${c.name} price list · ¥ RMB`} ariaLabel={`${c.name} price list in RMB`}>¥ PDF</PdfPreviewLink>
                   </span>
                 ) : (
-                  <a className="btn-ghost" href={`/api/admin/pricing/pdf?category_id=${c.id}`} download>Download PDF</a>
+                  <PdfPreviewLink href={`/api/admin/pricing/pdf?category_id=${c.id}`} title={`${c.name} price list`}>Download PDF</PdfPreviewLink>
                 )}
               </li>
             ))}

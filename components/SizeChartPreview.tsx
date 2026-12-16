@@ -2,6 +2,13 @@
 
 import { useRef } from 'react';
 import type { SizeChartShape } from '@/lib/size-chart';
+import { PdfPreviewLink } from '@/components/admin/PdfPreview';
+
+const DownloadIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+  </svg>
+);
 
 const fmtDew = (n: number) => `${n.toLocaleString('en-IN', { maximumFractionDigits: 3 })} ct`;
 // Shapes with more sizes than this get a full-width card.
@@ -50,11 +57,10 @@ export default function SizeChartPreview({ categoryName, sections, pdfUrl }: { c
       >
         <div className="size-chart-head">
           <h2 id="size-chart-title">{categoryName} shape &amp; size chart</h2>
-          <a className="size-chart-icon" href={pdfUrl} download aria-label="Download PDF" title="Download PDF">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
-            </svg>
-          </a>
+          {/* Opens the PDF in a preview, where its file name can be changed before saving. */}
+          <PdfPreviewLink className="size-chart-icon" href={pdfUrl} title={`${categoryName} shape & size chart`} ariaLabel="Download PDF" tooltip="Download PDF" busyContent={<DownloadIcon />}>
+            <DownloadIcon />
+          </PdfPreviewLink>
           <button type="button" className="size-chart-icon" aria-label="Close" onClick={() => dialog.current?.close()}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M6 6l12 12M18 6 6 18" />

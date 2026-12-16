@@ -98,7 +98,7 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
     setPreview(null);
   }
 
-  async function run(kind: 'preview' | 'download') {
+  async function run(kind: 'preview' | 'download', chosenName?: string) {
     setBusy(kind);
     setError('');
     try {
@@ -109,7 +109,7 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
         if (save) await saveChanges();
         // The PDF on screen is the same one, so it isn't made twice.
         const file = preview || await makePdf();
-        saveBlobUrl(file.url, file.fileName);
+        saveBlobUrl(file.url, chosenName || file.fileName);
         if (!preview) setTimeout(() => URL.revokeObjectURL(file.url), 10_000);
         closePreview();
         ref.current?.close();
@@ -175,11 +175,11 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
         </div>
         <footer className="price-list-dialog-foot">
           <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
-          <button type="button" className="btn-ghost" disabled={!chosen.length || missing > 0 || busy !== ''} onClick={() => run('preview')}>{busy === 'preview' ? 'Making preview…' : 'Preview'}</button>
-          <button type="button" className="btn" disabled={!chosen.length || missing > 0 || busy !== ''} onClick={() => run('download')}>{busy === 'download' ? 'Making PDF…' : 'Download PDF'}</button>
+          {/* The PDF always opens in a preview first, where its file name can be changed. */}
+          <button type="button" className="btn" disabled={!chosen.length || missing > 0 || busy !== ''} onClick={() => run('preview')}>{busy === 'preview' ? 'Making PDF…' : 'Preview & download'}</button>
         </footer>
       </dialog>
-      <PdfPreviewDialog file={preview} onClose={closePreview} onDownload={() => run('download')} downloading={busy === 'download'} />
+      <PdfPreviewDialog file={preview} onClose={closePreview} onDownload={(name) => run('download', name)} downloading={busy === 'download'} />
     </>
   );
 }

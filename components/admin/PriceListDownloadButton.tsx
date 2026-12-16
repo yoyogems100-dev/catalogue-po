@@ -126,10 +126,11 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
     }
   }
 
-  async function download() {
+  // Runs from the preview's Download, with the file name chosen there.
+  async function download(chosenName?: string) {
     // From the preview, with nothing to save: the PDF on screen is the download.
     if (preview && (categoryId === 34 || !willSave)) {
-      saveBlobUrl(preview.url, preview.fileName);
+      saveBlobUrl(preview.url, chosenName || preview.fileName);
       closePreview();
       dialogRef.current?.close();
       return;
@@ -138,7 +139,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
     setError('');
     try {
       const { url, fileName, res } = await requestPdf(willSave);
-      saveBlobUrl(url, fileName);
+      saveBlobUrl(url, chosenName || fileName);
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       const savedId = Number(res.headers.get('X-Price-List-Id'));
       if (savedId) onSaved?.(savedId);
@@ -215,8 +216,8 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
         </div>
         <footer className="price-list-dialog-foot">
           <button type="button" className="btn-ghost" onClick={() => dialogRef.current?.close()}>Cancel</button>
-          <button type="button" className="btn-ghost" onClick={showPreview} disabled={previewing || busy || !date}>{previewing ? 'Making preview…' : 'Preview'}</button>
-          <button type="button" className="btn" onClick={download} disabled={busy || previewing || !date}>{busy ? 'Making PDF…' : 'Download PDF'}</button>
+          {/* The PDF always opens in a preview first, where its file name can be changed. */}
+          <button type="button" className="btn" onClick={showPreview} disabled={previewing || busy || !date}>{previewing ? 'Making PDF…' : 'Preview & download'}</button>
         </footer>
       </dialog>
       <PdfPreviewDialog file={preview} onClose={closePreview} onDownload={download} downloading={busy} />
