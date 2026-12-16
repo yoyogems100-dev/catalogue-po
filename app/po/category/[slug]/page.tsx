@@ -1,4 +1,5 @@
 import { photoUrl, photoVideoUrl } from '@/lib/photos';
+import { weightList } from '@/lib/size-weights';
 import { orderCategoryColors } from '@/lib/category-color-order';
 import { supabasePublic } from '@/lib/supabase-public';
 import { cachedCatalogue } from '@/lib/catalogue-cache';
@@ -43,7 +44,7 @@ async function loadCategoryData(slug: string) {
 
   if (!category) return null;
 
-  const [{ data: linkedShapeIds }, { data: linkedColorIds }, { data: linkedTagIds }, { data: linkedSizeIds }, { data: sizeColorRows }] = await Promise.all([
+  const [{ data: linkedShapeIds }, { data: linkedColorIds }, { data: linkedTagIds }, { data: linkedSizeIds }, { data: sizeColorRows }, { data: weightRows }] = await Promise.all([
     supabasePublic.from('category_shapes').select('*').eq('category_id', category.id),
     supabasePublic.from('category_colors').select('color_id').eq('category_id', category.id),
     supabasePublic.from('category_tags').select('tag_id').eq('category_id', category.id),
@@ -51,7 +52,11 @@ async function loadCategoryData(slug: string) {
     // Which colours/materials each shape+size carries -- only set for
     // categories like Semi Precious Beads; empty means any with any.
     fetchAllRows<{ shape_size_id: number; color_id: number }>((from, to) =>
-      supabasePublic.from('category_size_colors').select('shape_size_id, color_id', { count: 'exact' }).eq('category_id', category.id).range(from, to))
+      supabasePublic.from('category_size_colors').select('shape_size_id, color_id', { count: 'exact' }).eq('category_id', category.id).range(from, to)),
+    // Weight choices per size (Swiss HHW). Read on its own so a database
+    // without the column yet still renders the page, just without weights.
+    supabasePublic.from('category_shape_sizes').select('shape_size_id, weight_options').eq('category_id', category.id).not('weight_options', 'is', null)
+      .then((r) => (r.error ? { data: [] as { shape_size_id: number; weight_options: unknown }[] } : r))
   ]);
 
   const shapeIds = (linkedShapeIds || []).map((r: any) => r.shape_id);
@@ -60,6 +65,7 @@ async function loadCategoryData(slug: string) {
   const sizeIds = (linkedSizeIds || []).map((r: any) => r.shape_size_id);
   // Sizes sold by carat (Moissanite melee): pieces in one carat.
   const pcsPerCt = new Map<number, number>((linkedSizeIds || []).filter((r: any) => r.pcs_per_ct).map((r: any) => [r.shape_size_id, r.pcs_per_ct]));
+  const weightsBySize = new Map<number, string[]>((weightRows || []).map((r: any) => [r.shape_size_id, weightList(r.weight_options)] as [number, string[]]).filter(([, w]) => w.length > 0));
   // Diamond-equivalent weight per size, for the on-page shape & size chart.
   const dewBySize = new Map<number, number>((linkedSizeIds || []).filter((r: any) => r.diamond_equivalent_ct !== null && r.diamond_equivalent_ct !== undefined).map((r: any) => [r.shape_size_id, Number(r.diamond_equivalent_ct)]));
 
@@ -135,7 +141,7 @@ async function loadCategoryData(slug: string) {
     colors: colorsFormatted,
     tags: tags || [],
     // A 6x9 linked under Square or 3x4 under Round is left out (lib/shape-size-fit).
-    sizes: fittingSizes((sizes || []) as any[], (shapes || []) as any[]).map((z: any) => ({ ...z, pcs_per_ct: pcsPerCt.get(z.id) ?? null })),
+    sizes: fittingSizes((sizes || []) as any[], (shapes || []) as any[]).map((z: any) => ({ ...z, pcs_per_ct: pcsPerCt.get(z.id) ?? null, ...(weightsBySize.has(z.id) ? { weight_options: weightsBySize.get(z.id) } : {}) })),
     // The shape & size chart shown on the page (Moissanite): same content as the PDF.
     sizeChart: category.id === 34 ? sizeChartSections(shapesFormatted, sizes || [], pcsPerCt, dewBySize) : null,
     photos: photosWithUrl,

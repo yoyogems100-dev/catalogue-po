@@ -27,6 +27,7 @@ import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { formatRupees } from '@/lib/money';
 import { formatQty, formatQtyTotals, rememberedQty, rememberQty, type QuantityField } from '@/lib/quantity-field';
 import { SWISS_CATEGORY_ID, swissSizeLabel } from '@/lib/swiss-weights';
+import { weightText } from '@/lib/size-weights';
 import { VOICE_ORDER_OPEN_EVENT, MicIcon } from './VoiceOrderButton';
 import SizeQtyTable from './SizeQtyTable';
 import CategoryOrderLines from './CategoryOrderLines';
@@ -52,7 +53,7 @@ const SIZE_ENTRY_KEY = 'yoyo-size-entry';
 type ShapeRef = { id: number; name: string; iconKey?: string | null; shortCode?: string | null; refPhotoUrl?: string | null; holePhotos?: Partial<Record<HoleCount, string>> };
 type ColorRef = { id: number; name: string; hex?: string | null; refPhotoUrl?: string | null };
 /** pcs_per_ct: set on sizes sold by carat (Moissanite melee) -- pieces in 1 ct. */
-type Size = { id: number; shape_id: number; size_mm: string; pcs_per_ct?: number | null };
+type Size = { id: number; shape_id: number; size_mm: string; pcs_per_ct?: number | null; weight_options?: string[] | null };
 
 type ColorPalette = { id: number; name: string; memberIds: number[] };
 
@@ -459,7 +460,16 @@ export default function POSelector({
   const typesKey = types.join('|');
   const [pickType, setPickType] = useState(types[0] || '');
   useEffect(() => { setPickType((t) => (t && types.includes(t) ? t : types[0] || '')); }, [typesKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lineSpec = (shapeId: number) => optionSpec(pickGrade && lineQualities({ [categoryId]: categoryList }, shapeLists, categoryId, shapeId).includes(pickGrade) ? pickGrade : null, pickType);
+  // Weight of 1000 pcs, for sizes that come in several weights (Swiss HHW).
+  // Such a category picks one size at a time, then one of that size's weights;
+  // a size with just one weight has it chosen already.
+  const weighted = useMemo(() => sizes.some((s) => (s.weight_options?.length ?? 0) > 0), [sizes]);
+  const weightChoices = pickedRows.length === 1 ? pickedRows[0].weight_options ?? [] : [];
+  const weightKey = weightChoices.join('|');
+  const [pickWeight, setPickWeight] = useState('');
+  useEffect(() => { setPickWeight((w) => (w && weightChoices.includes(w) ? w : weightChoices.length === 1 ? weightChoices[0] : '')); }, [weightKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weightMissing = weightChoices.length > 0 && !weightChoices.includes(pickWeight);
+  const lineSpec = (shapeId: number, size?: Size) => optionSpec(pickGrade && lineQualities({ [categoryId]: categoryList }, shapeLists, categoryId, shapeId).includes(pickGrade) ? pickGrade : null, pickType, size?.weight_options?.includes(pickWeight) ? pickWeight : null);
 
   // Every shape x size x colour line the picks make, in the order they are added.
   const combos = useMemo(() => {
@@ -494,7 +504,7 @@ export default function POSelector({
   // A quotation is asking what something would cost, so a quantity is not
   // required to send one. A purchase still needs one.
   const quantitiesOk = multiCarat ? ctNum > 0 && (plainRowCount === 0 || qtyNum > 0) : perLine ? filledLines > 0 && !lineInvalid : qtyNum > 0;
-  const canAdd = pickShapeIds.length > 0 && pickColorIds.length > 0 && pickSizeIdxs.length > 0
+  const canAdd = pickShapeIds.length > 0 && pickColorIds.length > 0 && pickSizeIdxs.length > 0 && !weightMissing
     && (isQuotation ? !lineInvalid : quantitiesOk);
   // The size table: offered once a shape is picked and it has more than one
   // size to choose from. Sizes sold by carat keep the weight-linked picker.
@@ -503,7 +513,7 @@ export default function POSelector({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [pickShapeIds, sizes, allowedBySize, pickColorIds]
   );
-  const tableOffered = !sizeGrid && !stoneFirst && !sizeHidden && tableSizeCount(tableGroupList) > 1
+  const tableOffered = !sizeGrid && !stoneFirst && !sizeHidden && !weighted && tableSizeCount(tableGroupList) > 1
     && !tableGroupList.some((g) => g.sizes.some((s) => s.pcs_per_ct));
   const tableMode = tableOffered && sizeTable;
   // Sizes picked from the list before the shape don't apply to the table, and
@@ -680,7 +690,9 @@ export default function POSelector({
   }
   function changeSizes(idxs: number[]) {
     setSwapNext((r) => ({ ...r, size: false }));
-    setPickSizeIdxs(idxs);
+    // Sizes with weights to choose (Swiss HHW) are picked one at a time: a
+    // new pick replaces the size before it.
+    setPickSizeIdxs(weighted && idxs.length > 1 ? idxs.filter((i) => !pickSizeIdxs.includes(i)).slice(-1) : idxs);
   }
   function changeColors(ids: number[]) {
     setSwapNext((r) => ({ ...r, color: false }));
@@ -747,6 +759,7 @@ export default function POSelector({
 
   function addLine() {
     if (!canAdd) {
+      if (weightMissing && pickShapeIds.length && pickColorIds.length) { setToast('Choose the weight of 1000 pcs first.'); return; }
       setToast(`Pick at least one ${shapeLabel.toLowerCase()}, ${lowerLabel} and ${sizeLabel.toLowerCase()}, and enter quantity first.`);
       return;
     }
@@ -789,7 +802,7 @@ export default function POSelector({
             qtyUnit: quantityField?.unit ?? null,
             requestType: pickRequestType,
             // Only lines whose shape/cut (or category) offers the chosen quality carry it.
-            ...(lineSpec(shape.id) ? { orderSpecs: lineSpec(shape.id) } : {}),
+            ...(lineSpec(shape.id, match) ? { orderSpecs: lineSpec(shape.id, match) } : {}),
             ...(match.pcs_per_ct && qtyFor(match.pcs_per_ct) > 0 ? { orderSpecs: caratSpec(match.pcs_per_ct) } : {})
           };
           next = mergeIntoCart(next, item);
@@ -1043,6 +1056,7 @@ export default function POSelector({
               options={sizeOptions}
               values={pickSizeIdxs}
               onChange={changeSizes}
+              closeOnFirstPick={weighted}
               clearOnOpen={swapNext.size}
               usualIds={usual.sizeIdxs}
               recentIds={usual.recent.sizeIdxs}
@@ -1064,6 +1078,18 @@ export default function POSelector({
             )}
           </div>}
           {allowedBySize && !stoneFirst && !colorHidden && colorField}
+          {weighted && !sizeGrid && !tableMode && (
+            <div>
+              <label className="po-label" id="po-weight-label">Weight of 1000 pcs (gm)</label>
+              {weightChoices.length > 0
+                ? <div className="po-type-toggle po-grade-toggle" role="group" aria-labelledby="po-weight-label">
+                    {weightChoices.map((w) => (
+                      <button key={w} type="button" aria-pressed={pickWeight === w} className={pickWeight === w ? 'active' : ''} onClick={() => setPickWeight(w)} title={weightText(w)}>{w} gm</button>
+                    ))}
+                  </div>
+                : <p className="po-carat-rate">{pickSizeIdxs.length ? 'No weight listed for this size — the team will confirm it.' : `Choose a ${sizeLabel.toLowerCase()} to see its weights.`}</p>}
+            </div>
+          )}
           {!sizeGrid && caratRows.length > 0 && (
             <div>
               <label className="po-label" htmlFor="po-new-carats">Weight (ct){multiCarat ? ' per size' : ''}</label>
