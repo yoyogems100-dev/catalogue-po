@@ -13,7 +13,7 @@ import { tallySuppliers } from '@/lib/tally/suppliers';
 // See app/admin/categories/page.tsx for why this is needed on every admin page.
 export const dynamic = 'force-dynamic';
 
-export default async function NewAdminOrderPage({ searchParams }: { searchParams: Promise<{ customer?: string; from?: string; draft?: string }> }) {
+export default async function NewAdminOrderPage({ searchParams }: { searchParams: Promise<{ customer?: string; from?: string; draft?: string; for?: string; supplier?: string }> }) {
   const params = await searchParams;
   const initialCustomerId = Number(params.customer) || null;
   const fromOrderId = Number(params.from) || null;
@@ -80,7 +80,7 @@ export default async function NewAdminOrderPage({ searchParams }: { searchParams
       <h1 style={{ marginTop: 8 }}>{initialDraft ? `Draft order #D${initialDraft.id}` : 'New order (offline / phone request)'}</h1>
       {draftProblem && <p role="alert" style={{ fontSize: 13, color: '#a3341f' }}>{draftProblem}</p>}
       <p style={{ fontSize: 13, color: '#756e5c', marginBottom: 20 }}>
-        Build a purchase order on a customer's behalf -- for orders taken by phone, WhatsApp, or in person.
+        Build an order on a customer's behalf (taken by phone, WhatsApp or in person), or an order you place with a supplier.
       </p>
       <AdminOrderBuilder
         allCategories={(categories || []).map((c: any) => ({ id: c.id, num: c.num, name: c.name, slug: c.slug }))}
@@ -93,6 +93,8 @@ export default async function NewAdminOrderPage({ searchParams }: { searchParams
         suppliers={supplierChoices}
         tallySuppliers={tallyOnlySuppliers}
         categoryTypes={parseCategoryTypes(typesRow?.value)}
+        initialFor={params.for === 'supplier' ? 'supplier' : 'customer'}
+        initialSupplierId={Number(params.supplier) || null}
         key={initialDraft ? `draft-${initialDraft.id}` : 'new'}
       />
     </>

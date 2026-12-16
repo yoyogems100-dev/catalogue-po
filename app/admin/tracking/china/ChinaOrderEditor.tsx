@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CHINA_STATUS_LABEL, CURRENCIES, parsePasted, type ChinaStatus } from '@/lib/china-tracking';
 import NewShipmentButton from '../NewShipmentButton';
+import PdfPreviewDialog, { fetchPdf, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 
 export type EditorSupplier = { id: number; name: string; country: string | null; active: boolean };
 export type Candidate = { id: number; buyer: string; orderId: number; description: string; left: number; linkedElsewhere: boolean };
@@ -39,6 +40,10 @@ export default function ChinaOrderEditor({ initial, initialLines, suppliers, shi
   const [pasting, setPasting] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const boxRef = useRef<HTMLDivElement>(null);
+  const [pdf, setPdf] = useState<PdfPreviewFile | null>(null);
+  const [makingPdf, setMakingPdf] = useState(false);
+  // What is saved, so the PDF is never made from unsaved edits.
+  const savedState = useRef(JSON.stringify([initial, initialLines]));
   const isNew = o.id === null;
   const candById = useMemo(() => new Map(candidates.map((c) => [c.id, c])), [candidates]);
 
@@ -66,6 +71,7 @@ export default function ChinaOrderEditor({ initial, initialLines, suppliers, shi
     if (isNew && j.id) { router.push(`/admin/tracking/china/${j.id}${j.error ? '?warn=lines' : ''}`); return; }
     if (!res.ok) { setError(j.error || 'Could not save. Please retry.'); return; }
     setSaved(true);
+    savedState.current = JSON.stringify([o, lines]);
     router.refresh();
   }
 
@@ -79,6 +85,22 @@ export default function ChinaOrderEditor({ initial, initialLines, suppliers, shi
     const sup = suppliers.find((s) => s.id === o.supplier_id)?.name || '';
     const text = [`YOYO GEMS order${o.ref ? ` ${o.ref}` : ''}${sup ? ` – ${sup}` : ''}`, ...lines.filter((l) => l.description.trim()).map((l, i) => `${i + 1}. ${l.description} – ${fmt(l.quantity)}${l.unit ? ` ${l.unit}` : ' pcs'}${l.notes ? ` (${l.notes})` : ''}`)].join('\n');
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { prompt('Copy this text:', text); }
+  }
+
+  // The purchase order for the supplier, from what is saved (save first).
+  async function openPdf() {
+    if (!o.id) return;
+    if (JSON.stringify([o, lines]) !== savedState.current) { setError('Save your changes first, then make the PDF.'); return; }
+    setError(''); setMakingPdf(true);
+    try {
+      const f = await fetchPdf(`/api/admin/orders/${o.id}/pdf`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ for: 'supplier-order' }) });
+      const sup = suppliers.find((x) => x.id === o.supplier_id)?.name;
+      setPdf({ url: f.url, fileName: f.fileName, title: `Purchase order #${o.id}${sup ? ` · ${sup}` : ''}` });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The PDF could not be made. Please retry.');
+    } finally {
+      setMakingPdf(false);
+    }
   }
 
   function addLine() {
@@ -148,7 +170,10 @@ export default function ChinaOrderEditor({ initial, initialLines, suppliers, shi
       <section className="trk-section">
         <div className="trk-section-head">
           <h2>What was ordered <small>{lines.length} {lines.length === 1 ? 'line' : 'lines'} · {fmt(totalQty)} pcs</small></h2>
-          <button type="button" className="trk-link-btn" onClick={copyText}>{copied ? 'Copied ✓' : 'Copy for WeChat'}</button>
+          <span className="trk-head-actions">
+            {!isNew && <button type="button" className="trk-link-btn" onClick={() => void openPdf()} disabled={makingPdf}>{makingPdf ? 'Making PDF…' : 'PDF for supplier'}</button>}
+            <button type="button" className="trk-link-btn" onClick={copyText}>{copied ? 'Copied ✓' : 'Copy for WeChat'}</button>
+          </span>
         </div>
         {linkedBuyers.length > 0 && <p className="trk-for">For {linkedBuyers.join(', ')}</p>}
         {lines.length > 6 && (
@@ -224,6 +249,7 @@ export default function ChinaOrderEditor({ initial, initialLines, suppliers, shi
       </section>
 
       {error && <p className="trk-error" role="alert">{error}</p>}
+      <PdfPreviewDialog file={pdf} onClose={() => { if (pdf) { const u = pdf.url; setTimeout(() => URL.revokeObjectURL(u), 10_000); } setPdf(null); }} />
       <div className="trk-save">
         <button type="button" className="btn" onClick={save} disabled={saving}>{saving ? 'Saving…' : isNew ? 'Save China order' : 'Save changes'}</button>
         {saved && <span role="status">Saved ✓</span>}

@@ -2,7 +2,8 @@
 import OrderPhotosEditor from '@/components/admin/OrderPhotosEditor';
 import LineFulfilment from '@/components/admin/LineFulfilment';
 import { LINE_STATUSES, LINE_STATUS_LABEL, type LineStatus } from '@/lib/line-fulfilment';
-import PdfPreviewDialog, { fetchPdf, type PdfPreviewFile } from '@/components/admin/PdfPreview';
+import PdfPreviewDialog, { fetchPdf, saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
+import PdfAudienceDialog from '@/components/admin/PdfAudienceDialog';
 import SpecialOrderComposer from '@/components/SpecialOrderComposer';
 import PacketWeights from '@/components/admin/PacketWeights';
 import type { PacketWeights as PacketWeightsValue } from '@/lib/packet-weights';
@@ -445,6 +446,9 @@ export default function OrderAdminClient({
   const [currentPdfUrl, setCurrentPdfUrl] = useState(pdfUrl);
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const [pdfPreview, setPdfPreview] = useState<PdfPreviewFile | null>(null);
+  // The order PDF's Download asks: for the customer, or a supplier's copy.
+  const [previewIsOrder, setPreviewIsOrder] = useState(false);
+  const [askAudience, setAskAudience] = useState(false);
   const [currentInvoiceUrl, setCurrentInvoiceUrl] = useState(invoiceUrl);
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
   const allItemsPriced = items.length > 0 && items.every((i) => i.unitPrice != null);
@@ -611,6 +615,7 @@ export default function OrderAdminClient({
     setGeneratingPdf(false);
     if (res.ok && data.url) {
       setCurrentPdfUrl(data.url);
+      setPreviewIsOrder(true);
       await previewSaved(data.url, `${isQuotation ? 'Quotation' : 'Order'} #${orderId} preview`, `YOYO-GEMS-${isQuotation ? 'Quotation' : 'Order'}-${orderId}.pdf`);
       setJustUpdated(false);
     } else {
@@ -628,6 +633,7 @@ export default function OrderAdminClient({
     setGeneratingInvoice(false);
     if (res.ok && data.url) {
       setCurrentInvoiceUrl(data.url);
+      setPreviewIsOrder(false);
       await previewSaved(data.url, `Invoice for order #${orderId}`, `YOYO-GEMS-Invoice-${orderId}.pdf`);
     } else {
       setToast(data.error || 'Failed to generate invoice.');
@@ -792,7 +798,16 @@ export default function OrderAdminClient({
           {currentInvoiceUrl && <a className="btn-ghost" href={currentInvoiceUrl} target="_blank" rel="noopener noreferrer">View last invoice</a>}
         </div>
       </div>
-      <PdfPreviewDialog file={pdfPreview} onClose={closePdfPreview} />
+      <PdfPreviewDialog file={pdfPreview} onClose={closePdfPreview} onDownload={previewIsOrder ? () => setAskAudience(true) : undefined} />
+      <PdfAudienceDialog
+        open={askAudience}
+        orderId={orderId}
+        onClose={() => setAskAudience(false)}
+        onCustomer={() => { if (pdfPreview) saveBlobUrl(pdfPreview.url, pdfPreview.fileName); }}
+        suppliers={supplierList
+          .map((s) => ({ id: s.id, name: s.name, lines: items.filter((i) => i.supplierId === s.id).length }))
+          .sort((a, b) => b.lines - a.lines || a.name.localeCompare(b.name))}
+      />
 
       <section style={{ marginBottom: 20 }}>
         <p style={{ fontSize: 13, color: '#756e5c' }}>

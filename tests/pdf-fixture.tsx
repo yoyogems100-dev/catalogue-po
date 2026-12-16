@@ -20,7 +20,20 @@ async function check() {
     logoUrl, contactWhatsapp: null, contactLocation: null
   }} /> as any);
   if (process.env.PRICE_PDF_QA_OUTPUT) writeFileSync(process.env.PRICE_PDF_QA_OUTPUT, prices);
-  for (const buffer of [order, prices]) {
+  // The supplier's copy: structured lines with rates, and free-text supplier-order lines.
+  const supplierCopy = await renderToBuffer(<OrderPdfDocument data={{
+    orderId: 2, statusLabel: '', requestType: 'Place Order', createdAt: '2026-12-16T00:00:00Z', refLabel: 'Ref: Order #2',
+    customerName: null, customerPhone: null, customerCompany: null, comment: null, currency: 'RMB', supplier: { name: 'Test supplier', phone: '+86 1' },
+    items: [{ categoryName: 'CZ', shapeName: 'Round', sizeMm: '3', colorName: 'Red', quantity: 5000, unitPrice: 0.12, requestType: 'Place Order' }],
+    contactWhatsapp: null, contactLocation: 'Jaipur', logoUrl
+  }} /> as any);
+  const supplierOrder = await renderToBuffer(<OrderPdfDocument data={{
+    orderId: 3, statusLabel: '', requestType: 'Place Order', createdAt: '2026-12-16', refLabel: 'PO #3',
+    customerName: null, customerPhone: null, customerCompany: null, comment: 'Send by air', supplier: { name: 'Test supplier' },
+    items: [{ description: 'CZ · Round 3 mm · Red', categoryName: '', shapeName: '', sizeMm: '', colorName: '', quantity: 0, unitPrice: null, requestType: 'Place Order' }],
+    contactWhatsapp: null, contactLocation: null, logoUrl
+  }} /> as any);
+  for (const buffer of [order, prices, supplierCopy, supplierOrder]) {
     assert.equal(buffer.subarray(0, 5).toString(), '%PDF-');
     assert.ok(buffer.length > 1000);
   }
