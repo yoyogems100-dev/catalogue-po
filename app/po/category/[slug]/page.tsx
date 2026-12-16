@@ -1,4 +1,5 @@
 import { photoUrl, photoVideoUrl } from '@/lib/photos';
+import { orderCategoryColors } from '@/lib/category-color-order';
 import { supabasePublic } from '@/lib/supabase-public';
 import { cachedCatalogue } from '@/lib/catalogue-cache';
 import { holePhotos } from '@/lib/drill-data';
@@ -64,7 +65,7 @@ async function loadCategoryData(slug: string) {
 
   const [{ data: shapes }, { data: colors }, { data: tags }, { data: sizes }] = await Promise.all([
     shapeIds.length ? supabasePublic.from('shapes').select('id, name, icon_key, ref_photo_url, short_code').in('id', shapeIds).order('sort_order').order('name') : { data: [] },
-    colorIds.length ? supabasePublic.from('colors').select('id, name, hex_value, ref_photo_url').in('id', colorIds).order('sort_order').order('name') : { data: [] },
+    colorIds.length ? supabasePublic.from('colors').select('id, name, hex_value, ref_photo_url, owner_category_id').in('id', colorIds).order('sort_order').order('name') : { data: [] },
     tagIds.length ? supabasePublic.from('tags').select('id, name').in('id', tagIds) : { data: [] },
     sizeIds.length ? supabasePublic.from('shape_sizes').select('id, shape_id, size_mm').in('id', sizeIds) : { data: [] }
   ]);
@@ -108,7 +109,7 @@ async function loadCategoryData(slug: string) {
     // Hole Punched: the stone drilled with 1, 2 or 3 holes, for the hole count chosen.
     return { id: s.id, name: s.name, iconKey: s.icon_key, shortCode: s.short_code ?? null, refPhotoUrl: photoUrl, holePhotos: holePhotos(link?.drill, link?.ref_photo_url || null) };
   });
-  const colorsFormatted = (colors || []).map((c: any) => ({ id: c.id, name: c.name, hex: c.hex_value, refPhotoUrl: c.ref_photo_url }));
+  const colorsFormatted = orderCategoryColors((colors || []) as any[], category.id).map((c: any) => ({ id: c.id, name: c.name, hex: c.hex_value, refPhotoUrl: c.ref_photo_url }));
 
   // Palettes: only ones with at least one member actually offered in this
   // category, and only those members -- a palette listing a color this

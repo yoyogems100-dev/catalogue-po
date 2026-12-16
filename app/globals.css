@@ -4484,6 +4484,8 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .line-bulk input, .line-bulk select { font-size: 13px; padding: 6px 9px; border-radius: 5px; border: 1px solid var(--line); background: #fff; width: 96px; min-height: 36px; }
 .line-bulk select { width: 118px; }
 .line-bulk > .btn { min-height: 36px; }
+.line-bulk--change { border-color: #c9d4e6; background: #f5f8fd; }
+.line-bulk small { flex-basis: 100%; color: #756e5c; }
 .line-bulk > small { flex-basis: 100%; font-size: 11px; color: #756e5c; }
 .line-pick-box { width: 18px; height: 18px; margin: 0 6px 0 0; vertical-align: middle; cursor: pointer; }
 tr.line-picked > td { background: #fdf6e3; }

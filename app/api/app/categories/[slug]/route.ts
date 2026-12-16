@@ -4,6 +4,7 @@ import { photoUrl } from '@/lib/photos';
 import { getCategoryPricing } from '@/lib/pricing';
 import { cachedCatalogue, SHARED_JSON_CACHE } from '@/lib/catalogue-cache';
 import { fittingSizes } from '@/lib/shape-size-fit';
+import { orderCategoryColors } from '@/lib/category-color-order';
 
 // JSON equivalent of getCategoryData() in app/po/category/[slug]/page.tsx -- powers the
 // app's category detail / Place Order flow (needs the linked shapes/colors/sizes to
@@ -30,7 +31,7 @@ const load = cachedCatalogue(async (slug: string) => {
 
   const [{ data: shapes }, { data: colors }, { data: sizes }] = await Promise.all([
     shapeIds.length ? supabasePublic.from('shapes').select('id, name, icon_key, ref_photo_url').in('id', shapeIds).order('sort_order').order('name') : Promise.resolve({ data: [] }),
-    colorIds.length ? supabasePublic.from('colors').select('id, name, hex_value, ref_photo_url').in('id', colorIds).order('sort_order').order('name') : Promise.resolve({ data: [] }),
+    colorIds.length ? supabasePublic.from('colors').select('id, name, hex_value, ref_photo_url, owner_category_id').in('id', colorIds).order('sort_order').order('name') : Promise.resolve({ data: [] }),
     sizeIds.length ? supabasePublic.from('shape_sizes').select('id, shape_id, size_mm').in('id', sizeIds) : Promise.resolve({ data: [] })
   ]);
 
@@ -61,7 +62,7 @@ const load = cachedCatalogue(async (slug: string) => {
       const photoUrl = link?.ref_photo_url || s.ref_photo_url || null;
       return { id: s.id, name: s.name, iconKey: s.icon_key, refPhotoUrl: photoUrl };
     }),
-    colors: (colors || []).map((c: any) => ({ id: c.id, name: c.name, hex: c.hex_value, refPhotoUrl: c.ref_photo_url })),
+    colors: orderCategoryColors((colors || []) as any[], category.id).map((c: any) => ({ id: c.id, name: c.name, hex: c.hex_value, refPhotoUrl: c.ref_photo_url })),
     sizes: fittingSizes((sizes || []) as any[], (shapes || []) as any[]).map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm })),
     photos: (photos || []).map((p: any) => ({
       id: p.id,
