@@ -36,7 +36,13 @@ const nextConfig = {
       // a self-contained page (its own category cards, search and photos)
       // kept in public/po/accessories. Not permanent, so the card can later
       // point at a regular category page again without browsers remembering this.
-      { source: '/po/category/accessories', destination: '/po/accessories', permanent: false }
+      { source: '/po/category/accessories', destination: '/po/accessories', permanent: false },
+      // The short link for the Semi Precious photo page (owner, 2026-12-16).
+      // A redirect, not a rewrite: the sign-in middleware only watches /po,
+      // /admin and /api, so a rewrite would serve the page without sign-in.
+      // The query string (?stones=...) is kept.
+      { source: '/semiprecious', destination: '/po/semi-precious', permanent: false },
+      { source: '/semi-precious', destination: '/po/semi-precious', permanent: false }
     ];
   },
   // /po/accessories serves that page's index.html. It sits under /po, so the
