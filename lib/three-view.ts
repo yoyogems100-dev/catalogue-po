@@ -7,10 +7,11 @@
 //  rose:      a faceted dome with a flat back
 //  checker:   a checkerboard of small square facets across the crown, a
 //             brilliant pavilion below
+//  cabochon:  (pota) a smooth polished dome, no facets, with a flat back
 // ShapeIcon draws these; nothing here touches the DOM.
 
 type Pt = [number, number];
-type Family = 'brilliant' | 'step' | 'rose' | 'checker';
+type Family = 'brilliant' | 'step' | 'rose' | 'checker' | 'cabochon';
 type Spec = { outline: Pt[]; family: Family; corners?: boolean };
 
 const TAU = Math.PI * 2;
@@ -81,6 +82,14 @@ const SPECS: Record<string, Spec> = {
   'oval-checker': { outline: ellipse(0.7, 1, 28), family: 'checker' },
   'pear-checker': { outline: pear(30), family: 'checker' },
   'marquise-checker': { outline: marquise(28), family: 'checker' },
+  // Cabochons (pota): the same outlines, smooth-domed with a flat back.
+  'round-cabochon': { outline: ellipse(1, 1, 40), family: 'cabochon' },
+  'oval-cabochon': { outline: ellipse(0.7, 1, 40), family: 'cabochon' },
+  'pear-cabochon': { outline: pear(40), family: 'cabochon' },
+  // Two arcs meeting in sharp points, so the smooth marquise doesn't read as an oval.
+  'marquise-cabochon': { outline: ring(40, (t) => [0.52 * Math.sin(t) * Math.abs(Math.sin(t)), -Math.cos(t)]), family: 'cabochon' },
+  'heart-cabochon': { outline: heart(48), family: 'cabochon' },
+  'cushion-cabochon': { outline: superellipse(1, 3.2, 40), family: 'cabochon' },
 };
 
 const H = 24;      // drawing height in viewBox units
@@ -147,12 +156,29 @@ function checkerboard(pts: Pt[], c: Pt): string[] {
   return parts;
 }
 
+/** A smooth dome from above: no facets, just the curved shine of the polish
+ *  along the upper left, following the outline. */
+function domeShine(pts: Pt[], c: Pt): string[] {
+  const b = bounds(pts), n = pts.length;
+  const lift: Pt = [c[0] - (b.x1 - b.x0) * 0.04, c[1] - (b.y1 - b.y0) * 0.04];
+  const inner = scaleAbout(pts, lift, 0.7);
+  // The stretch of the outline that faces up and to the left.
+  const facing = (p: Pt) => { const dx = p[0] - c[0], dy = p[1] - c[1]; return (-dx - dy) / (Math.hypot(dx, dy) || 1); };
+  // Start the arc where it begins, not where the outline happens to start.
+  const start = pts.findIndex((p, i) => facing(p) > 0.35 && facing(pts[(i - 1 + n) % n]) <= 0.35);
+  const ordered: Pt[] = [];
+  for (let k = 0; k < n; k++) { const i = (Math.max(0, start) + k) % n; if (facing(pts[i]) > 0.35) ordered.push(inner[i]); }
+  return ordered.length > 1 ? [pathOf(ordered, false)] : [];
+}
+
 function crown(spec: Spec, left: number): { d: string; w: number } {
   const placed = place(spec.outline, left, H);
   const { w, c } = placed, pts = facetPoints(spec, placed.pts);
   const parts = [pathOf(pts)];
   if (spec.family === 'checker') {
     parts.push(...checkerboard(pts, c));
+  } else if (spec.family === 'cabochon') {
+    parts.push(...domeShine(pts, c));
   } else if (spec.family === 'step') {
     const mid = scaleAbout(pts, c, 0.78), table = scaleAbout(pts, c, 0.52);
     parts.push(pathOf(mid), pathOf(table));
@@ -177,6 +203,11 @@ function pavilion(spec: Spec, left: number): { d: string; w: number } {
   const { w, c } = placed, pts = facetPoints(spec, placed.pts);
   const parts = [pathOf(pts)];
   if (spec.family === 'rose') return { d: parts.join(''), w };
+  if (spec.family === 'cabochon') {
+    // A flat, polished back: the outline and its narrow bevelled rim.
+    parts.push(pathOf(scaleAbout(pts, c, 0.88)));
+    return { d: parts.join(''), w };
+  }
   if (spec.family === 'step') {
     const a = scaleAbout(pts, c, 0.66), b = scaleAbout(pts, c, 0.34);
     parts.push(pathOf(a), pathOf(b));
@@ -195,12 +226,19 @@ function pavilion(spec: Spec, left: number): { d: string; w: number } {
 
 /** The stone seen side-on: crown on the left, girdle, pavilion to the right. */
 function profile(spec: Spec, left: number): { d: string; w: number } {
-  const w = H * (spec.family === 'rose' ? 0.42 : 0.5);
+  const w = H * (spec.family === 'rose' ? 0.42 : spec.family === 'cabochon' ? 0.4 : 0.5);
   const X = (t: number) => left + PAD + t * (w - 2 * PAD), Y = (t: number) => PAD + t * (H - 2 * PAD);
   const parts: string[] = [];
   if (spec.family === 'rose') {
     parts.push(`M${f(X(1))} ${f(Y(0))}Q${f(X(-0.15))} ${f(Y(0.5))} ${f(X(1))} ${f(Y(1))}Z`);
     parts.push(line([X(1), Y(0.5)], [X(0.18), Y(0.5)]), line([X(1), Y(0.2)], [X(0.32), Y(0.32)]), line([X(1), Y(0.8)], [X(0.32), Y(0.68)]));
+    return { d: parts.join(''), w };
+  }
+  if (spec.family === 'cabochon') {
+    // A smooth dome on the left rising from a thin rim, the flat back on the right.
+    parts.push(`M${f(X(0.84))} ${f(Y(0))}C${f(X(-0.12))} ${f(Y(0.02))} ${f(X(-0.12))} ${f(Y(0.98))} ${f(X(0.84))} ${f(Y(1))}L${f(X(1))} ${f(Y(1))}L${f(X(1))} ${f(Y(0))}Z`);
+    parts.push(line([X(0.84), Y(0)], [X(0.84), Y(1)]));
+    parts.push(`M${f(X(0.46))} ${f(Y(0.16))}Q${f(X(0.2))} ${f(Y(0.26))} ${f(X(0.16))} ${f(Y(0.46))}`);
     return { d: parts.join(''), w };
   }
   const g0 = 0.3, g1 = 0.36;
