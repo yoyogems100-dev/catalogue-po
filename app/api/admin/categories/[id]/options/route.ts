@@ -3,6 +3,7 @@ import { isAdminAuthed } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getCategoryPricing } from '@/lib/pricing';
 import { fetchAdminColorCodes } from '@/lib/color-admin-codes';
+import { orderCategoryColors } from '@/lib/category-color-order';
 import { fittingSizes } from '@/lib/shape-size-fit';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { offersAllShapeSizes } from '@/lib/link-order-sizes';
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
 
   const [{ data: shapes }, { data: colors }, { data: sizes }, { data: tags }] = await Promise.all([
     shapeIds.length ? supabaseAdmin.from('shapes').select('id, name, icon_key, ref_photo_url').in('id', shapeIds).order('sort_order').order('name') : Promise.resolve({ data: [] }),
-    colorIds.length ? supabaseAdmin.from('colors').select('id, name, hex_value, ref_photo_url').in('id', colorIds).order('sort_order').order('name') : Promise.resolve({ data: [] }),
+    colorIds.length ? supabaseAdmin.from('colors').select('id, name, hex_value, ref_photo_url, owner_category_id').in('id', colorIds).order('sort_order').order('name') : Promise.resolve({ data: [] }),
     sizeIds.length ? supabaseAdmin.from('shape_sizes').select('id, shape_id, size_mm').in('id', sizeIds) : Promise.resolve({ data: [] }),
     // Specifications too, so the standalone photo uploader can tag a batch with
     // everything a photo carries without a second trip per category.
@@ -83,7 +84,7 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
       return { id: s.id, name: s.name, iconKey: s.icon_key, refPhotoUrl: link?.ref_photo_url || s.ref_photo_url || null };
     }).concat(otherShapes.map((s: any) => ({ id: s.id, name: s.name, iconKey: s.icon_key, refPhotoUrl: s.ref_photo_url || null, notLinked: true }))),
     // adminCode: the owner's own code, shown after the name in admin only.
-    colors: (colors || []).map((c: any) => ({ id: c.id, name: c.name, hex: c.hex_value, refPhotoUrl: c.ref_photo_url, adminCode: codes[c.id] || null })),
+    colors: orderCategoryColors((colors || []) as any[], categoryId).map((c: any) => ({ id: c.id, name: c.name, hex: c.hex_value, refPhotoUrl: c.ref_photo_url, adminCode: codes[c.id] || null })),
     // A 6x9 linked under Square or 3x4 under Round is left out (lib/shape-size-fit).
     sizes: [
       ...linkedSizes.map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm })),
@@ -98,7 +99,7 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
 async function wholeCatalogueOptions() {
   const [{ data: shapes }, { data: colors }, sizes] = await Promise.all([
     supabaseAdmin.from('shapes').select('id, name, icon_key, ref_photo_url').order('sort_order').order('name'),
-    supabaseAdmin.from('colors').select('id, name, hex_value, ref_photo_url').order('sort_order').order('name'),
+    supabaseAdmin.from('colors').select('id, name, hex_value, ref_photo_url, owner_category_id').order('sort_order').order('name'),
     fetchAllRows<{ id: number; shape_id: number; size_mm: string }>((from, to) => supabaseAdmin.from('shape_sizes').select('id, shape_id, size_mm', { count: 'exact' }).order('id').range(from, to))
   ]);
   // Only shapes and colours some category carries: old, unlinked master rows stay out.
@@ -111,7 +112,7 @@ async function wholeCatalogueOptions() {
   const usedColors = new Set((colorLinks.data || []).map((r) => r.color_id));
   const usedSizes = new Set((sizeLinks.data || []).map((r) => r.shape_size_id));
   const shapeList = (shapes || []).filter((s: any) => usedShapes.has(s.id));
-  const colorList = (colors || []).filter((c: any) => usedColors.has(c.id));
+  const colorList = orderCategoryColors((colors || []).filter((c: any) => usedColors.has(c.id)), null);
   const codes = await fetchAdminColorCodes(supabaseAdmin, colorList.map((c: any) => c.id));
   return {
     shapes: shapeList.map((s: any) => ({ id: s.id, name: s.name, iconKey: s.icon_key, refPhotoUrl: s.ref_photo_url || null })),

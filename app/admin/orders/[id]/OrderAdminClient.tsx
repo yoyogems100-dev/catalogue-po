@@ -29,6 +29,8 @@ import WhatsAppIcon from '@/components/admin/WhatsAppIcon';
 import { confirmAction } from '@/components/admin/AdminDialogs';
 import LineFilterBar from '@/components/admin/LineFilterBar';
 import LineBulkUpdate from '@/components/admin/LineBulkUpdate';
+import LineBulkChange from '@/components/admin/LineBulkChange';
+import { applyBulkChange, type BulkChange, type BulkTarget } from '@/lib/bulk-line-change';
 import { isFiltered, matchesLineFilter, NO_LINE_FILTER, type LineFilter } from '@/lib/line-filter';
 import { PAYMENT_STATUS_OPTIONS, normalizePaymentStatus } from '@/lib/payment-status';
 
@@ -486,6 +488,53 @@ export default function OrderAdminClient({
     : filtersOn ? `the ${visibleItems.length} filtered line${visibleItems.length === 1 ? '' : 's'}` : `all ${items.length} line${items.length === 1 ? '' : 's'}`;
   const targetSuppliers = [...new Set(supplierTargets.map((i) => (hasOpenEdits ? supplierIds[i.id] : i.supplierId) || 0))];
   const targetSupplierId = targetSuppliers.length === 1 && targetSuppliers[0] ? targetSuppliers[0] : null;
+  // "Change lines": the same lines as above, as they stand with unsaved edits.
+  const bulkTargets: BulkTarget[] = supplierTargets.map((i) => {
+    const categoryId = rowCategoryIds[i.id] ?? i.categoryId;
+    return {
+      id: i.id,
+      categoryId,
+      shapeId: shapeIds[i.id] ?? null,
+      sizeId: sizeIds[i.id] ?? null,
+      colorId: colorIds[i.id] ?? null,
+      fixedPick: categoryId === i.categoryId && !!specialCategory(i.categoryId),
+      fixedColor: categoryId === 34,
+      fixedQty: isRainbowStrip(i.orderSpecs) || i.orderSpecs?.kind === 'carat'
+    };
+  });
+  const bulkCategoryKey = [...new Set(bulkTargets.filter((t) => !t.fixedPick).map((t) => t.categoryId))].sort().join(',');
+  useEffect(() => {
+    if (!bulkCategoryKey) return;
+    for (const cid of bulkCategoryKey.split(',').map(Number)) if (!optionsFor(cid) && !loadingOptionIds.includes(cid)) void loadOptions(cid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bulkCategoryKey]);
+  // Puts the change into each line's edit boxes (opening the lines for
+  // editing); "Save changes" then saves it like a hand edit.
+  function stageBulkChange(change: BulkChange, priceChange: { cp?: string; sp?: string }) {
+    const sizeMmOf = (sizeId: number | null, cid: number) =>
+      sizeId == null ? null : optionsFor(cid)?.sizes.find((s) => s.id === sizeId)?.sizeMm ?? items.find((i) => i.sizeId === sizeId)?.sizeMm ?? null;
+    const results = applyBulkChange(bulkTargets, change, optionsFor, sizeMmOf);
+    const nextQty = { ...quantities }, nextShape = { ...shapeIds }, nextSize = { ...sizeIds }, nextColor = { ...colorIds };
+    let skippedLines = 0, sizeCleared = 0;
+    for (const r of results) {
+      const item = items.find((i) => i.id === r.id)!;
+      if (r.qty !== undefined) nextQty[r.id] = r.qty * quantityFactor(item.orderSpecs);
+      if (r.shapeId !== undefined) nextShape[r.id] = r.shapeId;
+      if (r.sizeId === null) { delete nextSize[r.id]; sizeCleared++; } else if (r.sizeId !== undefined) nextSize[r.id] = r.sizeId;
+      if (r.colorId !== undefined) nextColor[r.id] = r.colorId;
+      if (r.skipped.length) skippedLines++;
+    }
+    setQuantities(nextQty); setShapeIds(nextShape); setSizeIds(nextSize); setColorIds(nextColor);
+    if (priceChange.cp !== undefined) setCostPrices((cur) => ({ ...cur, ...Object.fromEntries(results.map((r) => [r.id, priceChange.cp!])) }));
+    if (priceChange.sp !== undefined) setPrices((cur) => ({ ...cur, ...Object.fromEntries(results.map((r) => [r.id, priceChange.sp!])) }));
+    setEditingRowIds((cur) => { const next = new Set(cur); results.forEach((r) => next.add(r.id)); return next; });
+    const n = results.length;
+    setToast([
+      `${n} line${n === 1 ? '' : 's'} changed below. Check them, then press Save changes.`,
+      sizeCleared ? `${sizeCleared} line${sizeCleared === 1 ? '' : 's'} need a size for the new shape.` : '',
+      skippedLines ? `${skippedLines} line${skippedLines === 1 ? '' : 's'} could not take every change (not in that category, or a special line) and kept those values.` : ''
+    ].filter(Boolean).join(' '));
+  }
   const regularItems = visibleItems.filter((i) => i.requestType !== 'Request Quotation');
   const quotationItems = visibleItems.filter((i) => i.requestType === 'Request Quotation');
 
@@ -1003,21 +1052,23 @@ export default function OrderAdminClient({
                 <button type="button" className="link-button" onClick={() => setPickedLineIds(new Set())}>Clear {pickedItems.length} ticked</button>
               )}
             </div>
-            <LineBulkUpdate
-              orderId={orderId}
-              targets={supplierTargets.map((i) => ({
-                id: i.id,
-                quantity: i.quantity,
-                unitPrice: i.unitPrice ?? null,
-                costPrice: i.costPrice ?? null,
-                supplierId: i.supplierId || null,
-                specialQty: isRainbowStrip(i.orderSpecs) || i.orderSpecs?.kind === 'carat'
-              }))}
-              scopeText={targetScope}
-              statusReady={items.some((i) => i.lineStatus)}
-              disabledReason={hasOpenEdits ? 'Save or cancel the lines being edited first.' : undefined}
-              onDone={(message, ok) => { setToast(message); if (ok) { setJustUpdated(true); router.refresh(); } }}
-            />
+            <LineBulkChange targets={bulkTargets} optionsFor={optionsFor} scopeText={targetScope} onApply={stageBulkChange} />
+            {!hasOpenEdits && (
+              <LineBulkUpdate
+                orderId={orderId}
+                targets={supplierTargets.map((i) => ({
+                  id: i.id,
+                  quantity: i.quantity,
+                  unitPrice: i.unitPrice ?? null,
+                  costPrice: i.costPrice ?? null,
+                  supplierId: i.supplierId || null,
+                  specialQty: isRainbowStrip(i.orderSpecs) || i.orderSpecs?.kind === 'carat'
+                }))}
+                scopeText={targetScope}
+                statusReady={items.some((i) => i.lineStatus)}
+                  onDone={(message, ok) => { setToast(message); if (ok) { setJustUpdated(true); router.refresh(); } }}
+              />
+            )}
           </>
         )}
         {(() => {

@@ -2,6 +2,7 @@ import { hasFulfilmentColumns, lineStatusOf, sentOf } from '@/lib/line-fulfilmen
 import { supplierKey } from '@/lib/china-tracking';
 import { tallySuppliers } from '@/lib/tally/suppliers';
 import { adminColorLabel, fetchAdminColorCodes } from '@/lib/color-admin-codes';
+import { orderCategoryColors } from '@/lib/category-color-order';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import Link from 'next/link';
@@ -193,12 +194,11 @@ export default async function AdminOrderDetailPage({ params: paramsPromise, sear
 
     const [{ data: allShapes }, { data: allColors }, { data: allSizes }] = await Promise.all([
       allShapeIds.length ? supabaseAdmin.from('shapes').select('id, name').in('id', allShapeIds) : Promise.resolve({ data: [] }),
-      allColorIds.length ? supabaseAdmin.from('colors').select('id, name, hex_value').in('id', allColorIds) : Promise.resolve({ data: [] }),
+      allColorIds.length ? supabaseAdmin.from('colors').select('id, name, hex_value, owner_category_id').in('id', allColorIds).order('sort_order').order('name') : Promise.resolve({ data: [] }),
       allSizeIds.length ? supabaseAdmin.from('shape_sizes').select('id, shape_id, size_mm').in('id', allSizeIds) : Promise.resolve({ data: [] })
     ]);
 
     const shapeById = Object.fromEntries((allShapes || []).map((s: any) => [s.id, s]));
-    const colorById = Object.fromEntries((allColors || []).map((c: any) => [c.id, c]));
     const sizeById = Object.fromEntries((allSizes || []).map((s: any) => [s.id, s]));
 
     categoryOptions = Object.fromEntries(
@@ -206,10 +206,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise, sear
         cid,
         {
           shapes: (catShapes || []).filter((r: any) => r.category_id === cid).map((r: any) => shapeById[r.shape_id]).filter(Boolean),
-          colors: (catColors || [])
-            .filter((r: any) => r.category_id === cid)
-            .map((r: any) => colorById[r.color_id])
-            .filter(Boolean)
+          colors: orderCategoryColors((allColors || []).filter((c: any) => (catColors || []).some((r: any) => r.category_id === cid && r.color_id === c.id)), cid)
             .map((c: any) => ({ id: c.id, name: adminColorLabel(c.name, colorCodes[c.id]), hex: c.hex_value })),
           sizes: (catSizes || []).filter((r: any) => r.category_id === cid).map((r: any) => sizeById[r.shape_size_id]).filter(Boolean).map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm }))
         }
