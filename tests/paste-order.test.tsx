@@ -196,3 +196,16 @@ test('stone search: colour + stone words find the pair; a stone word alone finds
   assert.equal(label(searchStones(map, 'nano')[0]), '— / Nano');
   assert.deepEqual(searchStones(map, 'zzz'), []);
 });
+
+test('a slip copied with line numbers: numbers dropped, Ps/Os shorthand, a stone named on the line', () => {
+  const { rows, resolved } = read('1. Green Nano PS 5x7 hq 500\n2 Green Nano OS 6x8 hq 300\n3) Ruby #5 Pear 8x12 hq 200\n4 Yellow Heighted Pear 4x6 100');
+  assert.equal(rows.length, 4);
+  assert.deepEqual(resolved.map((r) => r.qty), [500, 300, 200, 100]);
+  assert.deepEqual(resolved.slice(0, 2).map((r) => [r.categoryId, r.shapeId, sizeOf(r.sizeId)]), [[3, PEAR, '5x7'], [3, OVAL, '6x8']]);
+  assert.equal(resolved[2].categoryId, 2);
+  assert.equal(resolved[3].categoryId, 38);
+  assert.ok(rows.every((r) => !/\b[1-4]\b/.test(r.hints.note)));
+  // A list that merely starts with sizes keeps them.
+  const sizesFirst = read('4 Green Nano Pear 4x6 100\n7 Green Nano Pear 5x7 100\n9 Green Nano Pear 6x8 100');
+  assert.equal(sizesFirst.rows.length, 3);
+});

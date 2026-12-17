@@ -187,6 +187,8 @@ function normalise(name: string): string {
     .replace(/[^a-z0-9.+#x\s-]/g, ' ')
     .replace(/([a-z])(\d)/g, (m, a, d) => (a === 'x' ? m : `${a} ${d}`)) // "wps4" -> "wps 4", keep "3x5"
     .replace(/\s+/g, ' ').trim()
+    // Common spellings of catalogue colours on bills.
+    .replace(/\bchamp(a|e)nge\b/g, 'champagne')
     // "Wps", "W Mq", "Wrd": a leading W is white -- spell it out so the shape word stands alone.
     .replace(/^w\s*(rd|ps|mq|os|hs|baget|taper|tri|cushion|kite|lily|octostep|octo|star|sqocto|sq|rosecut|rose|polki|oval|pear|round|eight)\b/, 'white $1');
 }
