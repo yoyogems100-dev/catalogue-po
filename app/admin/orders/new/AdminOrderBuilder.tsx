@@ -6,6 +6,7 @@ import PasteListDialog from '@/components/PasteListDialog';
 import type { PastedLine } from '@/lib/paste-order';
 import { cleanLineNote } from '@/lib/line-note';
 import {specialCategory,specKey,specText,gradeSpec,specGrade,type OrderSpecs} from '@/lib/order-specs';
+import { weightText } from '@/lib/size-weights';
 
 import IconSelect from '@/components/IconSelect';
 import { facetAvailability, pickedSizeRows, sizeGroupsOf } from '@/lib/faceted-picker';
@@ -49,9 +50,9 @@ const customerDetails = (c: Customer) => {
   return [maskPhone(c.phone), showCompany ? company : null, c.place?.trim()].filter(Boolean) as string[];
 };
 type Options = {
-  shapes: { id: number; name: string; iconKey?: string | null; refPhotoUrl?: string | null }[];
+  shapes: { id: number; name: string; iconKey?: string | null; refPhotoUrl?: string | null; notLinked?: boolean }[];
   colors: { id: number; name: string; hex: string | null; refPhotoUrl?: string | null; adminCode?: string | null }[];
-  sizes: { id: number; shapeId: number; sizeMm: string }[];
+  sizes: { id: number; shapeId: number; sizeMm: string; weightOptions?: string[] }[];
   pricing?: CategoryPricing;
   /** Whole-catalogue lists only: what each category carries. */
   categories?: CategoryCarries[];
@@ -428,6 +429,20 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
     [sizeGroups, available, pickShapeIds, currentOptions]
   );
 
+  // Weight of 1000 pcs, for stones whose sizes come in set weights (Swiss
+  // HHW): one size at a time, then one of its weights -- same as the buyer's form.
+  const weighted = useMemo(() => (currentOptions?.sizes || []).some((z) => (z.weightOptions?.length ?? 0) > 0), [currentOptions]);
+  const weightChoices = useMemo(() => {
+    if (!weighted || pickSizeIdxs.length !== 1) return [] as string[];
+    const rows = (sizeGroups[pickSizeIdxs[0]]?.rows || []).filter((r) => !pickShapeIds.length || pickShapeIds.includes(r.shapeId));
+    return rows.length === 1 ? rows[0].weightOptions ?? [] : [];
+  }, [weighted, pickSizeIdxs, sizeGroups, pickShapeIds]);
+  const weightKey = weightChoices.join('|');
+  const [pickWeight, setPickWeight] = useState('');
+  useEffect(() => { setPickWeight((w) => (w && weightChoices.includes(w) ? w : weightChoices.length === 1 ? weightChoices[0] : '')); }, [weightKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weightMissing = weightChoices.length > 0 && !weightChoices.includes(pickWeight);
+  const changeSizes = (idxs: number[]) => setPickSizeIdxs(weighted && idxs.length > 1 ? idxs.filter((i) => !pickSizeIdxs.includes(i)).slice(-1) : idxs);
+
   // After "+ Add": reload the category's lists and pick what was just added,
   // keeping the sizes already picked (their place in the list may move).
   // With no category the whole-catalogue lists reload instead, and the stone
@@ -464,7 +479,10 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   // Fills only an empty field, so the list stays open for "+ Add".
   useEffect(() => {
     if (pickCategoryId === 'all' || !currentOptions) return;
-    if (!pickShapeIds.length && currentOptions.shapes.length === 1) setPickShapeIds([currentOptions.shapes[0].id]);
+    // Counted among the stone's own shapes: the others from the catalogue
+    // (offered so an unlinked shape can still be ordered) don't count.
+    const ownShapes = currentOptions.shapes.filter((x) => !x.notLinked);
+    if (!pickShapeIds.length && ownShapes.length === 1) setPickShapeIds([ownShapes[0].id]);
     if (!pickColorIds.length && currentOptions.colors.length === 1) setPickColorIds([currentOptions.colors[0].id]);
     if (!pickSizeIdxs.length && sizeOptions.length === 1 && (pickShapeIds.length > 0 || sizeGroups.length === 1)) setPickSizeIdxs([sizeOptions[0].id]);
   }, [pickCategoryId, currentOptions, pickShapeIds, pickColorIds, pickSizeIdxs, sizeOptions, sizeGroups]);
@@ -531,7 +549,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   // Every shape x colour x size line the picks make.
   const combos = useMemo(() => {
     if (!currentOptions) return [];
-    const list: { key: string; shape: Options['shapes'][number]; color: Options['colors'][number]; size: { id: number; sizeMm: string } }[] = [];
+    const list: { key: string; shape: Options['shapes'][number]; color: Options['colors'][number]; size: { id: number; sizeMm: string; weightOptions?: string[] } }[] = [];
     for (const shapeId of pickShapeIds) {
       const shape = currentOptions.shapes.find((s) => s.id === shapeId);
       if (!shape) continue;
@@ -542,7 +560,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
           const match = sizeGroups[sizeIdx]?.rows.find((r) => r.shapeId === shapeId);
           // Without a category, only what some stone carries (no red Round 0.7 mm if none has it).
           if (match && allowedColors && !allowedColors.get(match.id)?.has(colorId)) continue;
-          if (match) list.push({ key: `${shapeId}-${match.id}-${colorId}`, shape, color, size: { id: match.id, sizeMm: match.sizeMm } });
+          if (match) list.push({ key: `${shapeId}-${match.id}-${colorId}`, shape, color, size: { id: match.id, sizeMm: match.sizeMm, weightOptions: match.weightOptions } });
         }
       }
     }
@@ -559,7 +577,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   const lineText = (key: string) => lineQty[key] ?? pickQty;
   const shortShape = useMemo(() => shapeAbbrevs((currentOptions?.shapes || []).filter((x) => pickShapeIds.includes(x.id))), [currentOptions, pickShapeIds]);
   const qtyInvalid = !/^\d*$/.test(pickQty.trim());
-  const canAdd = plan.lines.length > 0;
+  const canAdd = plan.lines.length > 0 && !weightMissing;
 
   // One line per shape x colour x size combination, at the one quantity or
   // each at its own -- same rule as the customer-facing builder.
@@ -581,7 +599,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
       colorName: combo.color.name,
       colorCode: combo.color.adminCode || null,
       qty,
-      ...(lineType ? { orderSpecs: gradeSpec(null, lineType) } : {})
+      ...(lineType || (pickWeight && combo.size.weightOptions?.includes(pickWeight)) ? { orderSpecs: gradeSpec(null, lineType || null, combo.size.weightOptions?.includes(pickWeight) ? pickWeight : null) } : {})
     }));
     if (!added.length) return;
     setCart([...cart, ...added]);
@@ -960,7 +978,8 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
               optionKind="size"
               options={sizeOptions}
               values={pickSizeIdxs}
-              onChange={(idxs) => { setClearNext((c) => ({ ...c, size: false })); setPickSizeIdxs(idxs); }}
+              onChange={(idxs) => { setClearNext((c) => ({ ...c, size: false })); changeSizes(idxs); }}
+              closeOnFirstPick={weighted || undefined}
               clearOnOpen={clearNext.size}
               usualIds={usual.sizeIdxs}
               recentIds={usual.recent.sizeIdxs}
@@ -971,6 +990,18 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
               addNewNoun="size"
             />
           </div>
+          {weighted && (
+            <div>
+              <label className="po-label" id="admin-weight-label">Weight of 1000 pcs (gm)</label>
+              {weightChoices.length > 0
+                ? <div className="po-type-toggle po-grade-toggle" role="group" aria-labelledby="admin-weight-label">
+                    {weightChoices.map((w) => (
+                      <button key={w} type="button" aria-pressed={pickWeight === w} className={pickWeight === w ? 'active' : ''} onClick={() => setPickWeight(w)} title={weightText(w)}>{w} gm</button>
+                    ))}
+                  </div>
+                : <p className="po-carat-rate">{pickSizeIdxs.length ? 'No weight listed for this size.' : 'Choose a size to see its weights.'}</p>}
+            </div>
+          )}
           <div>
             <label className="po-label" htmlFor="admin-new-qty">Qty (pcs){perLine ? <span className="po-label-note"> · all lines</span> : <span className="po-label-note"> · optional</span>}</label>
             <input id="admin-new-qty" type="text" inputMode="numeric" className="po-qty-input" placeholder="Later" value={pickQty} aria-invalid={qtyInvalid || undefined} onChange={(e) => setPickQty(expandQtyShorthand(e.target.value).replace(/\D/g, ''))} />
