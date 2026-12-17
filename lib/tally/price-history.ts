@@ -44,7 +44,12 @@ export type PriceIndex = {
   items: (TallyItemMatch | null)[];
   /** [date, bill, partyIndex, itemIndex, qty, unit, rate] for customer goods lines with a rate. */
   lines: [string, string, number, number, number, string, number][];
+  /** Latest supplier cost per Tally item (by item index): what we last paid for it. */
+  costs?: Record<number, Cost>;
 };
+
+/** A supplier bill line: rate in the supplier's own money (RMB for China, rupees for India). */
+export type Cost = { date: string; party: string; item: string; rate: number; unit: string };
 
 export function buildPriceIndex(data: TallyData, map: CatalogueMap): PriceIndex {
   const isCustomer = data.parties.map((p) => CUSTOMER_GROUPS.has(p.group));
@@ -56,12 +61,51 @@ export function buildPriceIndex(data: TallyData, map: CatalogueMap): PriceIndex 
     used.add(x[3]);
   }
   lines.sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
+  // Items only ever bought are read too: their cost can price a line nobody has bought yet.
+  for (const x of data.purchases) if (!isCustomer[x[2]] && x[6] > 0) used.add(x[3]);
   const items = data.items.map((name, i) => (used.has(i) ? matchTallyItem(name, map) : null));
   const customers = data.parties
     .filter((p, i) => isCustomer[i] && (p.sold > 0 || p.purchased > 0))
     .map((p) => ({ name: p.name, lastTxn: p.lastTxn }))
     .sort((a, b) => (a.lastTxn < b.lastTxn ? 1 : a.lastTxn > b.lastTxn ? -1 : a.name.localeCompare(b.name)));
-  return { parties: data.parties.map((p) => p.name), customers, items, lines };
+  // Supplier costs: the newest bill per item from anyone who isn't a customer.
+  const costs: Record<number, Cost> = {};
+  // Cash and bank aren't suppliers: a "Cash" bill has no supplier's price to go by.
+  const isMoney = data.parties.map((p) => /cash|bank/i.test(p.group) || /^(cash|petty cash)$/i.test(p.name.trim()));
+  for (const x of data.purchases) {
+    if (isCustomer[x[2]] || isMoney[x[2]] || !(x[6] > 0)) continue;
+    const have = costs[x[3]];
+    if (!have || x[0] >= have.date) costs[x[3]] = { date: x[0], party: data.parties[x[2]]?.name || '', item: data.items[x[3]] || '', rate: x[6], unit: x[5] };
+  }
+  const index: PriceIndex = { parties: data.parties.map((p) => p.name), customers, items, lines, costs };
+  return index;
+}
+
+const median = (xs: number[]) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/**
+ * How many times cost a party (or everyone, for null) usually pays: the
+ * median of sale rate ÷ our last cost of the same Tally item, over bulk
+ * lines (500 pcs and up). Only costs from one supplier are compared, so
+ * the ratio is in that supplier's money: an RMB cost × an RMB-based ratio
+ * gives rupees, and a rupee supplier never mixes in.
+ */
+export function markupOf(index: PriceIndex, parties: Set<string> | null, supplier: string): number | null {
+  const costs = index.costs || {};
+  const ratios: number[] = [];
+  for (const [, , p, i, qty, unit, rate] of index.lines) {
+    if (qty < 500 || (parties && !parties.has(index.parties[p]))) continue;
+    const c = costs[i];
+    if (!c || c.party !== supplier || c.unit !== unit || !(c.rate > 0)) continue;
+    const r = rate / c.rate;
+    if (r > 0.5 && r < 200) ratios.push(r);
+  }
+  return ratios.length >= (parties ? 3 : 20) ? median(ratios) : null;
 }
 
 function lineMatch(m: TallyItemMatch, line: PriceLine): PriceHit['match'] | null {
@@ -146,4 +190,119 @@ export function parsePartyLinks(value: string | null | undefined): Record<number
     }
   } catch { /* a broken setting links nobody */ }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// A rate to quote, with the reason
+
+export type Suggestion = {
+  /** Rupees per piece (or per the unit of the sales it came from); null when nothing to go on. */
+  rate: number | null;
+  /**
+   * theirs: this party's own last rate; linked: a party counted with them;
+   * others: what everyone else paid; estimate: our cost × their usual markup.
+   */
+  basis: 'theirs' | 'linked' | 'others' | 'estimate' | 'none';
+  /** One plain sentence: where the rate comes from. */
+  reason: string;
+  /** The sale the rate was taken from (theirs / linked). */
+  hit?: PriceHit;
+  /** Our latest cost of the same stone, when Tally has one. */
+  cost?: Cost;
+  /** Rates everyone else paid, newest first (for the table's Others column). */
+  others: PriceHit[];
+  /** This party's own past rates, newest first. */
+  mine: PriceHit[];
+};
+
+/** Past ₹ rates keep their own decimals; a worked-out rate rounds up, 2 decimals (3 under ₹1). */
+export function roundUpRate(n: number): number {
+  const f = n >= 1 ? 100 : 1000;
+  return Math.ceil(n * f - 1e-9) / f;
+}
+
+const shortDay = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
+const pcs = (n: number, unit: string) => `${n.toLocaleString('en-IN')} ${unit ? unit.toLowerCase() : 'pcs'}`;
+
+type Hit = PriceHit & { itemIndex: number };
+
+/**
+ * A rate to quote for one line. In order: what this party paid last for the
+ * same stone (same colour and quality first, then the same stone in another
+ * colour -- "billed as ..."), then what a party counted with them paid, then
+ * the median of everyone's recent bulk sales, then our cost × this party's
+ * usual markup. Every answer says which, so the team can judge it.
+ */
+export function suggestRate(index: PriceIndex, party: string | null, also: string[], line: PriceLine & { qty?: number | null }): Suggestion {
+  const hits: Hit[] = [];
+  for (const [date, bill, p, i, qty, unit, rate] of index.lines) {
+    const m = index.items[i];
+    if (!m) continue;
+    const match = lineMatch(m, line);
+    if (match) hits.push({ date, bill, party: index.parties[p], item: m.name, qty, unit, rate, match, itemIndex: i });
+  }
+  // One unit only: the one most of these sales were in (pieces, nearly always).
+  const units = new Map<string, number>();
+  hits.forEach((h) => units.set(h.unit, (units.get(h.unit) || 0) + 1));
+  const unit = [...units].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const same = hits.filter((h) => h.unit === unit);
+  const alsoSet = new Set(also.filter((a) => a && a !== party));
+  const mine = same.filter((h) => h.party === party);
+  const linked = same.filter((h) => alsoSet.has(h.party));
+  const others = same.filter((h) => h.party !== party && !alsoSet.has(h.party));
+  const byTier = (hs: Hit[]) => {
+    const exact = hs.filter((h) => h.match === 'exact');
+    return exact.length ? exact : hs;
+  };
+  const wantBulk = (line.qty || 0) >= 1000;
+  const pick = (hs: Hit[]) => {
+    const tier = byTier(hs);
+    return (wantBulk && tier.find((h) => h.qty >= 500)) || tier[0];
+  };
+  // Our cost: the newest bill for any matching item, same colour/quality first.
+  const costs = index.costs || {};
+  const costHits: { c: Cost; match: PriceHit['match'] }[] = [];
+  for (const [k, c] of Object.entries(costs)) {
+    const m = index.items[Number(k)];
+    const match = m ? lineMatch(m, line) : null;
+    if (match && (unit ? c.unit === unit : true)) costHits.push({ c, match });
+  }
+  const costTier = costHits.some((x) => x.match === 'exact') ? costHits.filter((x) => x.match === 'exact') : costHits;
+  const cost = costTier.map((x) => x.c).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  const plain = (h: Hit): PriceHit => { const { itemIndex, ...rest } = h; void itemIndex; return rest; };
+  const base = { others: byTier(others).slice(0, 5).map(plain), mine: byTier(mine).slice(0, 5).map(plain), ...(cost ? { cost } : {}) };
+  const billedAs = (h: Hit) => (h.match === 'close' ? ` · billed as “${h.item}”` : '');
+
+  if (mine.length) {
+    const h = pick(mine);
+    return { ...base, rate: h.rate, basis: 'theirs', hit: plain(h), reason: `${h.party} paid this on ${shortDay(h.date)} (${pcs(h.qty, h.unit)})${billedAs(h)}` };
+  }
+  if (linked.length) {
+    const h = pick(linked);
+    return { ...base, rate: h.rate, basis: 'linked', hit: plain(h), reason: `${h.party} paid this on ${shortDay(h.date)} (${pcs(h.qty, h.unit)})${billedAs(h)}` };
+  }
+  const who = new Set([party, ...alsoSet].filter((x): x is string => !!x));
+  const theirMarkup = cost && who.size ? markupOf(index, who, cost.party) : null;
+  const markup = theirMarkup ?? (cost ? markupOf(index, null, cost.party) : null);
+  const estimate = cost && markup ? roundUpRate(cost.rate * markup) : null;
+  const tier = byTier(others);
+  const bulk = tier.filter((h) => h.qty >= 500).slice(0, 5);
+  const range = (hs: Hit[]) => { const r = hs.map((h) => h.rate); const lo = Math.min(...r), hi = Math.max(...r); return lo === hi ? `${lo}` : `${lo}–${hi}`; };
+  const othersText = bulk.length ? ` · others’ bulk ${range(bulk)}` : tier.length ? ` · others paid ${range(tier.slice(0, 5))} in small orders` : '';
+  const costText = cost ? `our cost ${cost.rate} for “${cost.item}” (${cost.party}, ${shortDay(cost.date)})` : '';
+  const estimateReason = `~ estimate: ${costText} × ${markup?.toFixed(1)}, ${theirMarkup ? 'their usual markup' : 'the usual markup'}`;
+  // Their own markup on today's cost says more about them than one other buyer's bill.
+  if (estimate && theirMarkup) return { ...base, rate: estimate, basis: 'estimate', reason: estimateReason + othersText };
+  if (bulk.length) {
+    const m = roundUpRate(median(bulk.map((h) => h.rate))!);
+    return { ...base, rate: m, basis: 'others', reason: `Others’ recent bulk sales: ${bulk.length === 1 ? `${bulk[0].party} ${shortDay(bulk[0].date)}` : `median of ${bulk.length} (${range(bulk)})`}${tier[0].match === 'close' ? ' · similar stone, other colour/quality' : ''}` };
+  }
+  if (estimate) return { ...base, rate: estimate, basis: 'estimate', reason: estimateReason + othersText };
+  // A small-lot rate is no price for a bulk order: shown, never filled in.
+  if (tier.length) return { ...base, rate: null, basis: 'none', reason: `Only small orders by others (${range(tier.slice(0, 5))})${cost ? ` · ${costText}` : ''}: check the cost before quoting` };
+  if (cost) return { ...base, rate: null, basis: 'none', reason: `Never sold; ${costText} — no markup to go by yet` };
+  return { ...base, rate: null, basis: 'none', reason: 'Never sold or bought in Tally: get the supplier cost first' };
 }

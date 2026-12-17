@@ -93,6 +93,8 @@ const SHAPE_ALIASES: Record<string, string | string[]> = {
   rd: 'round', rnd: 'round',
   princes: 'princess', sq: ['square', 'sq princess'], square: ['sq princess'], sqr: ['square', 'sq princess'], cush: 'cushion', cushon: 'cushion',
   hart: 'heart', ovel: 'oval', peer: 'pear',
+  // The team's own short forms, as in Tally item names (owner, 2026-12-10).
+  hs: 'heart', ps: 'pear', os: 'oval', ms: 'marquise', baget: 'baguette', tri: 'trillion',
   emerald: 'emerald cut', emarald: 'emerald cut', radient: 'radiant', checkers: 'checker',
   cobochon: 'cabochon', cabachon: 'cabochon', cabochan: 'cabochon', cab: 'cabochon', cabs: 'cabochon',
 };
@@ -312,9 +314,24 @@ function qtyCell(text: string): { qty: number | null; rest: string[] } {
 }
 
 /** Reads a pasted list into rows. Lines that name things but no size or quantity carry down to the lines below. */
+/**
+ * A numbered list -- a bill book's S. No. column ("1 Green Nano Oval 4x6
+ * 5000", "2. ...", "3) ...") -- loses its numbers, so they aren't read as a
+ * size or kept as a note. Only a run counting up from 1 or 2, one by one,
+ * over at least three lines, is taken as numbering.
+ */
+export function stripSerialNumbers(lines: string[]): string[] {
+  const rx = /^\s*(\d{1,3})\s*[.):-]?\s+(?=[a-zA-Z#])/;
+  const filled = lines.filter((l) => l.trim() && !l.includes('\t'));
+  const numbered = filled.map((l) => l.match(rx)).filter((m): m is RegExpMatchArray => !!m).map((m) => Number(m[1]));
+  if (numbered.length < 3 || numbered.length < filled.length * 0.6 || numbered[0] > 2) return lines;
+  if (!numbered.every((n, i) => i === 0 || n === numbered[i - 1] + 1)) return lines;
+  return lines.map((l) => (l.includes('\t') ? l : l.replace(rx, '')));
+}
+
 export function parsePastedList(text: string, map: CatalogueMap): PasteParse {
   const dict = dictFor(map);
-  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const lines = stripSerialNumbers(text.replace(/\r\n?/g, '\n').split('\n'));
   const rows: PasteRow[] = [];
   const ignored: string[] = [];
   const ctx = { colorIds: [] as number[], shapeIds: [] as number[], categoryIds: null as number[] | null, grade: null as string | null, note: '', unknown: '' };
@@ -528,6 +545,14 @@ export function resolveRow(row: PasteRow, pick: PastePick, map: CatalogueMap, ct
   }
   const named = !!(h.categoryIds || colorHint.length || shapeHint.length);
   let cat: MapCategory | undefined;
+  // Still two stones: one whose name is written on the line wins ("Green Nano
+  // Oval 4x6" -- the colour Green Nano is in Nano and Coloured CZ, but "nano"
+  // names the stone Nano).
+  if (cats.length > 1 && !pick.categoryId) {
+    const said = new Set(words(row.raw));
+    const byName = cats.filter((c) => words(c.name).some((w) => !CATEGORY_STOPWORDS.has(w) && !isNumeric(w) && w.length > 2 && said.has(w)));
+    if (byName.length === 1) cats = byName;
+  }
   if (cats.length === 1) cat = cats[0];
   else if (cats.length > 1 && prefer && cats.some((c) => c.id === prefer)) cat = cats.find((c) => c.id === prefer);
   else if (cats.length > 1 && ctx.preferredCategory) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { CatalogueMap } from '../lib/catalogue-map';
 import type { TallyData } from '../lib/tally/types';
 import { matchTallyItem, tallySize, sameSize } from '../lib/tally/item-match';
-import { buildPriceIndex, pricesFor, suggestParties, parsePartyLinks } from '../lib/tally/price-history';
+import { buildPriceIndex, pricesFor, suggestParties, parsePartyLinks, suggestRate, roundUpRate } from '../lib/tally/price-history';
 import { buildIndex, ask } from '../lib/tally/query';
 
 // A small made-up catalogue with the live category ids the matcher knows.
@@ -148,4 +148,57 @@ test('Tally Ask: a customer and a stone together answers with their rates', () =
   const b = ask(ix, 'asha jewels wrd 6star');
   assert.equal(b.kind, 'partyRates');
   if (b.kind === 'partyRates') { assert.equal(b.lines.length, 0); assert.match(b.summary, /Never billed/); }
+});
+
+test('a rate to quote: their own, a linked name, cost × their markup, others, or none', () => {
+  const party = (name: string, group: string) => ({ name, group, role: '', state: '', address: '', opening: 0, openingType: '' as const, closing: 0, closingType: '' as const, purchased: 0, sold: 1, paidNoStock: 0, receivedNoStock: 0, vouchers: 1, lastTxn: '2026-11-01' });
+  const data: TallyData = {
+    version: 1,
+    meta: { company: 'Test', note: '', fileName: '', uploadedAt: '2026-12-01T00:00:00Z', firstDate: '2026-04-01', lastDate: '2026-11-30' },
+    parties: [party('Asha Jewels Surat', 'Sundry Debtors'), party('Bala Ji Rajkot', 'Sundry Debtors'), party('Lotus Supplier Co', 'Sundry Creditors'), party('Cash', 'Cash-in-Hand')],
+    items: ['Wrd 1.20 2 Star SQ', 'Wrd 1.30 2 Star SQ', 'Wrd 1.20 6star Gq'],
+    sales: [
+      ['2026-06-01', '10', 0, 0, 5000, 'Pcs', 0.09, 450, ''], ['2026-07-01', '11', 0, 0, 1000, 'Pcs', 0.09, 90, ''],
+      ['2026-09-05', '12', 0, 0, 4000, 'Pcs', 0.08, 320, ''], ['2026-10-02', '20', 1, 1, 2000, 'Pcs', 0.12, 240, '']
+    ],
+    purchases: [
+      ['2026-08-01', 'P1', 2, 0, 90000, 'Pcs', 0.03, 2700, ''], ['2026-09-01', 'P2', 2, 1, 50000, 'Pcs', 0.04, 2000, ''],
+      // A cash bill is no supplier's price.
+      ['2026-10-01', 'C1', 3, 2, 100, 'Pcs', 5, 500, '']
+    ],
+    returns: [], vouchers: [], stock: [], ledgers: []
+  };
+  const index = buildPriceIndex(data, map);
+  const r120 = { categoryId: 48, shapeId: ROUND, sizeMm: '1.20', colorId: 1, grade: '2 Star', qty: 5000 };
+  const r130 = { ...r120, sizeMm: '1.30' };
+
+  const own = suggestRate(index, 'Asha Jewels Surat', [], r120);
+  assert.deepEqual([own.basis, own.rate], ['theirs', 0.08]);
+  assert.equal(own.cost?.rate, 0.03);
+  assert.equal(own.cost?.party, 'Lotus Supplier Co');
+
+  // A new firm of the same buyer: Asha's rate, said as Asha's.
+  const linked = suggestRate(index, 'Chetan Gems', ['Asha Jewels Surat'], r120);
+  assert.deepEqual([linked.basis, linked.rate], ['linked', 0.08]);
+  assert.match(linked.reason, /Asha Jewels Surat/);
+
+  // Asha never bought 1.30: Lotus cost 0.04 × Asha's usual ×3 beats Bala's one bill.
+  const est = suggestRate(index, 'Asha Jewels Surat', [], r130);
+  assert.deepEqual([est.basis, est.rate], ['estimate', 0.12]);
+  assert.match(est.reason, /^~ estimate/);
+  assert.deepEqual(est.others.map((h) => h.party), ['Bala Ji Rajkot']);
+
+  // Nobody's markup to go by: others' bulk sale.
+  const others = suggestRate(index, 'Chetan Gems', [], r130);
+  assert.deepEqual([others.basis, others.rate], ['others', 0.12]);
+
+  // The cash-bought GQ stone has no cost; a size nobody sells has nothing at all.
+  assert.notEqual(suggestRate(index, 'Chetan Gems', [], { ...r120, grade: '6 Star GQ' }).cost?.party, 'Cash');
+  const none = suggestRate(index, 'Asha Jewels Surat', [], { ...r120, sizeMm: '1.40' });
+  assert.deepEqual([none.basis, none.rate], ['none', null]);
+
+  // Worked-out rupees round up: 2 decimals, 3 under ₹1.
+  assert.equal(roundUpRate(9.401), 9.41);
+  assert.equal(roundUpRate(0.0841), 0.085);
+  assert.equal(roundUpRate(0.12000000000000001), 0.12);
 });
