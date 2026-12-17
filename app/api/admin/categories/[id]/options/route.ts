@@ -8,6 +8,7 @@ import { fittingSizes } from '@/lib/shape-size-fit';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { offersAllShapeSizes } from '@/lib/link-order-sizes';
 import { sameSizeKey } from '@/lib/size-label';
+import { weightList } from '@/lib/size-weights';
 
 // Returns the shapes/colors/sizes linked to a category -- used by the admin
 // "create order" builder to populate pickers as each category is added,
@@ -51,9 +52,21 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
   // stone -- a shape or size someone forgot to link is still orderable, and
   // is linked when the order is saved (lib/link-order-sizes; owner, 2026-12-08).
   const linkedSizes = fittingSizes(sizes || [], shapes || []);
+  // Sizes that come in set weights (Swiss HHW): the weights to choose from.
+  // Read on its own so a database without the column still loads the lists.
+  const weightsBySize = new Map<number, string[]>();
+  if (sizeIds.length) {
+    const { data: weighted, error: weightError } = await supabaseAdmin.from('category_shape_sizes').select('shape_size_id, weight_options').eq('category_id', categoryId).not('weight_options', 'is', null);
+    if (!weightError) for (const row of (weighted || []) as any[]) {
+      const list = weightList(row.weight_options || []);
+      if (list.length) weightsBySize.set(row.shape_size_id, list);
+    }
+  }
   let otherSizes: any[] = [];
   let otherShapes: any[] = [];
-  if (req.nextUrl.searchParams.get('allSizes') === '1' && offersAllShapeSizes(categoryId)) {
+  // A stone whose sizes carry weights keeps its own size list, as Moissanite
+  // does: a size from elsewhere would have no weight to choose.
+  if (req.nextUrl.searchParams.get('allSizes') === '1' && offersAllShapeSizes(categoryId) && weightsBySize.size === 0) {
     // Shapes some stone carries: old, unlinked master rows stay out.
     const used = await fetchAllRows<{ shape_id: number }>((f, t) => supabaseAdmin.from('category_shapes').select('shape_id', { count: 'exact' }).order('category_id').order('shape_id').range(f, t));
     const onStone = new Set(shapeIds);
@@ -87,7 +100,7 @@ export async function GET(req: NextRequest, { params: paramsPromise }: { params:
     colors: orderCategoryColors((colors || []) as any[], categoryId).map((c: any) => ({ id: c.id, name: c.name, hex: c.hex_value, refPhotoUrl: c.ref_photo_url, adminCode: codes[c.id] || null })),
     // A 6x9 linked under Square or 3x4 under Round is left out (lib/shape-size-fit).
     sizes: [
-      ...linkedSizes.map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm })),
+      ...linkedSizes.map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm, ...(weightsBySize.has(s.id) ? { weightOptions: weightsBySize.get(s.id) } : {}) })),
       // notLinked: shown in admin, linked to this stone once ordered.
       ...otherSizes.map((s: any) => ({ id: s.id, shapeId: s.shape_id, sizeMm: s.size_mm, notLinked: true }))
     ],
