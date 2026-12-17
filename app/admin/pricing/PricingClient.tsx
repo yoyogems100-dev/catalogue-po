@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { compareSizes, searchTokens, sizeMatches } from '@/lib/price-filter';
 import IconSelect from '@/components/IconSelect';
 import PriceListDownloadButton from '@/components/admin/PriceListDownloadButton';
+import { PdfPreviewLink } from '@/components/admin/PdfPreview';
 import CustomerNamesInput from '@/components/admin/CustomerNamesInput';
 import { todayIso } from '@/lib/price-list-options';
 import GSeriesPricing from '@/components/admin/GSeriesPricing';
@@ -429,14 +430,11 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         ) : (
           <button type="button" className="btn" disabled>Download price list</button>
         )}
-        <a
-          className="btn-ghost"
-          href={categoryId && !savingPrice && !loading ? `/api/categories/${categoryId}/size-chart` : undefined}
-          aria-disabled={!categoryId || savingPrice || loading}
-          style={!categoryId ? { pointerEvents: 'none', opacity: 0.5 } : undefined}
-        >
-          Download shape &amp; size chart
-        </a>
+        {categoryId && !savingPrice && !loading ? (
+          <PdfPreviewLink href={`/api/categories/${categoryId}/size-chart`} title="Shape & size chart">Download shape &amp; size chart</PdfPreviewLink>
+        ) : (
+          <button type="button" className="btn-ghost" disabled>Download shape &amp; size chart</button>
+        )}
       </div>
 
       {!gSeries && categoryId && (

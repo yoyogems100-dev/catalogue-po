@@ -166,9 +166,9 @@ export default function AccessoriesPdfButton({ catalogue, overrides: savedOv }: 
     if (preview) { const url = preview.url; setTimeout(() => URL.revokeObjectURL(url), 10_000); }
     setPreview(null);
   }
-  function download() {
+  function download(chosenName?: string) {
     if (!preview) return;
-    saveBlobUrl(preview.url, preview.fileName);
+    saveBlobUrl(preview.url, chosenName || preview.fileName);
     closePreview();
     dialogRef.current?.close();
   }

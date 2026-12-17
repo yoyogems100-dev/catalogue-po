@@ -2,7 +2,7 @@
 import OrderPhotosEditor from '@/components/admin/OrderPhotosEditor';
 import LineFulfilment from '@/components/admin/LineFulfilment';
 import { LINE_STATUSES, LINE_STATUS_LABEL, type LineStatus } from '@/lib/line-fulfilment';
-import PdfPreviewDialog, { fetchPdf, saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
+import PdfPreviewDialog, { PdfPreviewLink, fetchPdf, saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 import PdfAudienceDialog from '@/components/admin/PdfAudienceDialog';
 import SpecialOrderComposer from '@/components/SpecialOrderComposer';
 import PacketWeights from '@/components/admin/PacketWeights';
@@ -451,6 +451,8 @@ export default function OrderAdminClient({
   // The order PDF's Download asks: for the customer, or a supplier's copy.
   const [previewIsOrder, setPreviewIsOrder] = useState(false);
   const [askAudience, setAskAudience] = useState(false);
+  // The file name typed in the preview, for the customer copy saved after "Download for…".
+  const [chosenPdfName, setChosenPdfName] = useState('');
   const [currentInvoiceUrl, setCurrentInvoiceUrl] = useState(invoiceUrl);
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
   const allItemsPriced = items.length > 0 && items.every((i) => i.unitPrice != null);
@@ -844,15 +846,21 @@ export default function OrderAdminClient({
             {generatingInvoice ? 'Generating…' : 'Generate invoice'}
           </button>
           {!allItemsPriced && <span style={{ fontSize: 11, color: '#756e5c' }}>{INVOICE_BLOCKED_HINT}</span>}
-          {currentInvoiceUrl && <a className="btn-ghost" href={currentInvoiceUrl} target="_blank" rel="noopener noreferrer">View last invoice</a>}
+          {currentInvoiceUrl && <PdfPreviewLink href={currentInvoiceUrl} title={`Invoice for order #${orderId}`}>View last invoice</PdfPreviewLink>}
         </div>
       </div>
-      <PdfPreviewDialog file={pdfPreview} onClose={closePdfPreview} onDownload={previewIsOrder ? () => setAskAudience(true) : undefined} />
+      <PdfPreviewDialog file={pdfPreview} onClose={closePdfPreview} onDownload={previewIsOrder ? (name) => { setChosenPdfName(name); setAskAudience(true); } : undefined} />
       <PdfAudienceDialog
         open={askAudience}
         orderId={orderId}
         onClose={() => setAskAudience(false)}
-        onCustomer={() => { if (pdfPreview) saveBlobUrl(pdfPreview.url, pdfPreview.fileName); }}
+        onCustomer={() => { if (pdfPreview) saveBlobUrl(pdfPreview.url, chosenPdfName || pdfPreview.fileName); }}
+        onSupplierPdf={(file) => {
+          // The supplier's copy replaces the customer one in the preview, to check and rename it too.
+          if (pdfPreview) { const old = pdfPreview.url; setTimeout(() => URL.revokeObjectURL(old), 10_000); }
+          setPreviewIsOrder(false);
+          setPdfPreview(file);
+        }}
         suppliers={supplierList
           .map((s) => ({ id: s.id, name: s.name, lines: items.filter((i) => i.supplierId === s.id).length }))
           .sort((a, b) => b.lines - a.lines || a.name.localeCompare(b.name))}

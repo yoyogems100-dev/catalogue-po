@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { fetchPdf, saveBlobUrl } from './PdfPreview';
+import { fetchPdf, type PdfPreviewFile } from './PdfPreview';
 
 export type AudienceSupplier = { id: number; name: string; lines: number };
 
@@ -10,13 +10,15 @@ export type AudienceSupplier = { id: number; name: string; lines: number };
  * copy that names the supplier and leaves the customer out. Suppliers already
  * set on this order's lines are listed first.
  */
-export default function PdfAudienceDialog({ open, orderId, suppliers, onClose, onCustomer }: {
+export default function PdfAudienceDialog({ open, orderId, suppliers, onClose, onCustomer, onSupplierPdf }: {
   open: boolean;
   orderId: number;
   suppliers: AudienceSupplier[];
   onClose: () => void;
   /** Saves the customer PDF already in the preview. */
   onCustomer: () => void;
+  /** Shows the supplier's PDF in the preview, where it is checked, renamed and saved. */
+  onSupplierPdf: (file: PdfPreviewFile) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -44,9 +46,8 @@ export default function PdfAudienceDialog({ open, orderId, suppliers, onClose, o
       const pdf = await fetchPdf(`/api/admin/orders/${orderId}/pdf`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ for: 'supplier', supplierId: s.id })
       });
-      saveBlobUrl(pdf.url, pdf.fileName);
-      setTimeout(() => URL.revokeObjectURL(pdf.url), 10_000);
       ref.current?.close();
+      onSupplierPdf({ url: pdf.url, fileName: pdf.fileName, title: `Order #${orderId} · for ${s.name}` });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The PDF could not be made. Please retry.');
     } finally {

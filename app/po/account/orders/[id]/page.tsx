@@ -14,6 +14,7 @@ import OrderStepper, { milestoneLabel } from '@/components/OrderStepper';
 import { milestoneIndex } from '@/lib/order-milestones';
 import OrderDetailClient from './OrderDetailClient';
 import DiscussionPhotos from '@/components/DiscussionPhotos';
+import { PdfPreviewLink } from '@/components/admin/PdfPreview';
 import { orderPhotosOf } from '@/lib/order-photos';
 import { ANY_CATEGORY_ID, ANY_CATEGORY_NAME } from '@/lib/cart-storage';
 
@@ -142,7 +143,7 @@ export default async function AccountOrderDetailPage({ params: paramsPromise }: 
         {order.comment && <p><strong>Order description:</strong> {order.comment}</p>}
         {photos.length > 0 && <div style={{ margin: '0 0 14px' }}><strong>Photos attached</strong><DiscussionPhotos paths={photos} label={`Order #${order.id}`} /></div>}
         {buyerPaymentStatus(order.payment_status) && <p>Payment: {paymentStatusLabel(order.payment_status)}</p>}
-        {order.pdf_url && <p><a className="btn-ghost" href={order.pdf_url} target="_blank" rel="noopener noreferrer">Download latest order PDF</a></p>}
+        {order.pdf_url && <p><PdfPreviewLink href={order.pdf_url} title={`Order #${order.id}`}>Download latest order PDF</PdfPreviewLink></p>}
         {order.status === 'placed' && <p>Our team will confirm pricing and availability.</p>}
 
         <OrderDetailClient
