@@ -273,7 +273,7 @@ export function suggestRate(index: PriceIndex, party: string | null, also: strin
   const costTier = costHits.some((x) => x.match === 'exact') ? costHits.filter((x) => x.match === 'exact') : costHits;
   const cost = costTier.map((x) => x.c).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   const plain = (h: Hit): PriceHit => { const { itemIndex, ...rest } = h; void itemIndex; return rest; };
-  const base = { others: byTier(others).slice(0, 5).map(plain), mine: byTier(mine).slice(0, 5).map(plain), ...(cost ? { cost } : {}) };
+  const base = { others: byTier(others).slice(0, 5).map(plain), mine: byTier([...mine, ...linked]).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5).map(plain), ...(cost ? { cost } : {}) };
   const billedAs = (h: Hit) => (h.match === 'close' ? ` · billed as “${h.item}”` : '');
 
   if (mine.length) {

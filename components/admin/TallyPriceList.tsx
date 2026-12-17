@@ -48,8 +48,15 @@ const day = (iso: string) => {
 const num = (s: string) => { const n = Number(s.replace(/[₹,\s]/g, '')); return Number.isFinite(n) && n > 0 ? n : null; };
 const plainRate = (n: number) => (n >= 1 ? n.toFixed(2).replace(/\.00$/, '') : String(Number(n.toFixed(4))));
 
-const BASIS: Record<Suggestion['basis'], string> = {
-  theirs: 'Their last', linked: 'Counted with them', others: 'Others', estimate: 'Estimate', none: 'No history'
+/** What the suggested rate is based on, in a few words. */
+const basisLabel = (s: Suggestion) => {
+  switch (s.basis) {
+    case 'theirs': return 'Their own rate';
+    case 'linked': return `${(s.hit?.party || 'Linked name').slice(0, 16)}'s rate`;
+    case 'others': return "Others' rate";
+    case 'estimate': return 'Estimate';
+    default: return 'No history';
+  }
 };
 
 export default function TallyPriceList({ open, onClose, lines, customerId, customerName, onApply }: {
@@ -68,6 +75,7 @@ export default function TallyPriceList({ open, onClose, lines, customerId, custo
   const [loading, setLoading] = useState(false);
   const [rates, setRates] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState('');
+  const [info, setInfo] = useState('');
 
   const body = useMemo(() => JSON.stringify({
     customerId, suggest: true, ...(party ? { party } : {}), also,
@@ -182,7 +190,7 @@ export default function TallyPriceList({ open, onClose, lines, customerId, custo
                 </div>
               </div>
               <p className="pl-hint">
-                {loading ? 'Working out rates…' : <>Suggested from Tally{reply?.asOf ? <> up to {day(reply.asOf)}</> : null}. Their own last rate first, then names counted with them, then our cost × their usual markup (marked ~), then others’ bulk sales. Edit any rate.</>}
+                {loading ? 'Working out rates…' : <>Suggested from Tally{reply?.asOf ? <> up to {day(reply.asOf)}</> : null}. Their own last rate first (or one of their other names above), then our cost × their usual markup, then others’ bulk sales. Tap ⓘ to see how a rate was worked out. Edit any rate.</>}
               </p>
               <ol className="tpl-rows">
                 {lines.map((l, i) => {
@@ -197,16 +205,20 @@ export default function TallyPriceList({ open, onClose, lines, customerId, custo
                         <span>{l.qty ? `${l.qty.toLocaleString('en-IN')} pcs` : 'qty later'}{l.note ? ` · ${l.note}` : ''}</span>
                       </div>
                       <div className="tpl-facts">
-                        <span><em>Their last</em> {last ? <>{fmtRate(last.rate)} <small>{day(last.date)}</small></> : '—'}</span>
+                        <span><em>Last paid</em> {last ? <>{fmtRate(last.rate)} <small>{last.party !== party ? `${last.party.slice(0, 12)}, ` : ''}{day(last.date)}</small></> : <small>Never billed</small>}</span>
                         <span><em>Others</em> {other ? <>{fmtRate(other.rate)} <small>{other.party.slice(0, 18)}</small></> : '—'}</span>
                         <span><em>Cost</em> {s?.cost ? <>{s.cost.rate} <small>{s.cost.party.slice(0, 12)}</small></> : '—'}</span>
                       </div>
-                      <label className="tpl-rate">
-                        <span className={`tpl-basis tpl-basis--${s?.basis || 'none'}`}>{s ? BASIS[s.basis] : loading ? '…' : '—'}</span>
+                      <div className="tpl-rate">
+                        <span className="tpl-basis-row">
+                          <span className={`tpl-basis tpl-basis--${s?.basis || 'none'}`}>{s ? basisLabel(s) : loading ? '…' : '—'}</span>
+                          {s && <button type="button" className={`tpl-info${info === l.key ? ' is-open' : ''}`} aria-label="How this rate was worked out"
+                            aria-expanded={info === l.key} onClick={(e) => { e.preventDefault(); setInfo((cur) => (cur === l.key ? '' : l.key)); }}>i</button>}
+                          {s && <span className="tpl-tip" role="tooltip">{s.reason}</span>}
+                        </span>
                         <span className="tpl-rate-box">₹<input inputMode="decimal" value={rates[l.key] ?? ''} placeholder="rate"
                           onChange={(e) => setRates((cur) => ({ ...cur, [l.key]: e.target.value }))} aria-label={`Rate for line ${i + 1}`} /></span>
-                      </label>
-                      {s && <p className="tpl-reason">{s.reason}</p>}
+                      </div>
                     </li>
                   );
                 })}
