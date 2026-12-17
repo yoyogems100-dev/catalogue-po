@@ -11,6 +11,10 @@ const CATALOGUES: Record<number, CategoryCatalogue[]> = {
     { label: 'Download catalogue PDF', file: 'YOYO-GEMS-Semi-Precious-Beads-Catalogue.pdf' },
     { label: 'Catalogue with Ask buttons', file: 'YOYO-GEMS-Semi-Precious-Beads-Catalogue-with-Ask.pdf' },
   ],
+  // 22 = Natural Pearls: 12 sizes, 2–3 mm to 8–8.5 mm, built from the owner's photos.
+  22: [
+    { label: 'Download catalogue PDF', file: 'YOYO-GEMS-Natural-Pearls-Catalogue.pdf' },
+  ],
 };
 
 export function categoryCatalogues(categoryId: number): { label: string; href: string }[] {
