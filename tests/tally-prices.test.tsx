@@ -202,3 +202,23 @@ test('a rate to quote: their own, a linked name, cost × their markup, others, o
   assert.equal(roundUpRate(0.0841), 0.085);
   assert.equal(roundUpRate(0.12000000000000001), 0.12);
 });
+
+test('a rate to quote: a pear priced from their oval bill; an unread shape never stands in', () => {
+  const party = (name: string, group: string) => ({ name, group, role: '', state: '', address: '', opening: 0, openingType: '' as const, closing: 0, closingType: '' as const, purchased: 0, sold: 1, paidNoStock: 0, receivedNoStock: 0, vouchers: 1, lastTxn: '2026-11-01' });
+  const data: TallyData = {
+    version: 1,
+    meta: { company: 'Test', note: '', fileName: '', uploadedAt: '2026-12-01T00:00:00Z', firstDate: '2026-04-01', lastDate: '2026-11-30' },
+    parties: [party('Asha Jewels Surat', 'Sundry Debtors')],
+    items: ['Rtsp Os 8*12', 'Rtsp Leaf Clover 8*12'],
+    sales: [['2026-09-05', '12', 0, 0, 3000, 'Pcs', 18.25, 54750, ''], ['2026-07-01', '13', 0, 1, 20, 'Pcs', 60, 1200, '']],
+    purchases: [], returns: [], vouchers: [], stock: [], ledgers: []
+  };
+  const index = buildPriceIndex(data, map);
+  const pear = suggestRate(index, 'Asha Jewels Surat', [], { categoryId: 2, shapeId: PEAR, sizeMm: '8x12', colorId: 2, grade: null, qty: 3000 });
+  assert.deepEqual([pear.basis, pear.rate], ['theirs', 18.25]);
+  assert.match(pear.reason, /Pear and Oval of one size sell at one rate/);
+  assert.equal(pear.mine[0]?.item, 'Rtsp Os 8*12');
+  // A heart is neither: the Leaf Clover bill (shape not read) is not its rate.
+  const heart = suggestRate({ ...index, twins: {} }, 'Asha Jewels Surat', [], { categoryId: 2, shapeId: 23, sizeMm: '8x12', colorId: 2, grade: null, qty: 2000 });
+  assert.notEqual(heart.rate, 60);
+});

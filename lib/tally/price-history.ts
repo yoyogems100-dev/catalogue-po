@@ -46,7 +46,19 @@ export type PriceIndex = {
   lines: [string, string, number, number, number, string, number][];
   /** Latest supplier cost per Tally item (by item index): what we last paid for it. */
   costs?: Record<number, Cost>;
+  /** Shapes the team prices alike at the same size (Oval and Pear, Octagon and Baguette): shape id -> twin id. */
+  twins?: Record<number, number>;
+  /** Shape names by id, for reasons. */
+  shapeNames?: Record<number, string>;
 };
+
+// Shapes sold at one rate per size (seen on the team's own bills: Oval 6x8 =
+// Pear 6x8, Octo 5x7 = Baguette 5x7). Heart and square are not: heart is dearer.
+const TWIN_SHAPES: [string, string][] = [['oval', 'pear'], ['octagon', 'baguette']];
+
+// The Round category carries coloured rounds Tally may bill under Coloured CZ: one stone.
+const CATEGORY_KIN: Record<number, number> = { 56: 12 };
+const kin = (id: number | null) => (id === null ? null : CATEGORY_KIN[id] ?? id);
 
 /** A supplier bill line: rate in the supplier's own money (RMB for China, rupees for India). */
 export type Cost = { date: string; party: string; item: string; rate: number; unit: string };
@@ -77,7 +89,14 @@ export function buildPriceIndex(data: TallyData, map: CatalogueMap): PriceIndex 
     const have = costs[x[3]];
     if (!have || x[0] >= have.date) costs[x[3]] = { date: x[0], party: data.parties[x[2]]?.name || '', item: data.items[x[3]] || '', rate: x[6], unit: x[5] };
   }
-  const index: PriceIndex = { parties: data.parties.map((p) => p.name), customers, items, lines, costs };
+  const twins: Record<number, number> = {};
+  const byName = (n: string) => map.shapes.find((sh) => sh.name.trim().toLowerCase() === n)?.id;
+  for (const [a, b] of TWIN_SHAPES) {
+    const ia = byName(a), ib = byName(b);
+    if (ia && ib) { twins[ia] = ib; twins[ib] = ia; }
+  }
+  const shapeNames = Object.fromEntries(map.shapes.map((sh) => [sh.id, sh.name]));
+  const index: PriceIndex = { parties: data.parties.map((p) => p.name), customers, items, lines, costs, twins, shapeNames };
   return index;
 }
 
@@ -109,8 +128,9 @@ export function markupOf(index: PriceIndex, parties: Set<string> | null, supplie
 }
 
 function lineMatch(m: TallyItemMatch, line: PriceLine): PriceHit['match'] | null {
-  if (m.notStone || m.categoryId !== line.categoryId) return null;
-  if (line.shapeId && m.shapeId && m.shapeId !== line.shapeId) return null;
+  if (m.notStone || kin(m.categoryId) !== kin(line.categoryId)) return null;
+  // A Tally name whose shape couldn't be read (Leaf Clover) is never taken for the line's shape.
+  if (line.shapeId && m.shapeId !== line.shapeId) return null;
   if (line.sizeMm) {
     if (!m.size || sameSize(m.size) !== sameSize(sizeKey(line.sizeMm))) return null;
   } else if (m.size) return null;
@@ -283,6 +303,28 @@ export function suggestRate(index: PriceIndex, party: string | null, also: strin
   if (linked.length) {
     const h = pick(linked);
     return { ...base, rate: h.rate, basis: 'linked', hit: plain(h), reason: `${h.party} paid this on ${shortDay(h.date)} (${pcs(h.qty, h.unit)})${billedAs(h)}` };
+  }
+  // Never bought this shape, but bought its twin at this size (a pear for an oval): same rate.
+  const twin = line.shapeId ? index.twins?.[line.shapeId] : undefined;
+  if (twin) {
+    const twLine = { ...line, shapeId: twin };
+    const tw: Hit[] = [];
+    for (const [date, bill, p, i, qty, u, rate] of index.lines) {
+      const m = index.items[i];
+      const who = index.parties[p];
+      if (!m || (unit && u !== unit) || (who !== party && !alsoSet.has(who))) continue;
+      const match = lineMatch(m, twLine);
+      if (match) tw.push({ date, bill, party: who, item: m.name, qty, unit: u, rate, match, itemIndex: i });
+    }
+    if (tw.length) {
+      const h = pick(tw);
+      const names = index.shapeNames || {};
+      const a = names[line.shapeId!] || 'this shape', b = names[twin] || 'its twin';
+      return {
+        ...base, mine: base.mine.length ? base.mine : [plain(h)], rate: h.rate, basis: h.party === party ? 'theirs' : 'linked', hit: plain(h),
+        reason: `${h.party} paid this for ${b} on ${shortDay(h.date)} (${pcs(h.qty, h.unit)}, “${h.item}”): ${a} and ${b} of one size sell at one rate`
+      };
+    }
   }
   const who = new Set([party, ...alsoSet].filter((x): x is string => !!x));
   const theirMarkup = cost && who.size ? markupOf(index, who, cost.party) : null;
