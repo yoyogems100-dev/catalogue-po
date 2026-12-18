@@ -1,7 +1,7 @@
 // Checks what the bill form sends before it is saved. The server works the
 // amounts out again from the lines (billTotals); totals typed in the browser
 // are never trusted.
-import { billTotals, cleanGstin, financialYear, roundTo, type BillLine, type BillTotals, type TaxKind } from './calc';
+import { billTotals, cleanFileName, cleanGstin, fileShortOf, financialYear, roundTo, type BillLine, type BillTotals, type TaxKind } from './calc';
 import { REF_FIELDS, type BillBuyer, type BillRefs, type BillSeller, type PartyDefaults } from './types';
 
 export type BillInput = {
@@ -16,6 +16,8 @@ export type BillInput = {
   /** null: round to the nearest rupee. */
   roundOff: number | null;
   refs: BillRefs;
+  /** PDF file name; '' = the usual pattern. */
+  fileName?: string;
 };
 
 export type CleanBill = Omit<BillInput, 'roundOff'> & { fy: string; totals: BillTotals; roundOff: number | null };
@@ -92,13 +94,32 @@ export function checkBill(input: BillInput): { ok: true; error?: undefined; bill
       id: input.id && n(input.id) > 0 ? Math.trunc(n(input.id)) : null,
       invoiceNo, date, fy: financialYear(date),
       partyId: input.partyId && n(input.partyId) > 0 ? Math.trunc(n(input.partyId)) : null,
-      buyer, lines, taxKind, taxRate, roundOff: ro, refs: cleanRefs(input.refs), totals
+      buyer, lines, taxKind, taxRate, roundOff: ro, refs: cleanRefs(input.refs), fileName: cleanFileName(input.fileName || ''), totals
     }
   };
 }
 
 /** What the customer's next bill starts from: this bill's first line and tax. */
-export function defaultsFrom(b: { lines: BillLine[]; taxKind: TaxKind; taxRate: number }): PartyDefaults {
+/** A customer's saved defaults, as typed in the customer editor. */
+export function cleanDefaults(d: Partial<PartyDefaults> | undefined): PartyDefaults {
+  const out: PartyDefaults = {};
+  if (!d) return out;
+  if (str(d.description, 200)) out.description = str(d.description, 200);
+  if (str(d.hsn, 20)) out.hsn = str(d.hsn, 20);
+  if (str(d.unit, 12)) out.unit = str(d.unit, 12);
+  if (n(d.rate) > 0) out.rate = roundTo(n(d.rate), 4);
+  if (n(d.taxRate) >= 0 && n(d.taxRate) <= 28 && d.taxRate != null && String(d.taxRate) !== '') out.taxRate = roundTo(n(d.taxRate), 4);
+  if (d.taxKind === 'igst' || d.taxKind === 'cgst_sgst') out.taxKind = d.taxKind;
+  const short = cleanFileName(d.fileShort || '').slice(0, 60);
+  if (short) out.fileShort = short;
+  return out;
+}
+
+export function defaultsFrom(b: { lines: BillLine[]; taxKind: TaxKind; taxRate: number; fileName?: string }, before: PartyDefaults = {}): PartyDefaults {
   const l = b.lines[0];
-  return l ? { description: l.description, hsn: l.hsn, unit: l.unit, rate: l.rate, taxRate: b.taxRate, taxKind: b.taxKind } : {};
+  const fileShort = fileShortOf(b.fileName || '') || before.fileShort;
+  return {
+    ...(l ? { description: l.description, hsn: l.hsn, unit: l.unit, rate: l.rate, taxRate: b.taxRate, taxKind: b.taxKind } : {}),
+    ...(fileShort ? { fileShort } : {})
+  };
 }

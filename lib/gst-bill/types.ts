@@ -70,6 +70,8 @@ export type PartyDefaults = {
   rate?: number;
   taxRate?: number;
   taxKind?: TaxKind;
+  /** Their name as used in PDF file names: "Gold Prince" in "283- Gold Prince (GST-E)". */
+  fileShort?: string;
 };
 
 export type Party = BillBuyer & {
@@ -94,10 +96,12 @@ export type Bill = {
   roundOff: number;
   total: number;
   refs: BillRefs;
+  /** PDF file name without .pdf; '' = the usual "283- Name (GST-E)". */
+  fileName: string;
   seller: BillSeller;
   source: 'app' | 'excel';
   cancelled: boolean;
 };
 
 /** One bill as read from the Excel bill book, before it has a customer id. */
-export type ImportedBill = Omit<Bill, 'id' | 'partyId' | 'seller' | 'source' | 'cancelled'> & { sheet: string };
+export type ImportedBill = Omit<Bill, 'id' | 'partyId' | 'seller' | 'source' | 'cancelled' | 'fileName'> & { sheet: string };

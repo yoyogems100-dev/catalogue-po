@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  amountInWords, billTotals, cleanGstin, financialYear, percentText, rateText, rupeesPaiseInWords, solveForTarget, taxKindFor
+  amountInWords, billFileName, billTotals, cleanFileName, fileShortOf, renumberFileName, shortNameFor, cleanGstin, financialYear, percentText, rateText, rupeesPaiseInWords, solveForTarget, taxKindFor
 } from '../lib/gst-bill/calc';
 import { parseBillBook, parseBillSheet, parseDate, partyKey, type SheetLike } from '../lib/gst-bill/excel';
-import { checkBill } from '../lib/gst-bill/validate';
+import { checkBill, cleanDefaults, defaultsFrom } from '../lib/gst-bill/validate';
 
 const line = (qty: number, rate: number, unit = 'GM') => ({ description: 'Synthetic Stones', hsn: '71049900', qty, rate, unit, disc: 0 });
 
@@ -147,4 +147,24 @@ test('the server re-checks a bill before saving it', () => {
   assert.equal(checkBill({ ...base, roundOff: -0.2 }).ok, false);
   assert.ok(checkBill({ ...base, roundOff: -1.5 }).ok, '601.50 - 1.50 = 600 is fine');
   assert.equal(checkBill({ ...base, lines: Array.from({ length: 9 }, () => line(1, 1)) }).ok, false);
+});
+
+test('PDF file names follow "283- Gold Prince (GST-E)" and can be changed', () => {
+  assert.equal(billFileName(283, 'Gold Prince'), '283- Gold Prince (GST-E)');
+  assert.equal(shortNameFor('GOLDPRINCE JEWEL INDUSTRY INDIA PVT LTD'), 'Goldprince');
+  assert.equal(shortNameFor('SHREE VANDANA ART JEWELLERS'), 'Vandana Art');
+  assert.equal(shortNameFor('M/s Sample Traders'), 'Sample Traders');
+  assert.equal(fileShortOf('283- Gold Prince (GST-E)'), 'Gold Prince');
+  assert.equal(fileShortOf('283- Gold Prince (GST-E).pdf'), 'Gold Prince');
+  assert.equal(fileShortOf('Gold Prince October'), '');
+  assert.equal(renumberFileName('283- Gold Prince (GST-E)', 284), '284- Gold Prince (GST-E)');
+  assert.equal(renumberFileName('Gold Prince bill', 284), 'Gold Prince bill');
+  assert.equal(cleanFileName('a/b: c?.pdf'), 'a b c');
+  // The customer remembers the name part of a typed file name; a bill without one keeps what they had.
+  assert.equal(defaultsFrom({ lines: [line(1, 6)], taxKind: 'igst', taxRate: 0.25, fileName: '283- Gold Prince (GST-E)' }).fileShort, 'Gold Prince');
+  assert.equal(defaultsFrom({ lines: [line(1, 6)], taxKind: 'igst', taxRate: 0.25 }, { fileShort: 'Gold Prince' }).fileShort, 'Gold Prince');
+  assert.deepEqual(cleanDefaults({ fileShort: ' Gold/Prince ', rate: 6, taxKind: 'x' as never }), { fileShort: 'Gold Prince', rate: 6 });
+  const ok = checkBill({ invoiceNo: 283, date: '2026-10-15', buyer: { name: 'Sample', address: '', gstin: '', email: '' }, lines: [line(1, 6)], taxKind: 'igst', taxRate: 0.25, roundOff: null, refs: {}, fileName: '283- Gold Prince (GST-E).pdf' });
+  assert.ok(ok.ok);
+  assert.equal(ok.bill.fileName, '283- Gold Prince (GST-E)');
 });

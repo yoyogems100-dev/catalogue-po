@@ -258,3 +258,38 @@ export function rateText(n: number): string {
   const d = decimalsOf(n);
   return Number(n).toFixed(d > 0 ? Math.min(4, Math.max(2, d)) : n < 100 ? 1 : 2);
 }
+
+// ---- PDF file names: "283- Gold Prince (GST-E)", as the owner names them.
+
+const NAME_PREFIX = /^(m\/?s\.?|shree|shri|sri|messrs\.?)\s+/i;
+const NAME_NOISE = new Set(['pvt', 'pvt.', 'private', 'ltd', 'ltd.', 'limited', 'llp', 'india', 'industry', 'industries', 'jewel', 'jewels',
+  'jeweller', 'jewellers', 'jewellery', 'jewelry', 'jewelers', 'gems', 'gem', 'exports', 'export', 'impex', 'co', 'co.', 'company', 'and', '&', 'the',
+  'enterprises', 'enterprise', 'international', 'intl', 'corporation', 'corp']);
+
+/** A short customer name for file names: "GOLDPRINCE JEWEL INDUSTRY INDIA PVT LTD" -> "Goldprince". Edit it once per customer. */
+export function shortNameFor(name: string): string {
+  const title = (w: string) => w.toLowerCase().replace(/(^|[-(])\w/g, (c) => c.toUpperCase());
+  const words = name.replace(/\s+/g, ' ').trim().replace(NAME_PREFIX, '').split(' ').filter(Boolean);
+  const kept = words.filter((w) => !NAME_NOISE.has(w.toLowerCase()));
+  return (kept.length ? kept : words).slice(0, 2).map(title).join(' ');
+}
+
+/** Characters a file name can't hold, and the .pdf ending, taken out. */
+export function cleanFileName(raw: string): string {
+  return String(raw ?? '').replace(/\.pdf$/i, '').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').slice(0, 120);
+}
+
+/** "283- Gold Prince (GST-E)" (without .pdf). */
+export function billFileName(invoiceNo: number | string, short: string): string {
+  return cleanFileName(`${invoiceNo}- ${short || 'Bill'} (GST-E)`);
+}
+
+/** The customer part of a file name in that pattern, or '' when it doesn't follow it. */
+export function fileShortOf(fileName: string): string {
+  return /^\d+\s*-\s*(.+?)\s*\(GST[^)]*\)\s*$/i.exec(cleanFileName(fileName))?.[1]?.trim() || '';
+}
+
+/** Keeps a typed file name in step with a new invoice number: "283- X" -> "284- X". */
+export function renumberFileName(fileName: string, invoiceNo: number | string): string {
+  return /^\d+\s*-/.test(fileName) ? fileName.replace(/^\d+/, String(invoiceNo)) : fileName;
+}

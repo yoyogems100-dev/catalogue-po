@@ -35,6 +35,8 @@ create table if not exists gst_bills (
   total numeric(14,2) not null,
   refs jsonb not null default '{}'::jsonb,
   seller jsonb not null default '{}'::jsonb,
+  -- PDF file name without .pdf, e.g. '283- Gold Prince (GST-E)'; '' = made from the number and customer.
+  file_name text not null default '' check (length(file_name) <= 120),
   source text not null default 'app' check (source in ('app', 'excel')),
   cancelled boolean not null default false,
   created_at timestamptz not null default now(),

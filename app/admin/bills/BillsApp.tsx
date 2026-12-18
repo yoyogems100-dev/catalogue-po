@@ -1,16 +1,16 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import PdfPreviewDialog, { type PdfPreviewFile } from '@/components/admin/PdfPreview';
+import PdfPreviewDialog, { saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 import { confirmAction, notify } from '@/components/admin/AdminDialogs';
 import {
-  amountInWords, billTotals, cleanGstin, financialYear, isPieceUnit, money, qtyText, rateText,
-  solveForTarget, taxKindFor, type BillLine, type TaxKind
+  amountInWords, billFileName, billTotals, cleanFileName, cleanGstin, financialYear, isPieceUnit, money, qtyText, rateText,
+  renumberFileName, shortNameFor, solveForTarget, taxKindFor, type BillLine, type TaxKind
 } from '@/lib/gst-bill/calc';
 import { parseBillBook, type SheetLike } from '@/lib/gst-bill/excel';
 import { EMPTY_SELLER, REF_FIELDS, type Bill, type BillBuyer, type BillRefs, type BillSeller, type ImportedBill, type Party } from '@/lib/gst-bill/types';
 import {
-  cancelBillAction, deleteBillAction, deletePartyAction, importBookAction, reloadAction,
+  cancelBillAction, deleteBillAction, renameBillFileAction, deletePartyAction, importBookAction, reloadAction,
   saveBillAction, savePartyAction, saveSellerAction
 } from './actions';
 
@@ -31,6 +31,8 @@ type Draft = {
   /** '' = round to the nearest rupee. */
   roundOff: string;
   refs: BillRefs;
+  /** PDF file name as typed; '' = the usual "283- Name (GST-E)". */
+  fileName: string;
   /** The amount to fit, '' when the quantity and rate are typed by hand. */
   target: string;
   basis: 'total' | 'taxable';
@@ -64,7 +66,7 @@ function newDraft(bills: Bill[], party?: Party | null): Draft {
       rate: d.rate != null ? String(d.rate) : EMPTY_LINE.rate, unit: d.unit || EMPTY_LINE.unit, disc: ''
     }],
     taxKind: party ? (party.gstin ? taxKindFor(party.gstin, party.address) : d.taxKind || taxKindFor('', party.address)) : 'igst',
-    taxRate: String(d.taxRate ?? 0.25), roundOff: '', refs: {}, target: '', basis: 'total', adjust: 'qty', note: ''
+    taxRate: String(d.taxRate ?? 0.25), roundOff: '', refs: {}, fileName: '', target: '', basis: 'total', adjust: 'qty', note: ''
   };
 }
 
@@ -78,7 +80,7 @@ function draftFromBill(b: Bill, asCopy: boolean, bills: Bill[]): Draft {
     lines: b.lines.map((l) => ({ description: l.description, hsn: l.hsn, qty: asCopy ? '' : String(l.qty), rate: String(l.rate), unit: l.unit, disc: l.disc ? String(l.disc) : '' })),
     taxKind: b.taxKind, taxRate: String(b.taxRate),
     roundOff: !asCopy && Math.abs(auto - b.roundOff) > 0.001 ? String(b.roundOff) : '',
-    refs: asCopy ? {} : { ...b.refs }, target: '', basis: 'total', adjust: 'qty', note: ''
+    refs: asCopy ? {} : { ...b.refs }, fileName: asCopy ? '' : b.fileName, target: '', basis: 'total', adjust: 'qty', note: ''
   };
 }
 
@@ -95,15 +97,20 @@ function fit(d: Draft): Draft {
   return { ...d, lines, roundOff: '', note };
 }
 
-function fileNameFor(b: Pick<Bill, 'invoiceNo' | 'buyer'>) {
-  const name = b.buyer.name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\s+/g, ' ').trim();
-  return `${b.invoiceNo}- ${name} (GST).pdf`;
+/** The customer's short name for files: as saved on the customer, else made from their name. */
+function shortFor(buyerName: string, partyId: number | null, parties: Party[]) {
+  return parties.find((p) => p.id === partyId)?.defaults?.fileShort || shortNameFor(buyerName);
 }
 
-async function makePdf(bill: Bill): Promise<PdfPreviewFile> {
+/** "283- Gold Prince (GST-E)": the bill's own name when one was typed. */
+function fileNameFor(b: Pick<Bill, 'invoiceNo' | 'buyer' | 'partyId' | 'fileName'>, parties: Party[]) {
+  return b.fileName || billFileName(b.invoiceNo, shortFor(b.buyer.name, b.partyId, parties));
+}
+
+async function makePdf(bill: Bill, parties: Party[]): Promise<PdfPreviewFile> {
   const [{ pdf }, mod] = await Promise.all([import('@react-pdf/renderer'), import('@/lib/pdf/GstInvoiceDocument')]);
   const blob = await pdf(React.createElement(mod.default, { bill }) as any).toBlob();
-  return { url: URL.createObjectURL(blob), fileName: fileNameFor(bill), title: `Invoice No. ${bill.invoiceNo} · ${bill.buyer.name} · ₹${inr(bill.total)}` };
+  return { url: URL.createObjectURL(blob), fileName: `${fileNameFor(bill, parties)}.pdf`, title: `Invoice No. ${bill.invoiceNo} · ${bill.buyer.name} · ₹${inr(bill.total)}` };
 }
 
 export default function BillsApp({ initial }: { initial: Data }) {
@@ -112,14 +119,30 @@ export default function BillsApp({ initial }: { initial: Data }) {
   const [draft, setDraft] = useState<Draft>(() => newDraft(initial.bills));
   const [preview, setPreview] = useState<PdfPreviewFile | null>(null);
   const [busy, setBusy] = useState('');
+  /** The saved bill on show in the preview (0 = an unsaved draft). */
+  const [previewBill, setPreviewBill] = useState<Bill | null>(null);
 
   async function showPdf(bill: Bill) {
     setBusy('pdf');
-    try { setPreview(await makePdf(bill)); } catch (e) { notify((e as Error).message || 'Could not make the PDF.'); } finally { setBusy(''); }
+    try { setPreview(await makePdf(bill, data.parties)); setPreviewBill(bill); } catch (e) { notify((e as Error).message || 'Could not make the PDF.'); } finally { setBusy(''); }
   }
   function closePreview() {
     if (preview) { const url = preview.url; setTimeout(() => URL.revokeObjectURL(url), 10_000); }
     setPreview(null);
+  }
+  /** Downloads under the name in the preview's box; a new name typed there is kept on the saved bill. */
+  function download(fileName: string) {
+    if (!preview) return;
+    saveBlobUrl(preview.url, fileName);
+    const b = previewBill;
+    const name = cleanFileName(fileName);
+    if (!b?.id || !name || name === fileNameFor(b, data.parties)) return;
+    renameBillFileAction(b.id, name).then((res) => {
+      if (!res.ok) { notify(res.error); return; }
+      upsertBill(res.bill);
+      if (res.party) upsertParty(res.party);
+      setDraft((d) => (d.id === res.bill.id ? { ...d, fileName: res.bill.fileName } : d));
+    }).catch(() => notify('Downloaded, but the new file name was not saved.'));
   }
   function startBill(d: Draft) { setDraft(d); setTab('new'); window.scrollTo({ top: 0 }); }
 
@@ -183,7 +206,7 @@ export default function BillsApp({ initial }: { initial: Data }) {
       {tab === 'settings' && (
         <Settings seller={data.seller} onSeller={(seller) => setData((x) => ({ ...x, seller }))} onReload={(d) => setData(d)} />
       )}
-      <PdfPreviewDialog file={preview} onClose={closePreview} />
+      <PdfPreviewDialog file={preview} onClose={closePreview} onDownload={download} />
     </div>
   );
 }
@@ -205,7 +228,7 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
   const saved = draft.id ? data.bills.find((b) => b.id === draft.id) : null;
   const dirty = !saved || JSON.stringify(draftFromBill(saved, false, data.bills).lines) !== JSON.stringify(draft.lines)
     || saved.date !== draft.date || String(saved.invoiceNo) !== draft.invoiceNo || saved.taxKind !== draft.taxKind
-    || String(saved.taxRate) !== draft.taxRate || JSON.stringify(saved.buyer) !== JSON.stringify(draft.buyer) || JSON.stringify(saved.refs) !== JSON.stringify(draft.refs);
+    || String(saved.taxRate) !== draft.taxRate || JSON.stringify(saved.buyer) !== JSON.stringify(draft.buyer) || JSON.stringify(saved.refs) !== JSON.stringify(draft.refs) || saved.fileName !== draft.fileName;
 
   // Everything that changes the arithmetic re-fits the quantity to the typed amount.
   const set = (patch: Partial<Draft>, refit = true) => setDraft((d) => (refit ? fit({ ...d, ...patch }) : { ...d, ...patch }));
@@ -223,7 +246,7 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
   function pickParty(p: Party) {
     const d = p.defaults || {};
     setDraft((x) => fit({
-      ...x, partyId: p.id,
+      ...x, partyId: p.id, fileName: '',
       buyer: { name: p.name, address: p.address, gstin: p.gstin, email: p.email },
       lines: x.lines.map((l, i) => (i === 0 ? {
         ...l, description: d.description || l.description, hsn: d.hsn || l.hsn, unit: d.unit || l.unit,
@@ -248,7 +271,7 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
     try {
       const res = await saveBillAction({
         id: draft.id, invoiceNo: num(draft.invoiceNo), date: draft.date, partyId: draft.partyId, buyer: draft.buyer,
-        lines, taxKind: draft.taxKind, taxRate, roundOff: ro, refs: draft.refs
+        lines, taxKind: draft.taxKind, taxRate, roundOff: ro, refs: draft.refs, fileName: cleanFileName(draft.fileName) === autoName ? '' : cleanFileName(draft.fileName)
       });
       if (!res.ok) { setError(res.error); return; }
       onSaved(res.bill, res.party);
@@ -262,13 +285,14 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
     onPdf({
       id: draft.id ?? 0, fy: financialYear(draft.date), invoiceNo: num(draft.invoiceNo), date: draft.date, partyId: draft.partyId,
       buyer: { ...draft.buyer, gstin: cleanGstin(draft.buyer.gstin) }, lines, taxKind: draft.taxKind, taxRate, roundOff: t.roundOff, total: t.total,
-      refs: draft.refs, seller: saved?.seller || data.seller || EMPTY_SELLER, source: 'app', cancelled: !!saved?.cancelled
+      refs: draft.refs, fileName: cleanFileName(draft.fileName), seller: saved?.seller || data.seller || EMPTY_SELLER, source: 'app', cancelled: !!saved?.cancelled
     });
   }
 
   const descriptions = useMemo(() => [...new Set(data.bills.flatMap((b) => b.lines.map((l) => l.description)))], [data.bills]);
   const units = useMemo(() => [...new Set(['GM', 'CT', 'Pcs', 'Kg', ...data.bills.flatMap((b) => b.lines.map((l) => l.unit))].filter(Boolean))], [data.bills]);
   const hsns = useMemo(() => [...new Set(['71049900', '71039130', ...data.bills.flatMap((b) => b.lines.map((l) => l.hsn))].filter(Boolean))], [data.bills]);
+  const autoName = billFileName(draft.invoiceNo || '?', shortFor(draft.buyer.name, draft.partyId, data.parties));
   const used = data.bills.find((b) => b.fy === financialYear(draft.date) && String(b.invoiceNo) === draft.invoiceNo.trim() && b.id !== draft.id);
 
   return (
@@ -310,14 +334,19 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
         <h2>Bill</h2>
         <div className="bills-grid">
           <label>Invoice No.
-            <input inputMode="numeric" value={draft.invoiceNo} onChange={(e) => set({ invoiceNo: e.target.value.replace(/\D/g, ''), numberTouched: true }, false)} />
+            <input inputMode="numeric" value={draft.invoiceNo} onChange={(e) => { const no = e.target.value.replace(/\D/g, ''); set({ invoiceNo: no, numberTouched: true, fileName: renumberFileName(draft.fileName, no) }, false); }} />
             {used && <small className="bills-warn">No. {draft.invoiceNo} is already used ({used.buyer.name})</small>}
           </label>
           <label>Date
             <input type="date" value={draft.date} onChange={(e) => {
               const date = e.target.value;
-              set({ date, ...(draft.numberTouched || draft.id ? {} : { invoiceNo: String(nextNumber(data.bills, date || today())) }) }, false);
+              const no = String(nextNumber(data.bills, date || today()));
+              set({ date, ...(draft.numberTouched || draft.id ? {} : { invoiceNo: no, fileName: renumberFileName(draft.fileName, no) }) }, false);
             }} />
+          </label>
+          <label className="span2">PDF file name <small>.pdf is added; the customer part is remembered for their next bill</small>
+            <input value={draft.fileName || autoName} onChange={(e) => set({ fileName: e.target.value }, false)}
+              onBlur={() => { if (!cleanFileName(draft.fileName) || cleanFileName(draft.fileName) === autoName) set({ fileName: '' }, false); }} />
           </label>
           <label>GST
             <select value={draft.taxKind} onChange={(e) => set({ taxKind: e.target.value as TaxKind })}>
@@ -567,6 +596,8 @@ function PartyEditor({ party, onClose, onSaved }: { party: Party; onClose: () =>
         <label>Per<input value={d.unit || ''} onChange={(e) => setD({ unit: e.target.value })} /></label>
         <label>Rate<input inputMode="decimal" value={d.rate ?? ''} onChange={(e) => setD({ rate: e.target.value === '' ? undefined : Number(e.target.value) || 0 })} /></label>
         <label>GST rate %<input inputMode="decimal" value={d.taxRate ?? ''} onChange={(e) => setD({ taxRate: e.target.value === '' ? undefined : Number(e.target.value) || 0 })} /></label>
+        <label className="span2">Name in PDF file names <small>e.g. Gold Prince → “283- Gold Prince (GST-E).pdf”</small>
+          <input value={d.fileShort || ''} placeholder={shortNameFor(p.name)} onChange={(e) => setD({ fileShort: cleanFileName(e.target.value) || undefined })} /></label>
       </div>
       {error && <p className="bills-error" role="alert">{error}</p>}
       <div className="bills-actions">

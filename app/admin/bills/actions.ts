@@ -3,6 +3,7 @@
 import { isAdminAuthed } from '@/lib/auth';
 import * as store from '@/lib/gst-bill/store';
 import { checkBill, cleanSeller, type BillInput } from '@/lib/gst-bill/validate';
+import { cleanFileName } from '@/lib/gst-bill/calc';
 import type { Bill, BillSeller, ImportedBill, Party } from '@/lib/gst-bill/types';
 
 // Admin > GST bills. Server Actions rather than new /api routes: the Vercel
@@ -39,6 +40,14 @@ export async function saveBillAction(input: BillInput): Promise<Result<{ bill: B
 
 export async function cancelBillAction(billId: number, cancelled: boolean): Promise<Result<object>> {
   return guard(async () => { await store.setCancelled(id(billId), !!cancelled); return { ok: true as const }; });
+}
+
+export async function renameBillFileAction(billId: number, fileName: string): Promise<Result<{ bill: Bill; party: Party | null }>> {
+  return guard(async () => {
+    const name = cleanFileName(fileName);
+    if (!name) return { ok: false as const, error: 'Type a file name.' };
+    return { ok: true as const, ...(await store.setFileName(id(billId), name)) };
+  });
 }
 
 export async function deleteBillAction(billId: number): Promise<Result<object>> {
