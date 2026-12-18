@@ -16,10 +16,11 @@ const KEEP = 0.7;
 const TILE_PX = 400;
 
 // The photos' own mark is too faint to read at print size, so one clear YOYO
-// GEMS is drawn across each stone, in the pixels.
+// GEMS is drawn across each stone, in the pixels: white with a thin dark edge,
+// so it reads on light and dark stones alike.
 let cachedMark: Promise<Buffer> | null = null;
 function stoneMark(): Promise<Buffer> {
-  cachedMark ??= sharp(Buffer.from(textWatermarkSvg(WATERMARK_TEXT, 50, 0.5)!))
+  cachedMark ??= sharp(Buffer.from(textWatermarkSvg(WATERMARK_TEXT, 50, 0.5, '#ffffff', 0.07)!))
     .rotate(-32, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
   return cachedMark;
 }
