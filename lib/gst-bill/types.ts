@@ -80,6 +80,10 @@ export type BillContact = { customerId: string; name: string; person: string; ad
 export type Party = BillBuyer & {
   id: number;
   defaults: PartyDefaults;
+  /** Their row in Admin > Customers, when linked. */
+  customerId?: string | null;
+  /** That customer's phone (shown in the search; not printed on bills). */
+  phone?: string;
   billCount?: number;
   lastBill?: string | null;
 };

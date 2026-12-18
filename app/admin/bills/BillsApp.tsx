@@ -190,7 +190,8 @@ export default function BillsApp({ initial }: { initial: Data }) {
   function upsertParty(p: Party) {
     setData((x) => {
       const old = x.parties.find((o) => o.id === p.id);
-      const merged = { ...p, billCount: old?.billCount ?? 0, lastBill: old?.lastBill ?? null };
+      const phone = (p.customerId && x.contacts.find((c) => c.customerId === p.customerId)?.phone) || old?.phone || '';
+      const merged = { ...p, phone, billCount: old?.billCount ?? 0, lastBill: old?.lastBill ?? null };
       return { ...x, parties: [merged, ...x.parties.filter((o) => o.id !== p.id)].sort((a, b) => a.name.localeCompare(b.name)) };
     });
   }
@@ -258,7 +259,7 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onPart
 }) {
   const [query, setQuery] = useState('');
   /** The "new customer" popup: open with what's known so far (typed name, or a customer from Admin > Customers). */
-  const [adding, setAdding] = useState<(BillBuyer & { from?: string }) | null>(null);
+  const [adding, setAdding] = useState<(BillBuyer & { from?: string; customerId?: string }) | null>(null);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState('');
   const [showRefs, setShowRefs] = useState(false);
@@ -280,16 +281,18 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onPart
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = q ? data.parties.filter((p) => p.name.toLowerCase().includes(q) || p.gstin.toLowerCase().includes(q) || p.address.toLowerCase().includes(q)) : data.parties;
+    const list = q ? data.parties.filter((p) => p.name.toLowerCase().includes(q) || p.gstin.toLowerCase().includes(q) || p.address.toLowerCase().includes(q) ||
+      (q.replace(/\D/g, '').length >= 4 && (p.phone || '').replace(/\D/g, '').includes(q.replace(/\D/g, '')))) : data.parties;
     return [...list].sort((a, b) => (b.lastBill || '').localeCompare(a.lastBill || '')).slice(0, q ? 20 : 30);
   }, [query, data.parties]);
-  /** Admin > Customers who aren't bill customers yet (same firm name = same customer), shown once something is typed. */
+  /** Admin > Customers who aren't bill customers yet (linked, or the same firm name = same customer), shown once something is typed. */
   const contactMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
     const known = new Set(data.parties.map((p) => partyKey({ name: p.name, gstin: '' })));
+    const linked = new Set(data.parties.map((p) => p.customerId).filter(Boolean));
     const qDigits = q.replace(/\D/g, '');
-    return (data.contacts || []).filter((c) => !known.has(partyKey({ name: c.name, gstin: '' })) && (
+    return (data.contacts || []).filter((c) => !linked.has(c.customerId) && !known.has(partyKey({ name: c.name, gstin: '' })) && (
       c.name.toLowerCase().includes(q) || c.person.toLowerCase().includes(q) || c.address.toLowerCase().includes(q) ||
       (qDigits.length >= 4 && c.phone.replace(/\D/g, '').includes(qDigits))
     )).slice(0, 10);
@@ -297,7 +300,7 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onPart
   function startNew(from?: BillContact) {
     setPicking(false);
     setAdding(from
-      ? { name: from.name, address: from.address, gstin: '', email: from.email, from: [from.person, from.phone].filter(Boolean).join(' · ') }
+      ? { name: from.name, address: from.address, gstin: '', email: from.email, from: [from.person, from.phone].filter(Boolean).join(' · '), customerId: from.customerId }
       : { name: query.trim(), address: '', gstin: '', email: '' });
   }
 
@@ -384,7 +387,7 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onPart
               {matches.length ? matches.map((p) => (
                 <li key={p.id} role="option" aria-selected={p.id === draft.partyId} onMouseDown={(e) => { e.preventDefault(); pickParty(p); }}>
                   <strong>{p.name}</strong>
-                  <span>{p.gstin || 'Unregistered'} · {p.address.split('\n').slice(-1)[0] || '—'}{p.billCount ? ` · ${p.billCount} bill${p.billCount > 1 ? 's' : ''}` : ''}</span>
+                  <span>{p.gstin || 'Unregistered'} · {p.address.split('\n').slice(-1)[0] || '—'}{p.phone ? ` · ${p.phone}` : ''}{p.billCount ? ` · ${p.billCount} bill${p.billCount > 1 ? 's' : ''}` : ''}</span>
                 </li>
               )) : !contactMatches.length && <li className="bills-muted">No bill customer matches “{query.trim()}”.</li>}
               {contactMatches.length > 0 && <li className="bills-picker-head" aria-hidden="true">From your customer list · not billed yet</li>}
@@ -798,7 +801,7 @@ function PartyList({ parties, onBill, onSaved, onDelete }: {
 
 /** Popup for a customer who isn't saved yet: name, address, GSTIN, e-mail. Saves them and puts them on the bill. */
 function NewCustomerDialog({ initial, parties, onClose, onDone }: {
-  initial: BillBuyer & { from?: string }; parties: Party[]; onClose: () => void; onDone: (p: Party, isNew: boolean) => void;
+  initial: BillBuyer & { from?: string; customerId?: string }; parties: Party[]; onClose: () => void; onDone: (p: Party, isNew: boolean) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [b, setB] = useState<BillBuyer>({ name: initial.name, address: initial.address, gstin: initial.gstin, email: initial.email });
@@ -815,7 +818,7 @@ function NewCustomerDialog({ initial, parties, onClose, onDone }: {
     if (gstin && gstin.length !== 15) return setError('A GSTIN has 15 characters. Leave it blank for an unregistered customer.');
     if (same) return onDone(same, false);
     setSaving(true); setError('');
-    const res = await savePartyAction({ id: 0, name: b.name.trim(), address: b.address.trim(), gstin, email: b.email.trim(), defaults: {} });
+    const res = await savePartyAction({ id: 0, name: b.name.trim(), address: b.address.trim(), gstin, email: b.email.trim(), defaults: {}, customerId: initial.customerId || null });
     setSaving(false);
     if (!res.ok) return setError(res.error);
     onDone({ ...res.party, billCount: 0, lastBill: null }, true);
