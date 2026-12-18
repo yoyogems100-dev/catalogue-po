@@ -208,10 +208,16 @@ test('a colour line above a shape heading still holds ("G white" then "square pr
   ]);
 });
 
-test('"Ruby3#" is the Ruby Corundum #3; an unknown shape word asks for the shape but keeps the colour', () => {
-  const { resolved } = read('Ruby3#\n\nPear  5x7: 1000 pcs\nPan 4x6: 5,000 pcs\nOval 4x6: 5,000 Pcs');
-  assert.deepEqual(resolved.map((r) => [r.categoryId, r.colorId, r.shapeId, r.qty]), [[2, 7, PEAR, 1000], [2, 7, null, 5000], [2, 7, OVAL, 5000]]);
-  assert.deepEqual(resolved[1].missing, ['shape']);
-  assert.match(resolved[1].problem || '', /pan/);
-  assert.ok(isReady(resolved[0]) && isReady(resolved[2]));
+test('"Ruby3#" is the Ruby Corundum #3; "Pan" is a pear; an unknown shape word asks for the shape but keeps the colour', () => {
+  const { resolved } = read('Ruby3#\n\nOval  5x7: 1000 pcs\nPan 4x6: 5,000 pcs\nBolo 4x6: 5,000 Pcs');
+  assert.deepEqual(resolved.map((r) => [r.categoryId, r.colorId, r.shapeId, r.qty]), [[2, 7, OVAL, 1000], [2, 7, PEAR, 5000], [2, 7, null, 5000]]);
+  assert.deepEqual(resolved[2].missing, ['shape']);
+  assert.match(resolved[2].problem || '', /bolo/);
+  assert.ok(isReady(resolved[0]) && isReady(resolved[1]));
+});
+
+test('a size alone ("1.10 20000") with no shape is a round size', () => {
+  const { resolved } = read('Blue Nano #114\n1.10 20000\n1.20 20000\n4x6 1000');
+  assert.deepEqual(resolved.map((r) => [r.categoryId, r.shapeId, sizeOf(r.sizeId), r.qty]), [[3, ROUND, '1.1', 20000], [3, ROUND, '1.2', 20000], [3, null, undefined, 1000]]);
+  assert.deepEqual(resolved[2].missing, ['shape']);
 });

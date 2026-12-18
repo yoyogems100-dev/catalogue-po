@@ -92,7 +92,7 @@ const SHAPE_ALIASES: Record<string, string | string[]> = {
   marquis: 'marquise', marquees: 'marquise', mq: 'marquise',
   rd: 'round', rnd: 'round',
   princes: 'princess', sq: ['square', 'sq princess'], square: ['sq princess'], sqr: ['square', 'sq princess'], cush: 'cushion', cushon: 'cushion',
-  hart: 'heart', ovel: 'oval', peer: 'pear',
+  hart: 'heart', ovel: 'oval', peer: 'pear', pan: 'pear', paan: 'pear',
   'square princess': 'sq princess',
   emerald: 'emerald cut', emarald: 'emerald cut', radient: 'radiant', checkers: 'checker',
   cobochon: 'cabochon', cabachon: 'cabochon', cabochan: 'cabochon', cab: 'cabochon', cabs: 'cabochon',
@@ -584,6 +584,11 @@ export function resolveRow(row: PasteRow, pick: PastePick, map: CatalogueMap, ct
       const fit = shapesHere.filter((id) => 'sizes' in resolveSizes(quick(map, cat!, id), h.sizeText!));
       if (fit.length === 1) out.shapeId = fit[0];
     } else if (!shapesHere.length && cat.shapeIds.length === 1) out.shapeId = cat.shapeIds[0];
+    else if (!shapesHere.length && !h.unknown && h.sizeText && /^\d+(?:\.\d+)?$/.test(h.sizeText)) {
+      // "1.10 20000" with no shape written: one number is a round size.
+      const round = cat.shapeIds.find((id) => map.shapes.find((s) => s.id === id)?.name.trim().toLowerCase() === 'round');
+      if (round && 'sizes' in resolveSizes(quick(map, cat, round), h.sizeText)) out.shapeId = round;
+    }
     if (!out.shapeId) {
       out.missing.push('shape');
       out.shapeChoices = shapesHere.length > 1 ? shapesHere : cat.shapeIds;
