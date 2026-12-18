@@ -15,25 +15,26 @@ const sizeIds = (shapeId: number, list: string[]) => list.map((sizeMm) => {
   sizes.push({ id: nextSize, shapeId, sizeMm });
   return nextSize++;
 });
-const PEAR = 1, OVAL = 2, OCTAGON = 3, ROUND_CHECKER = 4, ROUND = 5;
+const PEAR = 1, OVAL = 2, OCTAGON = 3, ROUND_CHECKER = 4, ROUND = 5, SQ_PRINCESS = 6;
 const pearSizes = sizeIds(PEAR, OVAL_PEAR), ovalSizes = sizeIds(OVAL, OVAL_PEAR);
 const octSizes = sizeIds(OCTAGON, ['4x6', '5x7', '6x8', '7x9', '8x10', '10x12']);
 const checkerSizes = sizeIds(ROUND_CHECKER, ['3', '4', '5']);
 const roundSizes = sizeIds(ROUND, ['1.1', '1.2', '2.1', '3']);
+const sqPrincessSizes = sizeIds(SQ_PRINCESS, ['2.5', '3.0', '3.5']);
 
 const map: CatalogueMap = {
   materials: [],
   categories: [
     { id: 3, name: 'Nano', slug: 'nano', colorIds: [114, 20], shapeIds: [PEAR, OVAL, ROUND], sizeIds: [...pearSizes, ...ovalSizes, ...roundSizes] },
-    { id: 12, name: 'Coloured CZ Stones', slug: 'cz', colorIds: [30, 31, 32], shapeIds: [PEAR, OVAL, OCTAGON, ROUND_CHECKER], sizeIds: [...pearSizes, ...ovalSizes, ...octSizes, ...checkerSizes] },
+    { id: 12, name: 'Coloured CZ Stones', slug: 'cz', colorIds: [30, 31, 32, 7, 41], shapeIds: [PEAR, OVAL, OCTAGON, ROUND_CHECKER, SQ_PRINCESS], sizeIds: [...pearSizes, ...ovalSizes, ...octSizes, ...checkerSizes, ...sqPrincessSizes] },
     { id: 38, name: 'Heighted CZ Stones', slug: 'hcz', colorIds: [30], shapeIds: [PEAR], sizeIds: pearSizes },
-    { id: 2, name: 'Ruby Corundum', slug: 'ruby', colorIds: [5, 6], shapeIds: [PEAR, OVAL], sizeIds: [...pearSizes, ...ovalSizes] },
+    { id: 2, name: 'Ruby Corundum', slug: 'ruby', colorIds: [5, 6, 7], shapeIds: [PEAR, OVAL], sizeIds: [...pearSizes, ...ovalSizes] },
     { id: 29, name: 'Rainbow Corundum', slug: 'rainbow', colorIds: [40], shapeIds: [PEAR], sizeIds: pearSizes },
   ],
   shapes: [
     { id: PEAR, name: 'Pear', refPhotoUrl: null }, { id: OVAL, name: 'Oval', refPhotoUrl: null },
     { id: OCTAGON, name: 'Octagon', refPhotoUrl: null }, { id: ROUND_CHECKER, name: 'Round Checker', refPhotoUrl: null },
-    { id: ROUND, name: 'Round', refPhotoUrl: null },
+    { id: ROUND, name: 'Round', refPhotoUrl: null }, { id: SQ_PRINCESS, name: 'SQ-Princess', refPhotoUrl: null },
   ],
   sizes,
   colors: [
@@ -44,6 +45,8 @@ const map: CatalogueMap = {
     { id: 32, name: 'White', hex: null, refPhotoUrl: null, familyId: 1 },
     { id: 5, name: 'Ruby #5', hex: null, refPhotoUrl: null, familyId: 4 },
     { id: 6, name: 'Ruby Red', hex: null, refPhotoUrl: null, familyId: 4 },
+    { id: 7, name: 'Ruby #3', hex: null, refPhotoUrl: null, familyId: 4 },
+    { id: 41, name: 'G-White', hex: null, refPhotoUrl: null, familyId: 1 },
     { id: 40, name: 'Default', hex: null, refPhotoUrl: null, familyId: null },
   ],
 };
@@ -195,4 +198,20 @@ test('stone search: colour + stone words find the pair; a stone word alone finds
   assert.equal(label(searchStones(map, 'nano 114')[0]), 'Blue Nano #114 / Nano');
   assert.equal(label(searchStones(map, 'nano')[0]), '— / Nano');
   assert.deepEqual(searchStones(map, 'zzz'), []);
+});
+
+test('a colour line above a shape heading still holds ("G white" then "square princess")', () => {
+  const { resolved } = read('G white\nsquare  princess \n2.5 mm = 200 pcs \n3.0 mm = 200 pcs \n3.5 mm = 200 pcs');
+  assert.ok(resolved.every(isReady), JSON.stringify(resolved.map((r) => r.missing)));
+  assert.deepEqual(resolved.map((r) => [r.categoryId, r.colorId, r.shapeId, sizeOf(r.sizeId), r.qty]), [
+    [12, 41, SQ_PRINCESS, '2.5', 200], [12, 41, SQ_PRINCESS, '3.0', 200], [12, 41, SQ_PRINCESS, '3.5', 200],
+  ]);
+});
+
+test('"Ruby3#" is the Ruby Corundum #3; an unknown shape word asks for the shape but keeps the colour', () => {
+  const { resolved } = read('Ruby3#\n\nPear  5x7: 1000 pcs\nPan 4x6: 5,000 pcs\nOval 4x6: 5,000 Pcs');
+  assert.deepEqual(resolved.map((r) => [r.categoryId, r.colorId, r.shapeId, r.qty]), [[2, 7, PEAR, 1000], [2, 7, null, 5000], [2, 7, OVAL, 5000]]);
+  assert.deepEqual(resolved[1].missing, ['shape']);
+  assert.match(resolved[1].problem || '', /pan/);
+  assert.ok(isReady(resolved[0]) && isReady(resolved[2]));
 });
