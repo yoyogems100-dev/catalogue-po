@@ -221,3 +221,16 @@ test('a size alone ("1.10 20000") with no shape is a round size', () => {
   assert.deepEqual(resolved.map((r) => [r.categoryId, r.shapeId, sizeOf(r.sizeId), r.qty]), [[3, ROUND, '1.1', 20000], [3, ROUND, '1.2', 20000], [3, null, undefined, 1000]]);
   assert.deepEqual(resolved[2].missing, ['shape']);
 });
+
+test('spaces never matter: names typed run together or apart, codes with or without dashes', () => {
+  const same = (variants: string[], want: [number, number, number, string]) => {
+    for (const v of variants) {
+      const r = read(v).resolved[0];
+      assert.deepEqual([r.categoryId, r.colorId, r.shapeId, sizeOf(r.sizeId)], want, v);
+    }
+  };
+  same(['Ruby3# Pear 4x6 100', 'Ruby 3# pear 4x6 100', 'Ruby #3 Pear 4x6 100', 'ruby3 pear4x6 100', '3# Ruby pear 4 x 6 100'], [2, 7, PEAR, '4x6']);
+  same(['Gwhite sq princess 2.5 200', 'G white sqprincess 2.5 200', 'g.white squareprincess 2.5mm 200', 'G-White square princess 2.5 mm = 200 pcs'], [12, 41, SQ_PRINCESS, '2.5']);
+  same(['RubyRed pear 4x6 100', 'ruby red pear 4x6 100'], [2, 6, PEAR, '4x6']);
+  same(['nano114 pear 4x6 100', 'bluenano#114 pear 4x6 100', '114 nano pear 4x6 100', 'Blue Nano #114 Pear 4x6 100'], [3, 114, PEAR, '4x6']);
+});
