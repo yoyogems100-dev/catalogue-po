@@ -1,5 +1,6 @@
 import { hasFulfilmentColumns, lineStatusOf, sentOf } from '@/lib/line-fulfilment';
 import { supplierKey } from '@/lib/china-tracking';
+import { chinaSourcesForItems } from '@/lib/china-tracking-server';
 import { tallySuppliers } from '@/lib/tally/suppliers';
 import { adminColorLabel, fetchAdminColorCodes } from '@/lib/color-admin-codes';
 import { orderCategoryColors } from '@/lib/category-color-order';
@@ -156,6 +157,8 @@ export default async function AdminOrderDetailPage({ params: paramsPromise, sear
     .filter((t) => t.active && !savedKeys.has(supplierKey(t.name)) && !savedKeys.has(supplierKey(t.tally_name)))
     .map((t) => ({ name: t.name, country: t.country }));
 
+  // Which China orders each line is linked to, for the dispatch view (read-only).
+  const chinaSources = await chinaSourcesForItems((items || []).map((it: any) => it.id));
   const itemsFormatted = (items || []).map((it: any) => ({
     id: it.id,
     // No category yet ("Stone to confirm") is 0 in the editor.
@@ -173,6 +176,7 @@ export default async function AdminOrderDetailPage({ params: paramsPromise, sear
     needsCheck: !!it.needs_check,
     tracked: hasFulfilmentColumns(it),
     lineStatus: lineStatusOf(it),
+    china: chinaSources[it.id] || [],
     note: it.note || null,
     quantity: it.quantity,
     qtyUnit: fieldOf(it.category_id).unit,
