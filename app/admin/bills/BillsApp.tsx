@@ -420,6 +420,7 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
           <div className="bills-total"><dt>Total · {qtyText(t.totalQty)} {draft.lines[0]?.unit}</dt><dd>₹{inr(t.total)}</dd></div>
         </dl>
         <p className="bills-muted">{amountInWords(t.total)}</p>
+        {Math.abs(t.total - Math.round(t.total)) > 0.001 && <p className="bills-warn">The total has paise: clear Rounded off to make it whole rupees.</p>}
         {draft.target && draft.basis === 'total' && t.total !== Math.round(num(draft.target)) && <p className="bills-warn">The total is not the amount typed: check the rounded off.</p>}
         {error && <p className="bills-error" role="alert">{error}</p>}
         <div className="bills-actions">

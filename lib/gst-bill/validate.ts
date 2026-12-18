@@ -85,6 +85,7 @@ export function checkBill(input: BillInput): { ok: true; error?: undefined; bill
   const ro = input.roundOff == null || String(input.roundOff).trim() === '' ? null : roundTo(n(input.roundOff), 2);
   if (ro != null && (!Number.isFinite(ro) || Math.abs(ro) >= 10)) return { ok: false, error: 'Rounded off must be under ₹10 either way.' };
   const totals = billTotals(lines, taxRate, taxKind, ro);
+  if (Math.abs(totals.total - Math.round(totals.total)) > 0.001) return { ok: false, error: 'The bill total must be whole rupees. Clear Rounded off to work it out.' };
   return {
     ok: true,
     bill: {

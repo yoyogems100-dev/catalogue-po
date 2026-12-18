@@ -54,6 +54,16 @@ test('typing the bill amount works out the quantity, or the rate for whole piece
   assert.equal(solveForTarget({ target: 0, basis: 'total', adjust: 'qty', lines: [line(1, 6)], index: 0, taxRate: 0.25, kind: 'igst' }).ok, false);
 });
 
+test('bill 283: ₹1,46,290 at ₹6/GM IGST works out 24320.86 GM, rounded off 0.03', () => {
+  const r = solveForTarget({ target: 146290, basis: 'total', adjust: 'qty', lines: [line(1, 6)], index: 0, taxRate: 0.25, kind: 'igst' });
+  assert.ok(r.ok);
+  assert.equal(r.line.qty, 24320.86);
+  assert.equal(r.totals.taxable, 145925.16);
+  assert.equal(r.totals.igst, 364.81);
+  assert.equal(r.totals.roundOff, 0.03);
+  assert.equal(r.totals.total, 146290);
+});
+
 test('tax kind from GSTIN or address; financial year; words', () => {
   assert.equal(taxKindFor('08AAAAA0000A1Z5'), 'cgst_sgst');
   assert.equal(taxKindFor('27AAAAA0000A1Z5'), 'igst');
@@ -64,8 +74,9 @@ test('tax kind from GSTIN or address; financial year; words', () => {
   assert.equal(financialYear('2026-12-18'), '2026-27');
   assert.equal(financialYear('2027-03-31'), '2026-27');
   assert.equal(financialYear('2027-04-01'), '2027-28');
-  assert.match(amountInWords(31075), /Thirty One Thousand Seventy Five.*Only/i);
-  assert.match(rupeesPaiseInWords(77.49), /Seventy Seven Rupees Forty Nine Paise Only/i);
+  assert.equal(amountInWords(146290), 'One Lakh Forty Six Thousand Two Hundred Ninety Rupees Only');
+  assert.equal(rupeesPaiseInWords(364.81), 'Three Hundred Sixty Four Rupees and Eighty One Paise');
+  assert.equal(rupeesPaiseInWords(300), 'Three Hundred Rupees');
   assert.equal(percentText(0.125), '0.125%');
   assert.equal(rateText(6), '6.0');
   assert.equal(rateText(7000), '7000.00');
@@ -132,5 +143,8 @@ test('the server re-checks a bill before saving it', () => {
   assert.equal(checkBill({ ...base, lines: [line(0, 6)] }).ok, false);
   assert.equal(checkBill({ ...base, taxRate: 40 }).ok, false);
   assert.equal(checkBill({ ...base, roundOff: 25 }).ok, false);
+  assert.equal(checkBill({ ...base, roundOff: 0.2 }).ok, false, 'the total is always whole rupees');
+  assert.equal(checkBill({ ...base, roundOff: -0.2 }).ok, false);
+  assert.ok(checkBill({ ...base, roundOff: -1.5 }).ok, '601.50 - 1.50 = 600 is fine');
   assert.equal(checkBill({ ...base, lines: Array.from({ length: 9 }, () => line(1, 1)) }).ok, false);
 });

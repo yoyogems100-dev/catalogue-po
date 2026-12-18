@@ -226,16 +226,16 @@ export function numberInWords(n: number): string {
   return parts.join(' ');
 }
 
-/** "Thirty One Thousand Seventy Five Only." -- the bill total line. */
+/** "One Lakh Forty Six Thousand Two Hundred Ninety Rupees Only" -- the bill total line (as on bill 283). */
 export function amountInWords(total: number): string {
-  return `${numberInWords(Math.round(total))} Only.`;
+  return `${numberInWords(Math.round(total))} Rupees Only`;
 }
 
-/** "Seventy Seven Rupees Forty Nine Paise Only" -- the tax line. */
+/** "Three Hundred Sixty Four Rupees and Eighty One Paise" -- the tax line (as on bill 283). */
 export function rupeesPaiseInWords(amount: number): string {
   const paisa = Math.round(round2(amount) * 100);
   const r = Math.floor(paisa / 100), p = paisa % 100;
-  return `${numberInWords(r)} Rupees${p ? ` ${numberInWords(p)} Paise` : ''} Only`;
+  return `${numberInWords(r)} Rupees${p ? ` and ${numberInWords(p)} Paise` : ''}`;
 }
 
 /** 0.25 -> "0.250%", 3 -> "3.000%" (the bill book prints three decimals). */
