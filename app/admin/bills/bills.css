@@ -93,3 +93,82 @@
 .bills-import { margin-top: 12px; padding: 10px 12px; background: var(--ivory); border-radius: 8px; font-size: 13.5px; }
 .bills-check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; font-size: 13px; }
 .bills-check input { width: auto !important; }
+
+/* Laptop: the PDF beside the form, updating as you type. The page's body
+   clips overflow (globals.css), which stops position: sticky, so the two
+   columns are a screen tall and the form scrolls inside its own column. */
+.bills-live, .bills-pdf-toggle { display: none; }
+@media (min-width: 1180px) {
+  .bills.is-split:has(.bills-live) { max-width: 1560px; }
+  .bills-split.no-pdf { display: block; height: auto !important; }
+  .bills-split.no-pdf > .bills-form { overflow: visible; padding-right: 0; max-width: 880px; }
+  .bills-pdf-toggle { display: inline-flex; align-self: flex-end; margin-top: 0 !important; padding: 6px 12px; min-height: 34px; }
+  .bills-live-head .bills-muted { margin-left: auto !important; }
+  .bills-split {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 16px;
+    height: calc(100vh - 24px); min-height: 520px; /* exact height set by useFitToScreen */
+  }
+  .bills-split > .bills-form { overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; min-height: 0; gap: 10px; }
+  .bills-split .bills-card { padding: 12px 14px; }
+  .bills-split .bills-card h2 { margin-bottom: 8px; }
+  .bills-split .bills-line { padding: 4px 0 8px; }
+  .bills-split .bills-grid { grid-template-columns: 1fr 1fr; }
+  .bills-split .bills-line { grid-template-columns: 1fr 1fr 1fr; }
+  .bills-split .bills-line .bills-desc { grid-column: 1 / -1; }
+  .bills-live {
+    display: flex; flex-direction: column; min-height: 0;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  }
+  .bills-live-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .bills-live-head .bills-muted { margin: 0; }
+  .bills-live iframe { flex: 1; width: 100%; border: 0; background: #525659; }
+  .bills-live-empty { flex: 1; display: grid; place-items: center; color: #6b7178; font-size: 13px; }
+}
+
+/* Milestones: Customer → Invoice & date → Amount & goods → Check & save. */
+.bills-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.bills-steps button {
+  width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; min-height: 52px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; font-family: inherit; color: var(--charcoal);
+}
+.bills-steps i {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-style: normal; font-size: 12px; font-weight: 600; background: var(--ivory); border: 1px solid var(--line);
+}
+.bills-steps span { display: flex; flex-direction: column; min-width: 0; }
+.bills-steps b { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bills-steps small { font-size: 11.5px; color: #6b7178; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bills-steps .done i { background: #e9f3ea; border-color: #8fbf95; color: #2d6a35; }
+.bills-steps .on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(156, 122, 37, 0.18); }
+.bills-steps .on i { background: var(--navy); border-color: var(--navy); color: #fff; }
+@media (max-width: 639px) {
+  /* Phone: number + title only; the open step's summary shows below. */
+  .bills-steps button { flex-direction: column; gap: 3px; padding: 6px 4px; text-align: center; min-height: 56px; }
+  .bills-steps span { align-items: center; }
+  .bills-steps b { font-size: 11px; white-space: normal; line-height: 1.2; }
+  .bills-steps small { display: none; }
+}
+
+.bills-stepnav { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.bills-stepnav .btn, .bills-stepnav .btn-ghost { margin-top: 0; min-height: 44px; }
+.bills-stepnav-next { display: flex; align-items: center; gap: 10px; margin-left: auto; text-align: right; }
+.bills-stepnav-next small { margin: 0; }
+
+.bills-mini {
+  display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; padding: 10px 14px;
+  background: var(--ivory); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--charcoal);
+}
+.bills-mini b { font-variant-numeric: tabular-nums; }
+.bills-mini-total { margin-left: auto; color: var(--navy); font-size: 15px; }
+
+.bills-review { display: flex; flex-direction: column; gap: 0; padding-top: 6px; padding-bottom: 6px; }
+.bills-review > div {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; grid-template-areas: 'k v c' 'k s c';
+  column-gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: center;
+}
+.bills-review > div:last-child { border-bottom: 0; }
+.bills-review span { grid-area: k; font-size: 12px; color: #6b7178; }
+.bills-review b { grid-area: v; font-size: 14px; overflow-wrap: anywhere; }
+.bills-review small { grid-area: s; font-size: 12px; color: #6b7178; overflow-wrap: anywhere; }
+.bills-review .bills-link { grid-area: c; }
+.bills-filled { margin: -2px 0 8px; }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PdfPreviewDialog, { saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 import { confirmAction, notify } from '@/components/admin/AdminDialogs';
 import {
@@ -38,7 +38,13 @@ type Draft = {
   basis: 'total' | 'taxable';
   adjust: 'qty' | 'rate';
   note: string;
+  /** Which step of the form is open: 1 customer, 2 invoice & date, 3 amount & goods, 4 check & save. */
+  step: Step;
+  /** "No. 283 · 14/12/2026" when goods and terms were filled from the customer's last bill. */
+  filledFrom: string;
 };
+
+type Step = 1 | 2 | 3 | 4;
 
 const today = () => {
   const d = new Date();
@@ -54,19 +60,51 @@ function nextNumber(bills: Bill[], date: string) {
   return bills.filter((b) => b.fy === fy).reduce((m, b) => Math.max(m, b.invoiceNo), 0) + 1;
 }
 
-function newDraft(bills: Bill[], party?: Party | null): Draft {
-  const date = today();
-  const d = party?.defaults || {};
+/** Terms that usually stay the same for a customer; order numbers, notes and dates don't carry over. */
+const CARRY_REFS: (keyof BillRefs)[] = ['paymentTerms', 'dispatchThrough', 'destination', 'termsOfDelivery'];
+
+/** The customer's most recent bill that isn't cancelled. */
+function lastBillOf(bills: Bill[], partyId: number | null | undefined): Bill | null {
+  if (partyId == null) return null;
+  let best: Bill | null = null;
+  for (const b of bills) {
+    if (b.partyId !== partyId || b.cancelled) continue;
+    if (!best || b.date > best.date || (b.date === best.date && b.invoiceNo > best.invoiceNo)) best = b;
+  }
+  return best;
+}
+
+/** Goods lines, GST and steady terms from the customer's last bill (quantities left blank), else their saved defaults. */
+function prefillFor(bills: Bill[], p: Party): Pick<Draft, 'lines' | 'taxKind' | 'taxRate' | 'refs' | 'filledFrom'> {
+  const last = lastBillOf(bills, p.id);
+  const d = p.defaults || {};
+  const taxKindOf = (k?: TaxKind) => (p.gstin ? taxKindFor(p.gstin, p.address) : k || taxKindFor('', p.address));
+  if (last && last.lines.length) {
+    const refs: BillRefs = {};
+    for (const k of CARRY_REFS) if (last.refs?.[k]) refs[k] = last.refs[k];
+    return {
+      lines: last.lines.map((l) => ({ description: l.description, hsn: l.hsn, qty: '', rate: String(l.rate), unit: l.unit, disc: l.disc ? String(l.disc) : '' })),
+      taxKind: taxKindOf(last.taxKind), taxRate: String(last.taxRate), refs,
+      filledFrom: `No. ${last.invoiceNo} · ${ddmmyyyy(last.date)}`
+    };
+  }
   return {
-    id: null, invoiceNo: String(nextNumber(bills, date)), numberTouched: false, date,
-    partyId: party?.id ?? null,
-    buyer: party ? { name: party.name, address: party.address, gstin: party.gstin, email: party.email } : { name: '', address: '', gstin: '', email: '' },
     lines: [{
       description: d.description || EMPTY_LINE.description, hsn: d.hsn || EMPTY_LINE.hsn, qty: '',
       rate: d.rate != null ? String(d.rate) : EMPTY_LINE.rate, unit: d.unit || EMPTY_LINE.unit, disc: ''
     }],
-    taxKind: party ? (party.gstin ? taxKindFor(party.gstin, party.address) : d.taxKind || taxKindFor('', party.address)) : 'igst',
-    taxRate: String(d.taxRate ?? 0.25), roundOff: '', refs: {}, fileName: '', target: '', basis: 'total', adjust: 'qty', note: ''
+    taxKind: taxKindOf(d.taxKind), taxRate: String(d.taxRate ?? 0.25), refs: {}, filledFrom: ''
+  };
+}
+
+function newDraft(bills: Bill[], party?: Party | null): Draft {
+  const date = today();
+  const pre = party ? prefillFor(bills, party) : { lines: [{ ...EMPTY_LINE }], taxKind: 'igst' as TaxKind, taxRate: '0.25', refs: {}, filledFrom: '' };
+  return {
+    id: null, invoiceNo: String(nextNumber(bills, date)), numberTouched: false, date,
+    partyId: party?.id ?? null,
+    buyer: party ? { name: party.name, address: party.address, gstin: party.gstin, email: party.email } : { name: '', address: '', gstin: '', email: '' },
+    ...pre, roundOff: '', fileName: '', target: '', basis: 'total', adjust: 'qty', note: '', step: party ? 2 : 1
   };
 }
 
@@ -80,7 +118,7 @@ function draftFromBill(b: Bill, asCopy: boolean, bills: Bill[]): Draft {
     lines: b.lines.map((l) => ({ description: l.description, hsn: l.hsn, qty: asCopy ? '' : String(l.qty), rate: String(l.rate), unit: l.unit, disc: l.disc ? String(l.disc) : '' })),
     taxKind: b.taxKind, taxRate: String(b.taxRate),
     roundOff: !asCopy && Math.abs(auto - b.roundOff) > 0.001 ? String(b.roundOff) : '',
-    refs: asCopy ? {} : { ...b.refs }, fileName: asCopy ? '' : b.fileName, target: '', basis: 'total', adjust: 'qty', note: ''
+    refs: asCopy ? {} : { ...b.refs }, fileName: asCopy ? '' : b.fileName, target: '', basis: 'total', adjust: 'qty', note: '', step: asCopy ? 3 : 4, filledFrom: ''
   };
 }
 
@@ -167,7 +205,7 @@ export default function BillsApp({ initial }: { initial: Data }) {
   }
 
   return (
-    <div className="bills">
+    <div className={tab === 'new' ? 'bills is-split' : 'bills'}>
       <div className="admin-page-head">
         <div><h1>GST bills</h1><p>Make tax invoices in your bill book’s layout. Type the bill amount and the quantity is worked out.</p></div>
       </div>
@@ -244,18 +282,17 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
   }, [query, data.parties]);
 
   function pickParty(p: Party) {
-    const d = p.defaults || {};
+    const pre = prefillFor(data.bills, p);
     setDraft((x) => fit({
       ...x, partyId: p.id, fileName: '',
       buyer: { name: p.name, address: p.address, gstin: p.gstin, email: p.email },
-      lines: x.lines.map((l, i) => (i === 0 ? {
-        ...l, description: d.description || l.description, hsn: d.hsn || l.hsn, unit: d.unit || l.unit,
-        rate: d.rate != null ? String(d.rate) : l.rate
-      } : l)),
-      taxKind: p.gstin ? taxKindFor(p.gstin, p.address) : d.taxKind || taxKindFor('', p.address),
-      taxRate: d.taxRate != null ? String(d.taxRate) : x.taxRate
+      ...pre,
+      // Keep a quantity already typed on line 1 when the amount isn't driving it.
+      lines: pre.lines.map((l, i) => (i === 0 && !x.target && x.lines[0]?.qty ? { ...l, qty: x.lines[0].qty } : l)),
+      refs: { ...pre.refs, ...Object.fromEntries(Object.entries(x.refs).filter(([, v]) => v)) }
     }));
     setQuery(''); setPicking(false);
+    setDraft((x) => (x.step === 1 ? { ...x, step: 2 } : x));
   }
   function setBuyer(patch: Partial<BillBuyer>) {
     setDraft((d) => {
@@ -281,13 +318,18 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
       setError((e as Error).message || 'Could not save.');
     } finally { setBusy(''); }
   }
-  function previewDraft() {
-    onPdf({
+  const draftBill = (): Bill => ({
       id: draft.id ?? 0, fy: financialYear(draft.date), invoiceNo: num(draft.invoiceNo), date: draft.date, partyId: draft.partyId,
       buyer: { ...draft.buyer, gstin: cleanGstin(draft.buyer.gstin) }, lines, taxKind: draft.taxKind, taxRate, roundOff: t.roundOff, total: t.total,
       refs: draft.refs, fileName: cleanFileName(draft.fileName), seller: saved?.seller || data.seller || EMPTY_SELLER, source: 'app', cancelled: !!saved?.cancelled
-    });
-  }
+  });
+  const previewDraft = () => onPdf(draftBill());
+  const wide = useWide();
+  const [pdfOn, setPdfOn] = useState(true);
+  useEffect(() => { setPdfOn(localStorage.getItem('gst-bills:live-pdf') !== 'off'); }, []);
+  const togglePdf = (on: boolean) => { setPdfOn(on); try { localStorage.setItem('gst-bills:live-pdf', on ? 'on' : 'off'); } catch { /* private mode */ } };
+  const live = wide && pdfOn;
+  const splitRef = useFitToScreen(live);
 
   const descriptions = useMemo(() => [...new Set(data.bills.flatMap((b) => b.lines.map((l) => l.description)))], [data.bills]);
   const units = useMemo(() => [...new Set(['GM', 'CT', 'Pcs', 'Kg', ...data.bills.flatMap((b) => b.lines.map((l) => l.unit))].filter(Boolean))], [data.bills]);
@@ -296,9 +338,14 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
   const used = data.bills.find((b) => b.fy === financialYear(draft.date) && String(b.invoiceNo) === draft.invoiceNo.trim() && b.id !== draft.id);
 
   return (
+    <div className={live ? 'bills-split' : 'bills-split no-pdf'} ref={splitRef}>
     <div className="bills-form">
       {draft.id && <div className="bills-editing">Editing Invoice No. {saved?.invoiceNo} · <button type="button" className="bills-link" onClick={onNew}>Start a new bill instead</button></div>}
 
+      {wide && !pdfOn && <button type="button" className="btn-ghost bills-pdf-toggle" onClick={() => togglePdf(true)}>Show PDF preview</button>}
+      <Stepper draft={draft} total={t.total} used={!!used} saved={!!saved && !dirty} go={(step) => set({ step }, false)} />
+
+      {draft.step === 1 && <>
       <section className="card bills-card">
         <h2>Customer</h2>
         <div className="bills-picker">
@@ -329,7 +376,10 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
           ? <p className="bills-muted">Saved customer. Changes here also update their saved details when you save the bill. <button type="button" className="bills-link" onClick={() => set({ partyId: null }, false)}>Save as a different customer</button></p>
           : draft.buyer.name.trim() && <p className="bills-muted">New customer: saved with this bill.</p>}
       </section>
+      <StepNav step={1} go={(step) => set({ step }, false)} canNext={!!draft.buyer.name.trim()} hint="Choose or type the customer" />
+      </>}
 
+      {draft.step === 2 && <>
       <section className="card bills-card">
         <h2>Bill</h2>
         <div className="bills-grid">
@@ -361,6 +411,24 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
         </div>
       </section>
 
+      <section className="card bills-card">
+        <button type="button" className="bills-link" onClick={() => setShowRefs((v) => !v)} aria-expanded={showRefs}>
+          {showRefs ? '−' : '+'} Other details (delivery note, payment terms, order no., dispatch…){Object.keys(draft.refs).length ? ` · ${Object.keys(draft.refs).length} filled` : ''}
+        </button>
+        {showRefs && (
+          <div className="bills-grid" style={{ marginTop: 10 }}>
+            {REF_FIELDS.map((f) => (
+              <label key={f.key}>{f.key === 'buyerOrderDate' ? "Buyer's order dated" : f.label}
+                <input value={draft.refs[f.key] || ''} onChange={(e) => set({ refs: { ...draft.refs, [f.key]: e.target.value } }, false)} />
+              </label>
+            ))}
+          </div>
+        )}
+      </section>
+      <StepNav step={2} go={(step) => set({ step }, false)} canNext={!!draft.invoiceNo && !!draft.date && !used} hint={used ? 'That invoice number is already used' : 'Type the invoice number and date'} />
+      </>}
+
+      {draft.step === 3 && <>
       <section className="card bills-card bills-fit">
         <h2>Bill amount</h2>
         <div className="bills-grid">
@@ -386,6 +454,7 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
 
       <section className="card bills-card">
         <h2>Goods</h2>
+        {draft.filledFrom && <p className="bills-muted bills-filled">Filled from their last bill ({draft.filledFrom}). Change anything as needed.</p>}
         {draft.lines.map((l, i) => (
           <div className="bills-line" key={i}>
             <label className="bills-desc">Description
@@ -417,21 +486,22 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
         <datalist id="bills-units">{units.map((d) => <option key={d} value={d} />)}</datalist>
         <datalist id="bills-hsns">{hsns.map((d) => <option key={d} value={d} />)}</datalist>
       </section>
+      <div className="bills-mini">
+        <span>Taxable <b>{inr(t.taxable)}</b></span>
+        <span>{draft.taxKind === 'igst' ? 'IGST' : 'CGST+SGST'} <b>{inr(t.tax)}</b></span>
+        <span>Rounded off <b>{money(t.roundOff)}</b></span>
+        <span className="bills-mini-total">Total <b>₹{inr(t.total)}</b></span>
+      </div>
+      <StepNav step={3} go={(step) => set({ step }, false)} canNext={t.total > 0} hint="Type the amount, or the quantity and rate" />
+      </>}
 
-      <section className="card bills-card">
-        <button type="button" className="bills-link" onClick={() => setShowRefs((v) => !v)} aria-expanded={showRefs}>
-          {showRefs ? '−' : '+'} Other details (delivery note, payment terms, order no., dispatch…){Object.keys(draft.refs).length ? ` · ${Object.keys(draft.refs).length} filled` : ''}
-        </button>
-        {showRefs && (
-          <div className="bills-grid" style={{ marginTop: 10 }}>
-            {REF_FIELDS.map((f) => (
-              <label key={f.key}>{f.key === 'buyerOrderDate' ? "Buyer's order dated" : f.label}
-                <input value={draft.refs[f.key] || ''} onChange={(e) => set({ refs: { ...draft.refs, [f.key]: e.target.value } }, false)} />
-              </label>
-            ))}
-          </div>
-        )}
-      </section>
+      {draft.step === 4 && <>
+      <div className="bills-review card bills-card">
+        <div><span>Customer</span><b>{draft.buyer.name || '—'}</b><small>{draft.buyer.gstin || 'Unregistered'}</small><button type="button" className="bills-link" onClick={() => set({ step: 1 }, false)}>Change</button></div>
+        <div><span>Invoice</span><b>No. {draft.invoiceNo || '—'} · {ddmmyyyy(draft.date)}</b><small>{cleanFileName(draft.fileName) || autoName}.pdf</small><button type="button" className="bills-link" onClick={() => set({ step: 2 }, false)}>Change</button></div>
+        <div><span>Goods</span><b>{lines.map((l) => `${qtyText(l.qty)} ${l.unit} @ ${rateText(l.rate)}`).join(' + ') || '—'}</b><small>{lines[0]?.description}</small><button type="button" className="bills-link" onClick={() => set({ step: 3 }, false)}>Change</button></div>
+      </div>
+
 
       <section className="card bills-card bills-sum">
         <dl>
@@ -459,7 +529,127 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
           {draft.id && <button type="button" className="btn-ghost" onClick={onNew}>New bill</button>}
         </div>
       </section>
+      <StepNav step={4} go={(step) => set({ step }, false)} canNext={false} hint="" />
+      </>}
     </div>
+    {live && <LivePdf bill={draftBill()} onHide={() => togglePdf(false)} />}
+    </div>
+  );
+}
+
+const STEPS: { n: Step; title: string }[] = [
+  { n: 1, title: 'Customer' }, { n: 2, title: 'Invoice & date' }, { n: 3, title: 'Amount & goods' }, { n: 4, title: 'Check & save' }
+];
+
+/** The four milestones across the top: each shows what's filled in and opens on click. */
+function Stepper({ draft, total, used, saved, go }: { draft: Draft; total: number; used: boolean; saved: boolean; go: (s: Step) => void }) {
+  const done: Record<Step, boolean> = {
+    1: !!draft.buyer.name.trim(),
+    2: !!draft.invoiceNo && !!draft.date && !used,
+    3: total > 0,
+    4: saved
+  };
+  const summary: Record<Step, string> = {
+    1: draft.buyer.name.trim() || 'Choose',
+    2: draft.invoiceNo ? `No. ${draft.invoiceNo} · ${ddmmyyyy(draft.date)}` : 'Number & date',
+    3: total > 0 ? `₹${inr(total)}` : 'Type amount',
+    4: saved ? 'Saved' : 'Not saved yet'
+  };
+  return (
+    <ol className="bills-steps">
+      {STEPS.map(({ n, title }) => (
+        <li key={n}>
+          <button type="button" className={`${draft.step === n ? 'on' : ''} ${done[n] ? 'done' : ''}`} aria-current={draft.step === n ? 'step' : undefined} onClick={() => go(n)}>
+            <i>{done[n] && draft.step !== n ? '✓' : n}</i>
+            <span><b>{title}</b><small>{summary[n]}</small></span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function StepNav({ step, go, canNext, hint }: { step: Step; go: (s: Step) => void; canNext: boolean; hint: string }) {
+  return (
+    <div className="bills-stepnav">
+      {step > 1 ? <button type="button" className="btn-ghost" onClick={() => go((step - 1) as Step)}>← Back</button> : <span />}
+      {step < 4 && (
+        <span className="bills-stepnav-next">
+          {!canNext && hint && <small className="bills-muted">{hint}</small>}
+          <button type="button" className="btn" disabled={!canNext} onClick={() => go((step + 1) as Step)}>Next: {STEPS[step].title} →</button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** On a laptop, makes the form + PDF exactly fill the screen below the page title, so no step needs the page scrolled. */
+function useFitToScreen(on: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!on) { el.style.height = ''; return; }
+    const fitIt = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.height = `${Math.max(520, window.innerHeight - top - 12)}px`;
+    };
+    fitIt();
+    window.addEventListener('resize', fitIt);
+    return () => window.removeEventListener('resize', fitIt);
+  }, [on]);
+  return ref;
+}
+
+/** True on a laptop-wide screen, where the PDF sits beside the form. */
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1180px)');
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+/** The bill's PDF, remade a moment after each change, beside the form. */
+function LivePdf({ bill, onHide }: { bill: Bill; onHide: () => void }) {
+  const key = JSON.stringify(bill);
+  const [url, setUrl] = useState('');
+  const [state, setState] = useState<'making' | 'ready' | 'error'>('making');
+  const last = useRef('');
+  useEffect(() => {
+    let stale = false;
+    setState('making');
+    const timer = setTimeout(async () => {
+      try {
+        const [{ pdf }, mod] = await Promise.all([import('@react-pdf/renderer'), import('@/lib/pdf/GstInvoiceDocument')]);
+        const blob = await pdf(React.createElement(mod.default, { bill: JSON.parse(key) }) as any).toBlob();
+        if (stale) return;
+        const next = URL.createObjectURL(blob);
+        const old = last.current;
+        last.current = next;
+        setUrl(next);
+        setState('ready');
+        if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
+      } catch {
+        if (!stale) setState('error');
+      }
+    }, 500);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [key]);
+  useEffect(() => () => { if (last.current) URL.revokeObjectURL(last.current); }, []);
+  return (
+    <aside className="bills-live" aria-label="PDF preview">
+      <div className="bills-live-head">
+        <strong>PDF preview</strong>
+        <span className="bills-muted">{state === 'making' ? 'Updating…' : state === 'error' ? 'Could not make the PDF' : 'Up to date'}</span>
+        <button type="button" className="bills-link bills-live-hide" onClick={onHide}>Hide</button>
+      </div>
+      {url ? <iframe key={url} src={`${url}#toolbar=0&navpanes=0&view=FitH`} title="Bill PDF preview" /> : <div className="bills-live-empty">Making the PDF…</div>}
+    </aside>
   );
 }
 
