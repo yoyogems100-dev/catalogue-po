@@ -74,6 +74,9 @@ export type PartyDefaults = {
   fileShort?: string;
 };
 
+/** Someone from Admin > Customers (the ordering side), offered when making a bill for them the first time. */
+export type BillContact = { customerId: string; name: string; person: string; address: string; email: string; phone: string };
+
 export type Party = BillBuyer & {
   id: number;
   defaults: PartyDefaults;
