@@ -7,7 +7,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
 
 /**
  * "Sent 400 of 1,000 · 600 left" with a box to change it, an "All sent"
- * shortcut and a Check flag. Saves on its own as soon as something changes.
+ * shortcut; a Flagged chip only on lines already flagged. Saves on its own as soon as something changes.
  */
 export default function LineFulfilment({
   itemId,
@@ -104,16 +104,18 @@ export default function LineFulfilment({
       {state !== 'sent' && quantity > 0 && (
         <button type="button" className="line-fulfil-all" disabled={saving} onClick={() => save({ sentQty: quantity })}>All sent</button>
       )}
-      <button
+      {/* No Flag button on every line any more; a line flagged earlier
+          still shows it, and one tap clears it. */}
+      {check && <button
         type="button"
-        className={`line-flag${check ? ' is-on' : ''}`}
+        className="line-flag is-on"
         aria-pressed={check}
         disabled={saving}
-        title="Flag this line to check (stock, quality, sample)"
-        onClick={() => save({ needsCheck: !check })}
+        title="Flagged to check. Tap to clear the flag."
+        onClick={() => save({ needsCheck: false })}
       >
-        <span aria-hidden="true">🚩</span> {check ? 'Flagged' : 'Flag'}
-      </button>
+        <span aria-hidden="true">🚩</span> Flagged ×
+      </button>}
       {error && <span className="line-fulfil-error" role="alert">{error}</span>}
     </div>
   );
