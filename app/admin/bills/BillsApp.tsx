@@ -1,0 +1,654 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import PdfPreviewDialog, { type PdfPreviewFile } from '@/components/admin/PdfPreview';
+import { confirmAction, notify } from '@/components/admin/AdminDialogs';
+import {
+  amountInWords, billTotals, cleanGstin, financialYear, isPieceUnit, money, qtyText, rateText,
+  solveForTarget, taxKindFor, type BillLine, type TaxKind
+} from '@/lib/gst-bill/calc';
+import { parseBillBook, type SheetLike } from '@/lib/gst-bill/excel';
+import { EMPTY_SELLER, REF_FIELDS, type Bill, type BillBuyer, type BillRefs, type BillSeller, type ImportedBill, type Party } from '@/lib/gst-bill/types';
+import {
+  cancelBillAction, deleteBillAction, deletePartyAction, importBookAction, reloadAction,
+  saveBillAction, savePartyAction, saveSellerAction
+} from './actions';
+
+type Data = { bills: Bill[]; parties: Party[]; seller: BillSeller | null; missingTables: boolean };
+type Tab = 'new' | 'bills' | 'customers' | 'settings';
+
+/** The bill form. Numbers are kept as typed text so half-typed values ("5166.") survive. */
+type Draft = {
+  id: number | null;
+  invoiceNo: string;
+  numberTouched: boolean;
+  date: string;
+  partyId: number | null;
+  buyer: BillBuyer;
+  lines: { description: string; hsn: string; qty: string; rate: string; unit: string; disc: string }[];
+  taxKind: TaxKind;
+  taxRate: string;
+  /** '' = round to the nearest rupee. */
+  roundOff: string;
+  refs: BillRefs;
+  /** The amount to fit, '' when the quantity and rate are typed by hand. */
+  target: string;
+  basis: 'total' | 'taxable';
+  adjust: 'qty' | 'rate';
+  note: string;
+};
+
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const num = (s: string) => Number(String(s).replace(/,/g, '')) || 0;
+const ddmmyyyy = (iso: string) => iso.split('-').reverse().join('/');
+const inr = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const EMPTY_LINE = { description: 'Cubic Zirconia & Synthetic Stones', hsn: '71049900', qty: '', rate: '6', unit: 'GM', disc: '' };
+
+function nextNumber(bills: Bill[], date: string) {
+  const fy = financialYear(date);
+  return bills.filter((b) => b.fy === fy).reduce((m, b) => Math.max(m, b.invoiceNo), 0) + 1;
+}
+
+function newDraft(bills: Bill[], party?: Party | null): Draft {
+  const date = today();
+  const d = party?.defaults || {};
+  return {
+    id: null, invoiceNo: String(nextNumber(bills, date)), numberTouched: false, date,
+    partyId: party?.id ?? null,
+    buyer: party ? { name: party.name, address: party.address, gstin: party.gstin, email: party.email } : { name: '', address: '', gstin: '', email: '' },
+    lines: [{
+      description: d.description || EMPTY_LINE.description, hsn: d.hsn || EMPTY_LINE.hsn, qty: '',
+      rate: d.rate != null ? String(d.rate) : EMPTY_LINE.rate, unit: d.unit || EMPTY_LINE.unit, disc: ''
+    }],
+    taxKind: party ? (party.gstin ? taxKindFor(party.gstin, party.address) : d.taxKind || taxKindFor('', party.address)) : 'igst',
+    taxRate: String(d.taxRate ?? 0.25), roundOff: '', refs: {}, target: '', basis: 'total', adjust: 'qty', note: ''
+  };
+}
+
+function draftFromBill(b: Bill, asCopy: boolean, bills: Bill[]): Draft {
+  const auto = billTotals(b.lines, b.taxRate, b.taxKind).roundOff;
+  const date = asCopy ? today() : b.date;
+  return {
+    id: asCopy ? null : b.id,
+    invoiceNo: String(asCopy ? nextNumber(bills, date) : b.invoiceNo), numberTouched: !asCopy, date,
+    partyId: b.partyId, buyer: { ...b.buyer },
+    lines: b.lines.map((l) => ({ description: l.description, hsn: l.hsn, qty: asCopy ? '' : String(l.qty), rate: String(l.rate), unit: l.unit, disc: l.disc ? String(l.disc) : '' })),
+    taxKind: b.taxKind, taxRate: String(b.taxRate),
+    roundOff: !asCopy && Math.abs(auto - b.roundOff) > 0.001 ? String(b.roundOff) : '',
+    refs: asCopy ? {} : { ...b.refs }, target: '', basis: 'total', adjust: 'qty', note: ''
+  };
+}
+
+const linesOf = (d: Draft): BillLine[] => d.lines.map((l) => ({ description: l.description.trim(), hsn: l.hsn.trim(), qty: num(l.qty), rate: num(l.rate), unit: l.unit.trim(), disc: num(l.disc) }));
+
+/** Re-fits the first line to the typed amount, when there is one. */
+function fit(d: Draft): Draft {
+  if (!d.target.trim()) return { ...d, note: '' };
+  const r = solveForTarget({ target: num(d.target), basis: d.basis, adjust: d.adjust, lines: linesOf(d), index: 0, taxRate: num(d.taxRate), kind: d.taxKind });
+  if (!r.ok) return { ...d, note: r.error };
+  const lines = d.lines.slice();
+  lines[0] = { ...lines[0], qty: String(r.line.qty), rate: String(r.line.rate) };
+  const note = r.rateChanged && d.adjust === 'qty' ? `Whole ${lines[0].unit || 'units'} can't reach it exactly, so the rate moved to ${rateText(r.line.rate)}.` : '';
+  return { ...d, lines, roundOff: '', note };
+}
+
+function fileNameFor(b: Pick<Bill, 'invoiceNo' | 'buyer'>) {
+  const name = b.buyer.name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\s+/g, ' ').trim();
+  return `${b.invoiceNo}- ${name} (GST).pdf`;
+}
+
+async function makePdf(bill: Bill): Promise<PdfPreviewFile> {
+  const [{ pdf }, mod] = await Promise.all([import('@react-pdf/renderer'), import('@/lib/pdf/GstInvoiceDocument')]);
+  const blob = await pdf(React.createElement(mod.default, { bill }) as any).toBlob();
+  return { url: URL.createObjectURL(blob), fileName: fileNameFor(bill), title: `Invoice No. ${bill.invoiceNo} · ${bill.buyer.name} · ₹${inr(bill.total)}` };
+}
+
+export default function BillsApp({ initial }: { initial: Data }) {
+  const [data, setData] = useState<Data>(initial);
+  const [tab, setTab] = useState<Tab>('new');
+  const [draft, setDraft] = useState<Draft>(() => newDraft(initial.bills));
+  const [preview, setPreview] = useState<PdfPreviewFile | null>(null);
+  const [busy, setBusy] = useState('');
+
+  async function showPdf(bill: Bill) {
+    setBusy('pdf');
+    try { setPreview(await makePdf(bill)); } catch (e) { notify((e as Error).message || 'Could not make the PDF.'); } finally { setBusy(''); }
+  }
+  function closePreview() {
+    if (preview) { const url = preview.url; setTimeout(() => URL.revokeObjectURL(url), 10_000); }
+    setPreview(null);
+  }
+  function startBill(d: Draft) { setDraft(d); setTab('new'); window.scrollTo({ top: 0 }); }
+
+  function upsertBill(b: Bill) {
+    setData((x) => ({ ...x, bills: [b, ...x.bills.filter((o) => o.id !== b.id)].sort((p, q) => q.date.localeCompare(p.date) || q.invoiceNo - p.invoiceNo) }));
+  }
+  function upsertParty(p: Party) {
+    setData((x) => {
+      const old = x.parties.find((o) => o.id === p.id);
+      const merged = { ...p, billCount: old?.billCount ?? 0, lastBill: old?.lastBill ?? null };
+      return { ...x, parties: [merged, ...x.parties.filter((o) => o.id !== p.id)].sort((a, b) => a.name.localeCompare(b.name)) };
+    });
+  }
+
+  if (data.missingTables) {
+    return (
+      <div>
+        <div className="admin-page-head"><div><h1>GST bills</h1></div></div>
+        <div className="card bills-card"><p>The GST bill tables are not in the database yet. Run the migration <code>20261218100000_gst_bills.sql</code>, then reload this page.</p></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bills">
+      <div className="admin-page-head">
+        <div><h1>GST bills</h1><p>Make tax invoices in your bill book’s layout. Type the bill amount and the quantity is worked out.</p></div>
+      </div>
+      <div className="bills-tabs" role="tablist">
+        {([['new', draft.id ? `Edit bill ${draft.invoiceNo}` : 'New bill'], ['bills', `Bills (${data.bills.length})`], ['customers', `Customers (${data.parties.length})`], ['settings', 'Details & import']] as [Tab, string][]).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </div>
+
+      {tab === 'new' && (
+        <BillForm
+          draft={draft} setDraft={setDraft} data={data} busy={busy}
+          onSaved={(bill, party) => { upsertBill(bill); upsertParty(party); setDraft(draftFromBill(bill, false, data.bills)); }}
+          onPdf={showPdf}
+          onNew={() => setDraft(newDraft(data.bills))}
+          setBusy={setBusy}
+        />
+      )}
+      {tab === 'bills' && (
+        <BillList
+          bills={data.bills} busy={busy} onPdf={showPdf}
+          onEdit={(b) => startBill(draftFromBill(b, false, data.bills))}
+          onCopy={(b) => startBill(fit(draftFromBill(b, true, data.bills)))}
+          onChange={upsertBill}
+          onDelete={(id) => setData((x) => ({ ...x, bills: x.bills.filter((b) => b.id !== id) }))}
+        />
+      )}
+      {tab === 'customers' && (
+        <PartyList
+          parties={data.parties}
+          onBill={(p) => startBill(newDraft(data.bills, p))}
+          onSaved={upsertParty}
+          onDelete={(id) => setData((x) => ({ ...x, parties: x.parties.filter((p) => p.id !== id) }))}
+        />
+      )}
+      {tab === 'settings' && (
+        <Settings seller={data.seller} onSeller={(seller) => setData((x) => ({ ...x, seller }))} onReload={(d) => setData(d)} />
+      )}
+      <PdfPreviewDialog file={preview} onClose={closePreview} />
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- New / edit bill */
+
+function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew }: {
+  draft: Draft; setDraft: React.Dispatch<React.SetStateAction<Draft>>; data: Data; busy: string;
+  setBusy: (s: string) => void; onSaved: (b: Bill, p: Party) => void; onPdf: (b: Bill) => void; onNew: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState('');
+  const [showRefs, setShowRefs] = useState(false);
+  const lines = linesOf(draft);
+  const taxRate = num(draft.taxRate);
+  const ro = draft.roundOff.trim() === '' ? null : num(draft.roundOff);
+  const t = billTotals(lines, taxRate, draft.taxKind, ro);
+  const saved = draft.id ? data.bills.find((b) => b.id === draft.id) : null;
+  const dirty = !saved || JSON.stringify(draftFromBill(saved, false, data.bills).lines) !== JSON.stringify(draft.lines)
+    || saved.date !== draft.date || String(saved.invoiceNo) !== draft.invoiceNo || saved.taxKind !== draft.taxKind
+    || String(saved.taxRate) !== draft.taxRate || JSON.stringify(saved.buyer) !== JSON.stringify(draft.buyer) || JSON.stringify(saved.refs) !== JSON.stringify(draft.refs);
+
+  // Everything that changes the arithmetic re-fits the quantity to the typed amount.
+  const set = (patch: Partial<Draft>, refit = true) => setDraft((d) => (refit ? fit({ ...d, ...patch }) : { ...d, ...patch }));
+  const setLine = (i: number, patch: Partial<Draft['lines'][number]>, refit = true) => setDraft((d) => {
+    const next = { ...d, lines: d.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) };
+    return refit ? fit(next) : next;
+  });
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q ? data.parties.filter((p) => p.name.toLowerCase().includes(q) || p.gstin.toLowerCase().includes(q) || p.address.toLowerCase().includes(q)) : data.parties;
+    return [...list].sort((a, b) => (b.lastBill || '').localeCompare(a.lastBill || '')).slice(0, 30);
+  }, [query, data.parties]);
+
+  function pickParty(p: Party) {
+    const d = p.defaults || {};
+    setDraft((x) => fit({
+      ...x, partyId: p.id,
+      buyer: { name: p.name, address: p.address, gstin: p.gstin, email: p.email },
+      lines: x.lines.map((l, i) => (i === 0 ? {
+        ...l, description: d.description || l.description, hsn: d.hsn || l.hsn, unit: d.unit || l.unit,
+        rate: d.rate != null ? String(d.rate) : l.rate
+      } : l)),
+      taxKind: p.gstin ? taxKindFor(p.gstin, p.address) : d.taxKind || taxKindFor('', p.address),
+      taxRate: d.taxRate != null ? String(d.taxRate) : x.taxRate
+    }));
+    setQuery(''); setPicking(false);
+  }
+  function setBuyer(patch: Partial<BillBuyer>) {
+    setDraft((d) => {
+      const buyer = { ...d.buyer, ...patch };
+      // A new GSTIN or address decides IGST vs CGST+SGST again.
+      const taxKind = 'gstin' in patch || 'address' in patch ? taxKindFor(cleanGstin(buyer.gstin), buyer.address) : d.taxKind;
+      return fit({ ...d, buyer, taxKind });
+    });
+  }
+
+  async function save(thenPdf: boolean) {
+    setError(''); setBusy('save');
+    try {
+      const res = await saveBillAction({
+        id: draft.id, invoiceNo: num(draft.invoiceNo), date: draft.date, partyId: draft.partyId, buyer: draft.buyer,
+        lines, taxKind: draft.taxKind, taxRate, roundOff: ro, refs: draft.refs
+      });
+      if (!res.ok) { setError(res.error); return; }
+      onSaved(res.bill, res.party);
+      notify(`Invoice No. ${res.bill.invoiceNo} saved.`, 'ok');
+      if (thenPdf) onPdf(res.bill);
+    } catch (e) {
+      setError((e as Error).message || 'Could not save.');
+    } finally { setBusy(''); }
+  }
+  function previewDraft() {
+    onPdf({
+      id: draft.id ?? 0, fy: financialYear(draft.date), invoiceNo: num(draft.invoiceNo), date: draft.date, partyId: draft.partyId,
+      buyer: { ...draft.buyer, gstin: cleanGstin(draft.buyer.gstin) }, lines, taxKind: draft.taxKind, taxRate, roundOff: t.roundOff, total: t.total,
+      refs: draft.refs, seller: saved?.seller || data.seller || EMPTY_SELLER, source: 'app', cancelled: !!saved?.cancelled
+    });
+  }
+
+  const descriptions = useMemo(() => [...new Set(data.bills.flatMap((b) => b.lines.map((l) => l.description)))], [data.bills]);
+  const units = useMemo(() => [...new Set(['GM', 'CT', 'Pcs', 'Kg', ...data.bills.flatMap((b) => b.lines.map((l) => l.unit))].filter(Boolean))], [data.bills]);
+  const hsns = useMemo(() => [...new Set(['71049900', '71039130', ...data.bills.flatMap((b) => b.lines.map((l) => l.hsn))].filter(Boolean))], [data.bills]);
+  const used = data.bills.find((b) => b.fy === financialYear(draft.date) && String(b.invoiceNo) === draft.invoiceNo.trim() && b.id !== draft.id);
+
+  return (
+    <div className="bills-form">
+      {draft.id && <div className="bills-editing">Editing Invoice No. {saved?.invoiceNo} · <button type="button" className="bills-link" onClick={onNew}>Start a new bill instead</button></div>}
+
+      <section className="card bills-card">
+        <h2>Customer</h2>
+        <div className="bills-picker">
+          <input
+            type="search" placeholder={`Search ${data.parties.length} saved customers by name, GSTIN or city`}
+            value={query} onChange={(e) => { setQuery(e.target.value); setPicking(true); }}
+            onFocus={() => setPicking(true)} onBlur={() => setTimeout(() => setPicking(false), 150)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && matches[0]) { e.preventDefault(); pickParty(matches[0]); } }}
+          />
+          {picking && (
+            <ul className="bills-picker-list" role="listbox">
+              {matches.length ? matches.map((p) => (
+                <li key={p.id} role="option" aria-selected={p.id === draft.partyId} onMouseDown={(e) => { e.preventDefault(); pickParty(p); }}>
+                  <strong>{p.name}</strong>
+                  <span>{p.gstin || 'Unregistered'} · {p.address.split('\n').slice(-1)[0] || '—'}{p.billCount ? ` · ${p.billCount} bill${p.billCount > 1 ? 's' : ''}` : ''}</span>
+                </li>
+              )) : <li className="bills-muted">No saved customer matches. Type their details below: they are saved with the bill.</li>}
+            </ul>
+          )}
+        </div>
+        <div className="bills-grid">
+          <label className="span2">Name<input value={draft.buyer.name} onChange={(e) => setBuyer({ name: e.target.value })} placeholder="Customer or firm name" /></label>
+          <label className="span2">Address <small>one line per line on the bill</small><textarea rows={3} value={draft.buyer.address} onChange={(e) => setBuyer({ address: e.target.value })} /></label>
+          <label>GSTIN <small>blank = unregistered</small><input value={draft.buyer.gstin} onChange={(e) => setBuyer({ gstin: e.target.value.toUpperCase() })} placeholder="15 characters, e.g. 08…" /></label>
+          <label>E-mail<input value={draft.buyer.email} onChange={(e) => setBuyer({ email: e.target.value })} /></label>
+        </div>
+        {draft.partyId
+          ? <p className="bills-muted">Saved customer. Changes here also update their saved details when you save the bill. <button type="button" className="bills-link" onClick={() => set({ partyId: null }, false)}>Save as a different customer</button></p>
+          : draft.buyer.name.trim() && <p className="bills-muted">New customer: saved with this bill.</p>}
+      </section>
+
+      <section className="card bills-card">
+        <h2>Bill</h2>
+        <div className="bills-grid">
+          <label>Invoice No.
+            <input inputMode="numeric" value={draft.invoiceNo} onChange={(e) => set({ invoiceNo: e.target.value.replace(/\D/g, ''), numberTouched: true }, false)} />
+            {used && <small className="bills-warn">No. {draft.invoiceNo} is already used ({used.buyer.name})</small>}
+          </label>
+          <label>Date
+            <input type="date" value={draft.date} onChange={(e) => {
+              const date = e.target.value;
+              set({ date, ...(draft.numberTouched || draft.id ? {} : { invoiceNo: String(nextNumber(data.bills, date || today())) }) }, false);
+            }} />
+          </label>
+          <label>GST
+            <select value={draft.taxKind} onChange={(e) => set({ taxKind: e.target.value as TaxKind })}>
+              <option value="igst">IGST (outside Rajasthan)</option>
+              <option value="cgst_sgst">CGST + SGST (Rajasthan)</option>
+            </select>
+          </label>
+          <label>GST rate %
+            <input inputMode="decimal" value={draft.taxRate} onChange={(e) => set({ taxRate: e.target.value })} list="bills-rates" />
+            <datalist id="bills-rates"><option value="0.25" /><option value="3" /></datalist>
+          </label>
+        </div>
+      </section>
+
+      <section className="card bills-card bills-fit">
+        <h2>Bill amount</h2>
+        <div className="bills-grid">
+          <label className="span2">Amount ₹
+            <input inputMode="decimal" className="bills-big" placeholder="e.g. 250000" value={draft.target} onChange={(e) => set({ target: e.target.value.replace(/[^\d.]/g, '') })} />
+          </label>
+          <label>This amount is
+            <select value={draft.basis} onChange={(e) => set({ basis: e.target.value as Draft['basis'] })}>
+              <option value="total">Final total (with GST)</option>
+              <option value="taxable">Taxable value (before GST)</option>
+            </select>
+          </label>
+          <label>Work out the
+            <select value={draft.adjust} onChange={(e) => set({ adjust: e.target.value as Draft['adjust'] })}>
+              <option value="qty">Quantity (keep the rate)</option>
+              <option value="rate">Rate (keep the quantity)</option>
+            </select>
+          </label>
+        </div>
+        {draft.note && <p className="bills-warn">{draft.note}</p>}
+        {!draft.target && <p className="bills-muted">Leave blank to type the quantity and rate yourself.</p>}
+      </section>
+
+      <section className="card bills-card">
+        <h2>Goods</h2>
+        {draft.lines.map((l, i) => (
+          <div className="bills-line" key={i}>
+            <label className="bills-desc">Description
+              <input list="bills-descs" value={l.description} onChange={(e) => setLine(i, { description: e.target.value }, false)} />
+            </label>
+            <label>HSN/SAC<input list="bills-hsns" inputMode="numeric" value={l.hsn} onChange={(e) => setLine(i, { hsn: e.target.value }, false)} /></label>
+            <label>Quantity
+              <input inputMode="decimal" value={l.qty} className={i === 0 && draft.target && draft.adjust === 'qty' ? 'bills-auto' : ''}
+                onChange={(e) => setDraft((d) => ({ ...d, target: i === 0 && d.adjust === 'qty' ? '' : d.target, note: '', lines: d.lines.map((x, k) => (k === i ? { ...x, qty: e.target.value } : x)) }))} />
+            </label>
+            <label>Rate
+              <input inputMode="decimal" value={l.rate} className={i === 0 && draft.target && draft.adjust === 'rate' ? 'bills-auto' : ''}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (i === 0 && draft.adjust === 'rate') setDraft((d) => ({ ...d, target: '', note: '', lines: d.lines.map((x, k) => (k === i ? { ...x, rate: v } : x)) }));
+                  else setLine(i, { rate: v });
+                }} />
+            </label>
+            <label>Per<input list="bills-units" value={l.unit} onChange={(e) => setLine(i, { unit: e.target.value })} /></label>
+            <label>Disc %<input inputMode="decimal" value={l.disc} onChange={(e) => setLine(i, { disc: e.target.value })} /></label>
+            <div className="bills-line-amt"><span>Amount</span><strong>{money(t.lineAmounts[i] || 0)}</strong></div>
+            {draft.lines.length > 1 && <button type="button" className="bills-x" aria-label={`Remove line ${i + 1}`} onClick={() => setDraft((d) => fit({ ...d, lines: d.lines.filter((_, k) => k !== i) }))}>×</button>}
+          </div>
+        ))}
+        {draft.lines.length < 8 && <button type="button" className="btn-ghost" onClick={() => setDraft((d) => ({ ...d, lines: [...d.lines, { ...d.lines[d.lines.length - 1], qty: '', disc: '' }] }))}>+ Add line</button>}
+        {draft.target && draft.lines.length > 1 && <p className="bills-muted">The amount is fitted on line 1; the other lines stay as typed.</p>}
+        {isPieceUnit(draft.lines[0]?.unit || '') && <p className="bills-muted">Pieces are counted whole, so the rate may move by a few paise to reach the amount.</p>}
+        <datalist id="bills-descs">{descriptions.map((d) => <option key={d} value={d} />)}</datalist>
+        <datalist id="bills-units">{units.map((d) => <option key={d} value={d} />)}</datalist>
+        <datalist id="bills-hsns">{hsns.map((d) => <option key={d} value={d} />)}</datalist>
+      </section>
+
+      <section className="card bills-card">
+        <button type="button" className="bills-link" onClick={() => setShowRefs((v) => !v)} aria-expanded={showRefs}>
+          {showRefs ? '−' : '+'} Other details (delivery note, payment terms, order no., dispatch…){Object.keys(draft.refs).length ? ` · ${Object.keys(draft.refs).length} filled` : ''}
+        </button>
+        {showRefs && (
+          <div className="bills-grid" style={{ marginTop: 10 }}>
+            {REF_FIELDS.map((f) => (
+              <label key={f.key}>{f.key === 'buyerOrderDate' ? "Buyer's order dated" : f.label}
+                <input value={draft.refs[f.key] || ''} onChange={(e) => set({ refs: { ...draft.refs, [f.key]: e.target.value } }, false)} />
+              </label>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card bills-card bills-sum">
+        <dl>
+          <div><dt>Taxable value</dt><dd>{inr(t.taxable)}</dd></div>
+          {draft.taxKind === 'igst'
+            ? <div><dt>IGST {taxRate}%</dt><dd>{inr(t.igst)}</dd></div>
+            : <><div><dt>CGST {taxRate / 2}%</dt><dd>{inr(t.cgst)}</dd></div><div><dt>SGST {taxRate / 2}%</dt><dd>{inr(t.sgst)}</dd></div></>}
+          <div>
+            <dt>Rounded off</dt>
+            <dd>
+              <input className="bills-ro" inputMode="decimal" placeholder={money(t.roundOff)} value={draft.roundOff} aria-label="Rounded off (blank = automatic)"
+                onChange={(e) => setDraft((d) => ({ ...d, roundOff: e.target.value.replace(/[^\d.-]/g, '') }))} />
+            </dd>
+          </div>
+          <div className="bills-total"><dt>Total · {qtyText(t.totalQty)} {draft.lines[0]?.unit}</dt><dd>₹{inr(t.total)}</dd></div>
+        </dl>
+        <p className="bills-muted">{amountInWords(t.total)}</p>
+        {draft.target && draft.basis === 'total' && t.total !== Math.round(num(draft.target)) && <p className="bills-warn">The total is not the amount typed: check the rounded off.</p>}
+        {error && <p className="bills-error" role="alert">{error}</p>}
+        <div className="bills-actions">
+          <button type="button" className="btn" disabled={!!busy || !!used} onClick={() => save(true)}>{busy === 'save' ? 'Saving…' : draft.id ? 'Save changes & PDF' : 'Save bill & PDF'}</button>
+          <button type="button" className="btn-ghost" disabled={!!busy || !!used} onClick={() => save(false)}>Save only</button>
+          <button type="button" className="btn-ghost" disabled={!!busy} onClick={previewDraft}>{busy === 'pdf' ? 'Making PDF…' : dirty ? 'Preview PDF' : 'PDF'}</button>
+          {draft.id && <button type="button" className="btn-ghost" onClick={onNew}>New bill</button>}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Bills list */
+
+function BillList({ bills, busy, onPdf, onEdit, onCopy, onChange, onDelete }: {
+  bills: Bill[]; busy: string; onPdf: (b: Bill) => void; onEdit: (b: Bill) => void; onCopy: (b: Bill) => void;
+  onChange: (b: Bill) => void; onDelete: (id: number) => void;
+}) {
+  const years = [...new Set(bills.map((b) => b.fy))].sort().reverse();
+  const [fy, setFy] = useState(years[0] || '');
+  const [q, setQ] = useState('');
+  const shown = bills.filter((b) => (!fy || b.fy === fy) && (!q.trim() || `${b.invoiceNo} ${b.buyer.name} ${b.buyer.gstin} ${b.buyer.address}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const sum = shown.filter((b) => !b.cancelled).reduce((a, b) => a + b.total, 0);
+
+  async function cancel(b: Bill) {
+    if (!b.cancelled && !(await confirmAction(`Mark Invoice No. ${b.invoiceNo} as cancelled? It stays in the list and its PDF says CANCELLED.`, { label: 'Mark cancelled', danger: true }))) return;
+    const res = await cancelBillAction(b.id, !b.cancelled);
+    if (!res.ok) return notify(res.error);
+    onChange({ ...b, cancelled: !b.cancelled });
+  }
+  async function remove(b: Bill) {
+    if (!(await confirmAction(`Delete Invoice No. ${b.invoiceNo} (${b.buyer.name}, ₹${inr(b.total)}) for good? This can't be undone. To keep a record, mark it cancelled instead.`, { label: 'Delete for good', danger: true }))) return;
+    const res = await deleteBillAction(b.id);
+    if (!res.ok) return notify(res.error);
+    onDelete(b.id);
+  }
+
+  return (
+    <section className="card bills-card">
+      <div className="bills-toolbar">
+        <input type="search" placeholder="Search number, customer, GSTIN, city" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={fy} onChange={(e) => setFy(e.target.value)} aria-label="Financial year">
+          <option value="">All years</option>
+          {years.map((y) => <option key={y} value={y}>FY {y}</option>)}
+        </select>
+        <span className="bills-muted">{shown.length} bills · ₹{inr(sum)}</span>
+      </div>
+      {!bills.length && <p className="bills-muted">No bills yet. Make one in New bill, or bring in your Excel bill book under Details &amp; import.</p>}
+      <div className="bills-rows">
+        {shown.slice(0, 300).map((b) => (
+          <div key={b.id} className={`bills-row ${b.cancelled ? 'is-cancelled' : ''}`}>
+            <div className="bills-row-no">{b.invoiceNo}</div>
+            <div className="bills-row-main">
+              <strong>{b.buyer.name}</strong>
+              <span>{ddmmyyyy(b.date)} · {b.lines.map((l) => `${qtyText(l.qty)} ${l.unit} @ ${rateText(l.rate)}`).join(', ')} · {b.taxKind === 'igst' ? 'IGST' : 'CGST+SGST'} {b.taxRate}%{b.cancelled ? ' · CANCELLED' : ''}</span>
+            </div>
+            <div className="bills-row-amt">₹{inr(b.total)}</div>
+            <div className="bills-row-actions">
+              <button type="button" className="btn-ghost" disabled={!!busy} onClick={() => onPdf(b)}>PDF</button>
+              <button type="button" className="btn-ghost" onClick={() => onEdit(b)}>Edit</button>
+              <button type="button" className="btn-ghost" title="New bill for the same customer and goods" onClick={() => onCopy(b)}>Again</button>
+              <button type="button" className="btn-ghost" onClick={() => cancel(b)}>{b.cancelled ? 'Restore' : 'Cancel'}</button>
+              <button type="button" className="btn-ghost bills-danger" onClick={() => remove(b)}>Delete</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {shown.length > 300 && <p className="bills-muted">Showing the newest 300. Search to find older bills.</p>}
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- Customers */
+
+function PartyList({ parties, onBill, onSaved, onDelete }: {
+  parties: Party[]; onBill: (p: Party) => void; onSaved: (p: Party) => void; onDelete: (id: number) => void;
+}) {
+  const [q, setQ] = useState('');
+  const [edit, setEdit] = useState<Party | null>(null);
+  const shown = parties.filter((p) => !q.trim() || `${p.name} ${p.gstin} ${p.address}`.toLowerCase().includes(q.trim().toLowerCase()));
+
+  async function remove(p: Party) {
+    if (!(await confirmAction(`Delete customer ${p.name}? Their ${p.billCount || 0} bill(s) are kept.`, { label: 'Delete', danger: true }))) return;
+    const res = await deletePartyAction(p.id);
+    if (!res.ok) return notify(res.error);
+    onDelete(p.id);
+  }
+
+  if (edit) return <PartyEditor party={edit} onClose={() => setEdit(null)} onSaved={(p) => { onSaved(p); setEdit(null); }} />;
+  return (
+    <section className="card bills-card">
+      <div className="bills-toolbar">
+        <input type="search" placeholder="Search name, GSTIN, city" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="button" className="btn" onClick={() => setEdit({ id: 0, name: '', address: '', gstin: '', email: '', defaults: {} })}>+ Add customer</button>
+      </div>
+      <div className="bills-rows">
+        {shown.map((p) => (
+          <div key={p.id} className="bills-row">
+            <div className="bills-row-main">
+              <strong>{p.name}</strong>
+              <span>{p.gstin || 'Unregistered'} · {p.address.replace(/\n/g, ', ') || '—'}</span>
+              <span>{p.billCount ? `${p.billCount} bill${p.billCount > 1 ? 's' : ''}, last ${ddmmyyyy(p.lastBill || '')}` : 'No bills yet'}{p.defaults.rate ? ` · usually ${p.defaults.description || ''} @ ${p.defaults.rate}/${p.defaults.unit || ''}` : ''}</span>
+            </div>
+            <div className="bills-row-actions">
+              <button type="button" className="btn" onClick={() => onBill(p)}>New bill</button>
+              <button type="button" className="btn-ghost" onClick={() => setEdit(p)}>Edit</button>
+              <button type="button" className="btn-ghost bills-danger" onClick={() => remove(p)}>Delete</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PartyEditor({ party, onClose, onSaved }: { party: Party; onClose: () => void; onSaved: (p: Party) => void }) {
+  const [p, setP] = useState(party);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const d = p.defaults || {};
+  const setD = (patch: Partial<Party['defaults']>) => setP((x) => ({ ...x, defaults: { ...x.defaults, ...patch } }));
+  async function save() {
+    setSaving(true); setError('');
+    const res = await savePartyAction(p);
+    setSaving(false);
+    if (!res.ok) return setError(res.error);
+    notify(`${res.party.name} saved.`, 'ok');
+    onSaved(res.party);
+  }
+  return (
+    <section className="card bills-card">
+      <h2>{party.id ? `Edit ${party.name}` : 'New customer'}</h2>
+      <div className="bills-grid">
+        <label className="span2">Name<input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></label>
+        <label className="span2">Address<textarea rows={3} value={p.address} onChange={(e) => setP({ ...p, address: e.target.value })} /></label>
+        <label>GSTIN <small>blank = unregistered</small><input value={p.gstin} onChange={(e) => setP({ ...p, gstin: e.target.value.toUpperCase() })} /></label>
+        <label>E-mail<input value={p.email} onChange={(e) => setP({ ...p, email: e.target.value })} /></label>
+      </div>
+      <h3>Their next bill starts with</h3>
+      <div className="bills-grid">
+        <label className="span2">Description<input value={d.description || ''} onChange={(e) => setD({ description: e.target.value })} /></label>
+        <label>HSN/SAC<input value={d.hsn || ''} onChange={(e) => setD({ hsn: e.target.value })} /></label>
+        <label>Per<input value={d.unit || ''} onChange={(e) => setD({ unit: e.target.value })} /></label>
+        <label>Rate<input inputMode="decimal" value={d.rate ?? ''} onChange={(e) => setD({ rate: e.target.value === '' ? undefined : Number(e.target.value) || 0 })} /></label>
+        <label>GST rate %<input inputMode="decimal" value={d.taxRate ?? ''} onChange={(e) => setD({ taxRate: e.target.value === '' ? undefined : Number(e.target.value) || 0 })} /></label>
+      </div>
+      {error && <p className="bills-error" role="alert">{error}</p>}
+      <div className="bills-actions">
+        <button type="button" className="btn" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save customer'}</button>
+        <button type="button" className="btn-ghost" onClick={onClose}>Back</button>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- Seller details & Excel import */
+
+function Settings({ seller, onSeller, onReload }: { seller: BillSeller | null; onSeller: (s: BillSeller) => void; onReload: (d: Data) => void }) {
+  const [s, setS] = useState<BillSeller>(seller || EMPTY_SELLER);
+  const [saving, setSaving] = useState(false);
+  const [book, setBook] = useState<{ name: string; bills: ImportedBill[]; seller: BillSeller | null; skipped: string[] } | null>(null);
+  const [replaceSeller, setReplaceSeller] = useState(!seller);
+  const [status, setStatus] = useState('');
+
+  async function save() {
+    setSaving(true);
+    const res = await saveSellerAction(s);
+    setSaving(false);
+    if (!res.ok) return notify(res.error);
+    onSeller(res.seller);
+    notify('Your details are saved. New bills use them.', 'ok');
+  }
+  async function read(file: File) {
+    setStatus('Reading the workbook…'); setBook(null);
+    try {
+      const ExcelJS = (await import('exceljs')).default;
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await file.arrayBuffer());
+      const parsed = parseBillBook(wb.worksheets as unknown as SheetLike[]);
+      setBook({ name: file.name, ...parsed });
+      setStatus('');
+    } catch (e) {
+      setStatus(`Could not read that file: ${(e as Error).message}`);
+    }
+  }
+  async function runImport() {
+    if (!book) return;
+    setStatus('Importing…');
+    const res = await importBookAction(book.bills, book.seller, replaceSeller);
+    if (!res.ok) { setStatus(res.error); return; }
+    const fresh = await reloadAction();
+    if (fresh.ok) { onReload(fresh); if (fresh.seller) setS(fresh.seller); }
+    setStatus(`Imported ${res.bills} bills and ${res.newParties} new customers.${res.skipped.length ? ` Skipped ${res.skipped.length} already made here: No. ${res.skipped.join(', ')}.` : ''}`);
+    setBook(null);
+  }
+
+  const parties = book ? new Set(book.bills.map((b) => `${b.buyer.gstin || b.buyer.name.toUpperCase()}`)).size : 0;
+  return (
+    <>
+      <section className="card bills-card">
+        <h2>Bring in the Excel bill book</h2>
+        <p className="bills-muted">Choose the workbook with one sheet per bill (like “YOYO 1-4-26 TO 31-3-27.xlsx”). Every bill and customer is read in this browser first; nothing is saved until you press Import. Importing the same book again updates those bills; bills made on this page are never overwritten.</p>
+        <input type="file" accept=".xlsx" onChange={(e) => { const f = e.target.files?.[0]; if (f) read(f); }} />
+        {book && (
+          <div className="bills-import">
+            <p><strong>{book.name}</strong>: {book.bills.length} bills (No. {Math.min(...book.bills.map((b) => b.invoiceNo))}–{Math.max(...book.bills.map((b) => b.invoiceNo))}), about {parties} customers{book.skipped.length ? `; ${book.skipped.length} sheets aren't bills (${book.skipped.slice(0, 5).join(', ')})` : ''}.</p>
+            {book.seller && (
+              <label className="bills-check"><input type="checkbox" checked={replaceSeller} onChange={(e) => setReplaceSeller(e.target.checked)} /> Also use the book’s seller, bank and footer lines as my details below</label>
+            )}
+            <button type="button" className="btn" onClick={runImport}>Import {book.bills.length} bills</button>
+          </div>
+        )}
+        {status && <p className="bills-muted" role="status">{status}</p>}
+      </section>
+
+      <section className="card bills-card">
+        <h2>Your details on the bill</h2>
+        <p className="bills-muted">Printed on every new bill. Bills already made keep the details they were made with.</p>
+        <div className="bills-grid">
+          <label className="span2">Business name<input value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} /></label>
+          <label className="span2">Lines under the name <small>address, GSTIN, e-mail, MSME</small><textarea rows={5} value={s.headerLines} onChange={(e) => setS({ ...s, headerLines: e.target.value })} /></label>
+          <label className="span2">Bank details <small>one per line</small><textarea rows={5} value={s.bankLines} onChange={(e) => setS({ ...s, bankLines: e.target.value })} /></label>
+          <label className="span2">Signature line<input value={s.signFor} onChange={(e) => setS({ ...s, signFor: e.target.value })} /></label>
+          <label className="span2">Declaration<textarea rows={2} value={s.declaration} onChange={(e) => setS({ ...s, declaration: e.target.value })} /></label>
+          <label className="span2">Footer lines<textarea rows={2} value={s.footerLines} onChange={(e) => setS({ ...s, footerLines: e.target.value })} /></label>
+        </div>
+        <div className="bills-actions"><button type="button" className="btn" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save my details'}</button></div>
+      </section>
+    </>
+  );
+}

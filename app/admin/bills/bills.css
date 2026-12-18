@@ -1,0 +1,95 @@
+/* Admin > GST bills. Phone first: one column, two from 640px. */
+.bills { max-width: 980px; }
+.bills-tabs { display: flex; gap: 4px; overflow-x: auto; margin: 4px 0 14px; border-bottom: 1px solid var(--line); }
+.bills-tabs button {
+  background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 12px; font-size: 13.5px;
+  color: var(--charcoal); cursor: pointer; white-space: nowrap; font-family: inherit;
+}
+.bills-tabs button.on { border-bottom-color: var(--gold); color: var(--navy); font-weight: 600; }
+
+.bills-form { display: flex; flex-direction: column; gap: 12px; }
+.bills-card { padding: 14px; margin-bottom: 12px; }
+.bills-form .bills-card { margin-bottom: 0; }
+.bills-card h2 { font-size: 17px; margin: 0 0 10px; color: var(--navy); }
+.bills-card h3 { font-size: 14px; margin: 16px 0 8px; color: var(--navy); }
+
+.bills-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 640px) {
+  .bills-grid { grid-template-columns: 1fr 1fr; }
+  .bills-grid .span2 { grid-column: span 2; }
+}
+.bills-grid label, .bills-line label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--charcoal); min-width: 0; }
+.bills-grid small, .bills-line small { color: #7a7f86; font-size: 11.5px; }
+.bills-card input, .bills-card select, .bills-card textarea { width: 100%; min-width: 0; font-size: 15px; padding: 8px 10px; box-sizing: border-box; }
+.bills-card textarea { resize: vertical; font-family: inherit; }
+.bills-big { font-size: 20px !important; font-weight: 600; }
+.bills-auto { background: #fbf6e8 !important; border-color: var(--gold) !important; }
+
+.bills-picker { position: relative; margin-bottom: 10px; }
+.bills-picker-list {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); max-height: 320px; overflow-y: auto;
+  margin: 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(18, 35, 63, 0.12);
+}
+.bills-picker-list li { padding: 8px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.bills-picker-list li:hover, .bills-picker-list li[aria-selected='true'] { background: var(--ivory); }
+.bills-picker-list li span { font-size: 12px; color: #6b7178; }
+
+.bills-line {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.bills-line .bills-desc { grid-column: span 2; }
+@media (min-width: 760px) {
+  .bills-line { grid-template-columns: 2.6fr 1.1fr 1.1fr 0.9fr 0.7fr 0.7fr 1.1fr; align-items: end; }
+  .bills-line .bills-desc { grid-column: auto; }
+  .bills-line:has(.bills-x) { padding-right: 30px; }
+}
+.bills-line-amt { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.bills-line-amt strong { font-size: 15px; padding: 8px 0; text-align: right; }
+.bills-x { position: absolute; top: 6px; right: 0; background: none; border: none; font-size: 22px; color: #a33; cursor: pointer; }
+.bills-form .btn-ghost { margin-top: 10px; }
+
+.bills-sum dl { margin: 0; }
+.bills-sum dl > div { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 14px; gap: 10px; }
+.bills-sum dt { color: var(--charcoal); }
+.bills-sum dd { margin: 0; font-variant-numeric: tabular-nums; }
+.bills-sum .bills-total { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; font-size: 18px; font-weight: 600; color: var(--navy); }
+.bills-ro { width: 110px !important; text-align: right; padding: 5px 8px !important; font-size: 14px !important; }
+.bills-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.bills-actions .btn, .bills-actions .btn-ghost { margin-top: 0; min-height: 42px; }
+
+.bills-muted { color: #6b7178; font-size: 12.5px; margin: 8px 0 0; }
+.bills-warn { color: #8a5a00; font-size: 12.5px; margin: 6px 0 0; }
+.bills-error { color: #b3261e; font-size: 13px; margin: 10px 0 0; }
+.bills-link { background: none; border: none; padding: 0; color: var(--navy); text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }
+.bills-editing { background: #fbf6e8; border: 1px solid var(--ivory-gold-deep); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+
+.bills-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.bills-toolbar input[type='search'] { flex: 1 1 220px; }
+.bills-toolbar select { width: auto !important; }
+.bills-rows { display: flex; flex-direction: column; }
+.bills-row {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.bills-row-no { font-weight: 600; color: var(--navy); min-width: 34px; }
+.bills-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bills-row-main strong { font-size: 14px; overflow-wrap: anywhere; }
+.bills-row-main span { font-size: 12px; color: #6b7178; overflow-wrap: anywhere; }
+.bills-row-amt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bills-row-actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.bills-row-actions .btn, .bills-row-actions .btn-ghost { padding: 6px 12px; min-height: 34px; }
+.bills-rows > .bills-row:has(> .bills-row-main:first-child) { grid-template-columns: 1fr; }
+@media (min-width: 900px) {
+  .bills-row { grid-template-columns: 44px 1fr auto auto; }
+  .bills-row-actions { grid-column: auto; flex-wrap: nowrap; }
+  .bills-rows > .bills-row:has(> .bills-row-main:first-child) { grid-template-columns: 1fr auto; }
+}
+.bills-row.is-cancelled { opacity: 0.55; }
+.bills-row.is-cancelled .bills-row-amt { text-decoration: line-through; }
+.bills-danger { color: #b3261e !important; }
+
+.bills-import { margin-top: 12px; padding: 10px 12px; background: var(--ivory); border-radius: 8px; font-size: 13.5px; }
+.bills-check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; font-size: 13px; }
+.bills-check input { width: auto !important; }
