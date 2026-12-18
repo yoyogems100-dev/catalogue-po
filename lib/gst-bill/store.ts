@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { billTotals, fileShortOf, financialYear, type BillLine, type TaxKind } from './calc';
 import { partyKey } from './excel';
-import { EMPTY_SELLER, type Bill, type BillSeller, type ImportedBill, type Party, type PartyDefaults } from './types';
+import { EMPTY_SELLER, type Bill, type BillContact, type BillSeller, type ImportedBill, type Party, type PartyDefaults } from './types';
 import { cleanBuyer, cleanDefaults, cleanLine, cleanRefs, cleanSeller, defaultsFrom, type CleanBill } from './validate';
 
 // Database side of Admin > GST bills. Service-role only: the three tables are
@@ -49,17 +49,18 @@ export async function saveSeller(s: BillSeller) {
 }
 
 /** Everything the page needs: bills newest first, customers by name with their bill counts. */
-export async function loadAll(): Promise<{ bills: Bill[]; parties: Party[]; seller: BillSeller | null; missingTables: boolean }> {
+export async function loadAll(): Promise<{ bills: Bill[]; parties: Party[]; contacts: BillContact[]; seller: BillSeller | null; missingTables: boolean }> {
   const probe = await supabaseAdmin.from('gst_bills').select('id', { head: true, count: 'exact' });
   if (probe.error) {
     // Before the migration runs the page still opens and says so.
-    if (/gst_bills|relation|schema cache/i.test(probe.error.message)) return { bills: [], parties: [], seller: null, missingTables: true };
+    if (/gst_bills|relation|schema cache/i.test(probe.error.message)) return { bills: [], parties: [], contacts: [], seller: null, missingTables: true };
     throw new Error(probe.error.message);
   }
-  const [billRows, partyRows, seller] = await Promise.all([
+  const [billRows, partyRows, seller, contacts] = await Promise.all([
     rows<BillRow>((from, to) => supabaseAdmin.from('gst_bills').select(BILL_COLS).order('bill_date', { ascending: false }).order('invoice_no', { ascending: false }).range(from, to)),
     rows<PartyRow>((from, to) => supabaseAdmin.from('gst_bill_parties').select('id, name, address, gstin, email, defaults').order('name').range(from, to)),
-    loadSeller()
+    loadSeller(),
+    loadContacts()
   ]);
   const bills = billRows.map(billFromRow);
   const stats = new Map<number, { n: number; last: string }>();
@@ -71,7 +72,28 @@ export async function loadAll(): Promise<{ bills: Bill[]; parties: Party[]; sell
     stats.set(b.partyId, s);
   }
   const parties = partyRows.map((r) => ({ ...partyFromRow(r), billCount: stats.get(r.id)?.n || 0, lastBill: stats.get(r.id)?.last || null }));
-  return { bills, parties, seller, missingTables: false };
+  return { bills, parties, contacts, seller, missingTables: false };
+}
+
+type CustomerRow = { id: string | number; name: string | null; company: string | null; address: string | null; place: string | null; email: string | null; phone: string | null };
+
+/** Admin > Customers (not deleted), shaped for the bill's customer search. Firm name first: bills are made out to the firm. */
+async function loadContacts(): Promise<BillContact[]> {
+  const list = await rows<CustomerRow>((from, to) => supabaseAdmin.from('customers').select('id, name, company, address, place, email, phone').is('deleted_at', null).order('id').range(from, to));
+  return list.map((c) => {
+    const company = (c.company || '').trim();
+    const person = (c.name || '').trim();
+    const address = (c.address || '').trim();
+    const place = (c.place || '').trim();
+    return {
+      customerId: String(c.id),
+      name: company || person,
+      person: company && person && person.toLowerCase() !== company.toLowerCase() ? person : '',
+      address: place && !address.toLowerCase().includes(place.toLowerCase()) ? [address, place].filter(Boolean).join('\n') : address,
+      email: (c.email || '').trim(),
+      phone: (c.phone || '').trim()
+    };
+  }).filter((c) => c.name);
 }
 
 /** Finds the customer for a bill (by id, else GSTIN / name), creating or updating it. */

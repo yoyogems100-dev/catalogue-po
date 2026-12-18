@@ -7,14 +7,14 @@ import {
   amountInWords, billFileName, billTotals, cleanFileName, cleanGstin, financialYear, isPieceUnit, money, qtyText, rateText,
   renumberFileName, shortNameFor, solveForTarget, taxKindFor, type BillLine, type TaxKind
 } from '@/lib/gst-bill/calc';
-import { parseBillBook, type SheetLike } from '@/lib/gst-bill/excel';
-import { EMPTY_SELLER, REF_FIELDS, type Bill, type BillBuyer, type BillRefs, type BillSeller, type ImportedBill, type Party } from '@/lib/gst-bill/types';
+import { parseBillBook, partyKey, type SheetLike } from '@/lib/gst-bill/excel';
+import { EMPTY_SELLER, REF_FIELDS, type Bill, type BillBuyer, type BillContact, type BillRefs, type BillSeller, type ImportedBill, type Party } from '@/lib/gst-bill/types';
 import {
   cancelBillAction, deleteBillAction, renameBillFileAction, deletePartyAction, importBookAction, reloadAction,
   saveBillAction, savePartyAction, saveSellerAction
 } from './actions';
 
-type Data = { bills: Bill[]; parties: Party[]; seller: BillSeller | null; missingTables: boolean };
+type Data = { bills: Bill[]; parties: Party[]; contacts: BillContact[]; seller: BillSeller | null; missingTables: boolean };
 type Tab = 'new' | 'bills' | 'customers' | 'settings';
 
 /** The bill form. Numbers are kept as typed text so half-typed values ("5166.") survive. */
@@ -220,6 +220,7 @@ export default function BillsApp({ initial }: { initial: Data }) {
           draft={draft} setDraft={setDraft} data={data} busy={busy}
           onSaved={(bill, party) => { upsertBill(bill); upsertParty(party); setDraft(draftFromBill(bill, false, data.bills)); }}
           onPdf={showPdf}
+          onParty={upsertParty}
           onNew={() => setDraft(newDraft(data.bills))}
           setBusy={setBusy}
         />
@@ -251,11 +252,13 @@ export default function BillsApp({ initial }: { initial: Data }) {
 
 /* ---------------------------------------------------------------- New / edit bill */
 
-function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew }: {
+function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onParty, onNew }: {
   draft: Draft; setDraft: React.Dispatch<React.SetStateAction<Draft>>; data: Data; busy: string;
-  setBusy: (s: string) => void; onSaved: (b: Bill, p: Party) => void; onPdf: (b: Bill) => void; onNew: () => void;
+  setBusy: (s: string) => void; onSaved: (b: Bill, p: Party) => void; onPdf: (b: Bill) => void; onParty: (p: Party) => void; onNew: () => void;
 }) {
   const [query, setQuery] = useState('');
+  /** The "new customer" popup: open with what's known so far (typed name, or a customer from Admin > Customers). */
+  const [adding, setAdding] = useState<(BillBuyer & { from?: string }) | null>(null);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState('');
   const [showRefs, setShowRefs] = useState(false);
@@ -278,8 +281,25 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q ? data.parties.filter((p) => p.name.toLowerCase().includes(q) || p.gstin.toLowerCase().includes(q) || p.address.toLowerCase().includes(q)) : data.parties;
-    return [...list].sort((a, b) => (b.lastBill || '').localeCompare(a.lastBill || '')).slice(0, 30);
+    return [...list].sort((a, b) => (b.lastBill || '').localeCompare(a.lastBill || '')).slice(0, q ? 20 : 30);
   }, [query, data.parties]);
+  /** Admin > Customers who aren't bill customers yet (same firm name = same customer), shown once something is typed. */
+  const contactMatches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const known = new Set(data.parties.map((p) => partyKey({ name: p.name, gstin: '' })));
+    const qDigits = q.replace(/\D/g, '');
+    return (data.contacts || []).filter((c) => !known.has(partyKey({ name: c.name, gstin: '' })) && (
+      c.name.toLowerCase().includes(q) || c.person.toLowerCase().includes(q) || c.address.toLowerCase().includes(q) ||
+      (qDigits.length >= 4 && c.phone.replace(/\D/g, '').includes(qDigits))
+    )).slice(0, 10);
+  }, [query, data.parties, data.contacts]);
+  function startNew(from?: BillContact) {
+    setPicking(false);
+    setAdding(from
+      ? { name: from.name, address: from.address, gstin: '', email: from.email, from: [from.person, from.phone].filter(Boolean).join(' · ') }
+      : { name: query.trim(), address: '', gstin: '', email: '' });
+  }
 
   function pickParty(p: Party) {
     const pre = prefillFor(data.bills, p);
@@ -353,7 +373,11 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
             type="search" placeholder={`Search ${data.parties.length} saved customers by name, GSTIN or city`}
             value={query} onChange={(e) => { setQuery(e.target.value); setPicking(true); }}
             onFocus={() => setPicking(true)} onBlur={() => setTimeout(() => setPicking(false), 150)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && matches[0]) { e.preventDefault(); pickParty(matches[0]); } }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              if (matches[0]) pickParty(matches[0]); else if (contactMatches[0]) startNew(contactMatches[0]); else startNew();
+            }}
           />
           {picking && (
             <ul className="bills-picker-list" role="listbox">
@@ -362,7 +386,17 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
                   <strong>{p.name}</strong>
                   <span>{p.gstin || 'Unregistered'} · {p.address.split('\n').slice(-1)[0] || '—'}{p.billCount ? ` · ${p.billCount} bill${p.billCount > 1 ? 's' : ''}` : ''}</span>
                 </li>
-              )) : <li className="bills-muted">No saved customer matches. Type their details below: they are saved with the bill.</li>}
+              )) : !contactMatches.length && <li className="bills-muted">No bill customer matches “{query.trim()}”.</li>}
+              {contactMatches.length > 0 && <li className="bills-picker-head" aria-hidden="true">From your customer list · not billed yet</li>}
+              {contactMatches.map((c) => (
+                <li key={`c${c.customerId}`} role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); startNew(c); }}>
+                  <strong>{c.name}</strong>
+                  <span>{[c.person, c.phone, c.address.split('\n').slice(-1)[0]].filter(Boolean).join(' · ')} · add GSTIN</span>
+                </li>
+              ))}
+              <li role="option" aria-selected={false} className="bills-picker-new" onMouseDown={(e) => { e.preventDefault(); startNew(); }}>
+                <strong>+ Create new customer{query.trim() ? ` “${query.trim()}”` : ''}</strong>
+              </li>
             </ul>
           )}
         </div>
@@ -533,6 +567,12 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onNew 
       </>}
     </div>
     {live && <LivePdf bill={draftBill()} onHide={() => togglePdf(false)} />}
+    {adding && (
+      <NewCustomerDialog
+        initial={adding} parties={data.parties} onClose={() => setAdding(null)}
+        onDone={(p, isNew) => { if (isNew) onParty(p); setAdding(null); pickParty(p); if (isNew) notify(`${p.name} added to your bill customers.`, 'ok'); }}
+      />
+    )}
     </div>
   );
 }
@@ -753,6 +793,58 @@ function PartyList({ parties, onBill, onSaved, onDelete }: {
         ))}
       </div>
     </section>
+  );
+}
+
+/** Popup for a customer who isn't saved yet: name, address, GSTIN, e-mail. Saves them and puts them on the bill. */
+function NewCustomerDialog({ initial, parties, onClose, onDone }: {
+  initial: BillBuyer & { from?: string }; parties: Party[]; onClose: () => void; onDone: (p: Party, isNew: boolean) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [b, setB] = useState<BillBuyer>({ name: initial.name, address: initial.address, gstin: initial.gstin, email: initial.email });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  const gstin = cleanGstin(b.gstin);
+  // Same GSTIN, or the same firm name, is the same customer.
+  const nameKey = partyKey({ name: b.name, gstin: '' });
+  const same = b.name.trim() ? parties.find((p) => (gstin && cleanGstin(p.gstin) === gstin) || partyKey({ name: p.name, gstin: '' }) === nameKey) : undefined;
+  const kind = taxKindFor(gstin, b.address);
+  async function save() {
+    if (!b.name.trim()) return setError('Type the customer or firm name.');
+    if (gstin && gstin.length !== 15) return setError('A GSTIN has 15 characters. Leave it blank for an unregistered customer.');
+    if (same) return onDone(same, false);
+    setSaving(true); setError('');
+    const res = await savePartyAction({ id: 0, name: b.name.trim(), address: b.address.trim(), gstin, email: b.email.trim(), defaults: {} });
+    setSaving(false);
+    if (!res.ok) return setError(res.error);
+    onDone({ ...res.party, billCount: 0, lastBill: null }, true);
+  }
+  return (
+    <dialog ref={ref} className="bills-new-dialog" onCancel={(e) => { e.preventDefault(); onClose(); }} aria-labelledby="bills-new-title">
+      <form method="dialog" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <div className="bills-new-head">
+          <h2 id="bills-new-title">New customer</h2>
+          <button type="button" className="bills-x" aria-label="Close" onClick={onClose}>×</button>
+        </div>
+        {initial.from && <p className="bills-muted">From your customer list{initial.from ? `: ${initial.from}` : ''}. Add their GSTIN for a registered firm.</p>}
+        <div className="bills-grid">
+          <label className="span2">Name on the bill<input autoFocus={!initial.name} value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} placeholder="Customer or firm name" /></label>
+          <label className="span2">Address <small>one line per line on the bill</small><textarea rows={3} value={b.address} onChange={(e) => setB({ ...b, address: e.target.value })} /></label>
+          <label>GSTIN <small>blank = unregistered</small>
+            <input autoFocus={!!initial.name} value={b.gstin} onChange={(e) => setB({ ...b, gstin: e.target.value.toUpperCase() })} placeholder="15 characters, e.g. 08…" />
+          </label>
+          <label>E-mail<input type="email" value={b.email} onChange={(e) => setB({ ...b, email: e.target.value })} /></label>
+        </div>
+        <p className="bills-muted">GST: {kind === 'igst' ? 'IGST (outside Rajasthan)' : 'CGST + SGST (Rajasthan)'}{gstin || b.address.trim() ? '' : ', until a GSTIN or address says otherwise'}.</p>
+        {same && <p className="bills-warn">{same.name} is already a bill customer: they’ll be used instead of adding a second one.</p>}
+        {error && <p className="bills-error" role="alert">{error}</p>}
+        <div className="bills-actions">
+          <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : same ? 'Use this customer' : 'Save & use on this bill'}</button>
+          <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 

@@ -172,3 +172,22 @@
 .bills-review small { grid-area: s; font-size: 12px; color: #6b7178; overflow-wrap: anywhere; }
 .bills-review .bills-link { grid-area: c; }
 .bills-filled { margin: -2px 0 8px; }
+
+/* Customer search: Admin > Customers who aren't billed yet, and "+ Create new customer". */
+.bills-picker-list .bills-picker-head {
+  cursor: default; padding: 8px 12px 4px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase;
+  color: #6b7178; background: var(--ivory); border-top: 1px solid var(--line);
+}
+.bills-picker-list .bills-picker-new { border-top: 1px solid var(--line); }
+.bills-picker-list .bills-picker-new strong { color: var(--navy); }
+
+.bills-new-dialog {
+  margin: auto; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+  padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--charcoal); box-sizing: border-box;
+}
+.bills-new-dialog::backdrop { background: rgb(12 23 42 / 55%); }
+.bills-new-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+.bills-new-head h2 { margin: 0; font-size: 20px; }
+.bills-new-head .bills-x { position: static; }
+.bills-new-dialog .bills-actions { margin-top: 10px; }
+.bills-new-head .bills-x { color: #6b7178; }
