@@ -54,7 +54,7 @@ export async function deleteBillAction(billId: number): Promise<Result<object>> 
   return guard(async () => { await store.deleteBill(id(billId)); return { ok: true as const }; });
 }
 
-export async function savePartyAction(p: Pick<Party, 'id' | 'name' | 'address' | 'gstin' | 'email' | 'defaults'>): Promise<Result<{ party: Party }>> {
+export async function savePartyAction(p: Pick<Party, 'id' | 'name' | 'address' | 'gstin' | 'email' | 'defaults' | 'customerId'>): Promise<Result<{ party: Party }>> {
   return guard(async () => ({ ok: true as const, party: await store.saveParty({ ...p, id: Number(p.id) > 0 ? Math.trunc(Number(p.id)) : 0 }) }));
 }
 

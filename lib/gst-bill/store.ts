@@ -15,7 +15,8 @@ type BillRow = {
   round_off: number | string; total: number | string; refs: Bill['refs']; seller: Partial<BillSeller>;
   source: 'app' | 'excel'; cancelled: boolean; file_name: string;
 };
-type PartyRow = { id: number; name: string; address: string; gstin: string; email: string; defaults: PartyDefaults };
+type PartyRow = { id: number; name: string; address: string; gstin: string; email: string; defaults: PartyDefaults; customer_id?: number | string | null };
+const PARTY_COLS = 'id, name, address, gstin, email, defaults, customer_id';
 
 /** Every row (past Supabase's 1000-row page), or throws. */
 async function rows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
@@ -35,7 +36,7 @@ export function billFromRow(r: BillRow): Bill {
   };
 }
 
-const partyFromRow = (r: PartyRow): Party => ({ id: r.id, name: r.name, address: r.address, gstin: r.gstin, email: r.email, defaults: r.defaults || {} });
+const partyFromRow = (r: PartyRow): Party => ({ id: r.id, name: r.name, address: r.address, gstin: r.gstin, email: r.email, defaults: r.defaults || {}, customerId: r.customer_id == null ? null : String(r.customer_id) });
 
 export async function loadSeller(): Promise<BillSeller | null> {
   const { data, error } = await supabaseAdmin.from('gst_bill_settings').select('value').eq('key', 'seller').maybeSingle();
@@ -58,7 +59,7 @@ export async function loadAll(): Promise<{ bills: Bill[]; parties: Party[]; cont
   }
   const [billRows, partyRows, seller, contacts] = await Promise.all([
     rows<BillRow>((from, to) => supabaseAdmin.from('gst_bills').select(BILL_COLS).order('bill_date', { ascending: false }).order('invoice_no', { ascending: false }).range(from, to)),
-    rows<PartyRow>((from, to) => supabaseAdmin.from('gst_bill_parties').select('id, name, address, gstin, email, defaults').order('name').range(from, to)),
+    rows<PartyRow>((from, to) => supabaseAdmin.from('gst_bill_parties').select(PARTY_COLS).order('name').range(from, to)),
     loadSeller(),
     loadContacts()
   ]);
@@ -71,7 +72,11 @@ export async function loadAll(): Promise<{ bills: Bill[]; parties: Party[]; cont
     if (b.date > s.last) s.last = b.date;
     stats.set(b.partyId, s);
   }
-  const parties = partyRows.map((r) => ({ ...partyFromRow(r), billCount: stats.get(r.id)?.n || 0, lastBill: stats.get(r.id)?.last || null }));
+  const phones = new Map(contacts.map((c) => [c.customerId, c.phone]));
+  const parties = partyRows.map((r) => {
+    const p = partyFromRow(r);
+    return { ...p, phone: (p.customerId && phones.get(p.customerId)) || '', billCount: stats.get(r.id)?.n || 0, lastBill: stats.get(r.id)?.last || null };
+  });
   return { bills, parties, contacts, seller, missingTables: false };
 }
 
@@ -101,7 +106,7 @@ async function upsertPartyFor(b: Pick<CleanBill, 'partyId' | 'buyer' | 'lines' |
   let id = b.partyId ?? null;
   let before: PartyDefaults = {};
   if (id == null) {
-    const all = await rows<PartyRow>((from, to) => supabaseAdmin.from('gst_bill_parties').select('id, name, address, gstin, email, defaults').range(from, to));
+    const all = await rows<PartyRow>((from, to) => supabaseAdmin.from('gst_bill_parties').select(PARTY_COLS).range(from, to));
     const found = all.find((p) => partyKey(p) === partyKey(b.buyer));
     id = found?.id ?? null;
     before = found?.defaults || {};
@@ -113,8 +118,8 @@ async function upsertPartyFor(b: Pick<CleanBill, 'partyId' | 'buyer' | 'lines' |
   }
   const row = { ...b.buyer, defaults: defaultsFrom(b, before), updated_at: new Date().toISOString() };
   const res = id != null
-    ? await supabaseAdmin.from('gst_bill_parties').update(row).eq('id', id).select('id, name, address, gstin, email, defaults').single()
-    : await supabaseAdmin.from('gst_bill_parties').insert(row).select('id, name, address, gstin, email, defaults').single();
+    ? await supabaseAdmin.from('gst_bill_parties').update(row).eq('id', id).select(PARTY_COLS).single()
+    : await supabaseAdmin.from('gst_bill_parties').insert(row).select(PARTY_COLS).single();
   if (res.error) throw new Error(res.error.message);
   return partyFromRow(res.data as PartyRow);
 }
@@ -162,7 +167,7 @@ export async function setFileName(id: number, fileName: string): Promise<{ bill:
   if (cur.error) throw new Error(cur.error.message);
   if (!cur.data) return { bill, party: null };
   const p = await supabaseAdmin.from('gst_bill_parties').update({ defaults: { ...((cur.data.defaults as PartyDefaults) || {}), fileShort: short }, updated_at: new Date().toISOString() })
-    .eq('id', bill.partyId).select('id, name, address, gstin, email, defaults').single();
+    .eq('id', bill.partyId).select(PARTY_COLS).single();
   if (p.error) throw new Error(p.error.message);
   return { bill, party: partyFromRow(p.data as PartyRow) };
 }
@@ -177,12 +182,14 @@ export async function deleteBill(id: number) {
   if (error) throw new Error(error.message);
 }
 
-export async function saveParty(p: Pick<Party, 'id' | 'name' | 'address' | 'gstin' | 'email' | 'defaults'>): Promise<Party> {
-  const row = { ...cleanBuyer(p), defaults: cleanDefaults(p.defaults), updated_at: new Date().toISOString() };
+export async function saveParty(p: Pick<Party, 'id' | 'name' | 'address' | 'gstin' | 'email' | 'defaults' | 'customerId'>): Promise<Party> {
+  // Only ever sets the link; saving without one keeps whatever link is there.
+  const link: { customer_id?: number } = Number(p.customerId) > 0 ? { customer_id: Math.trunc(Number(p.customerId)) } : {};
+  const row = { ...cleanBuyer(p), ...link, defaults: cleanDefaults(p.defaults), updated_at: new Date().toISOString() };
   if (!row.name) throw new Error('Type the customer name.');
   const res = p.id > 0
-    ? await supabaseAdmin.from('gst_bill_parties').update(row).eq('id', p.id).select('id, name, address, gstin, email, defaults').single()
-    : await supabaseAdmin.from('gst_bill_parties').insert(row).select('id, name, address, gstin, email, defaults').single();
+    ? await supabaseAdmin.from('gst_bill_parties').update(row).eq('id', p.id).select(PARTY_COLS).single()
+    : await supabaseAdmin.from('gst_bill_parties').insert(row).select(PARTY_COLS).single();
   if (res.error) throw new Error(res.error.message);
   return partyFromRow(res.data as PartyRow);
 }
@@ -209,7 +216,7 @@ export async function importBook(bills: ImportedBill[], seller: BillSeller | nul
   })).filter((b) => b.buyer.name && b.lines.length && b.invoiceNo > 0 && /^\d{4}-\d{2}-\d{2}$/.test(b.date));
 
   // Customers: the latest bill's details win.
-  const existing = await rows<PartyRow>((from, to) => supabaseAdmin.from('gst_bill_parties').select('id, name, address, gstin, email, defaults').range(from, to));
+  const existing = await rows<PartyRow>((from, to) => supabaseAdmin.from('gst_bill_parties').select(PARTY_COLS).range(from, to));
   const byKey = new Map(existing.map((p) => [partyKey(p), p.id]));
   const latest = new Map<string, (typeof clean)[number]>();
   for (const b of [...clean].sort((x, y) => (x.date + String(x.invoiceNo).padStart(6, '0')).localeCompare(y.date + String(y.invoiceNo).padStart(6, '0')))) latest.set(partyKey(b.buyer), b);
