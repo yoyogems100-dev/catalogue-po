@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   amountInWords, billFileName, billTotals, cleanFileName, fileShortOf, renumberFileName, shortNameFor, cleanGstin, financialYear, percentText, rateText, rupeesPaiseInWords, solveForTarget, taxKindFor
 } from '../lib/gst-bill/calc';
-import { parseBillBook, parseBillSheet, parseDate, partyKey, type SheetLike } from '../lib/gst-bill/excel';
+import { fitRoundOff, parseBillBook, parseBillSheet, parseDate, partyKey, type SheetLike } from '../lib/gst-bill/excel';
 import { checkBill, cleanDefaults, defaultsFrom } from '../lib/gst-bill/validate';
 
 const line = (qty: number, rate: number, unit = 'GM') => ({ description: 'Synthetic Stones', hsn: '71049900', qty, rate, unit, disc: 0 });
@@ -89,7 +89,7 @@ function sheet(name: string, cells: Record<string, unknown>): SheetLike {
   return { name, getCell: (a: string) => ({ value: cells[a] ?? null }) };
 }
 
-const sampleSheet = () => sheet('A-9', {
+const sampleSheet = (over: Record<string, unknown> = {}) => sheet('A-9', {
   A3: 'TEST SELLER', A4: 'Line one', A5: 'GSTIN/UIN: 08AAAAA0000A1Z5',
   D3: 'Invoice No. 9', F4: new Date(Date.UTC(2026, 11, 15)),
   D6: 'Note 1', F14: 'Mumbai',
@@ -101,7 +101,8 @@ const sampleSheet = () => sheet('A-9', {
   A33: 'Bank Details', A34: 'Bank: Test Bank',
   E36: 'For Test Seller',
   A38: 'Declaration', A39: 'We declare that this invoice shows the actual price.',
-  A40: 'YOYO footer', A41: 'This is a Computer Generated Invoice'
+  A40: 'YOYO footer', A41: 'This is a Computer Generated Invoice',
+  ...over
 });
 
 test('reads a bill sheet from the Excel bill book', () => {
@@ -167,4 +168,15 @@ test('PDF file names follow "283- Gold Prince (GST-E)" and can be changed', () =
   const ok = checkBill({ invoiceNo: 283, date: '2026-10-15', buyer: { name: 'Sample', address: '', gstin: '', email: '' }, lines: [line(1, 6)], taxKind: 'igst', taxRate: 0.25, roundOff: null, refs: {}, fileName: '283- Gold Prince (GST-E).pdf' });
   assert.ok(ok.ok);
   assert.equal(ok.bill.fileName, '283- Gold Prince (GST-E)');
+});
+
+test('the round-off is fitted to the book\'s printed total', () => {
+  // A blank or wrongly typed "Rounded off" cell: the printed ₹31,075 still wins.
+  assert.equal(parseBillSheet(sampleSheet({ H20: null }))!.roundOff, 0.01);
+  assert.equal(parseBillSheet(sampleSheet({ H20: 0.4 }))!.roundOff, 0.01);
+  // 7.125 GM @ 7000 = 49875.00 + IGST 124.69 = 49999.69; the book says ₹50,000, the sheet 0.03.
+  assert.equal(fitRoundOff([line(7.125, 7000)], 0.25, 'igst', 0.03, 50000), 0.31);
+  // No usable total, or a total a rupee or more away: the sheet's own figure is kept.
+  assert.equal(fitRoundOff([line(7.125, 7000)], 0.25, 'igst', 0.03, 0), 0.03);
+  assert.equal(fitRoundOff([line(7.125, 7000)], 0.25, 'igst', 0.31, 50002), 0.31);
 });

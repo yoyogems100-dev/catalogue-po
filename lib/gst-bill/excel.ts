@@ -7,7 +7,7 @@
 //   rows 17-24: B description, C HSN, D qty, E rate, F per, G disc %, H amount;
 //               then IGST or CGST+SGST rows (formula "=(H17+H18)*0.25%"), "Rounded off"
 //   "Total" row: H = bill total. Below: Bank Details, Declaration, footer lines.
-import { cleanGstin, financialYear, round2, roundTo, taxKindFor, type BillLine, type TaxKind } from './calc';
+import { billTotals, cleanGstin, financialYear, round2, roundTo, taxKindFor, type BillLine, type TaxKind } from './calc';
 import { EMPTY_SELLER, type BillRefs, type BillSeller, type ImportedBill } from './types';
 
 type CellLike = { value: unknown };
@@ -131,6 +131,9 @@ export function parseBillSheet(s: SheetLike): ImportedBill | null {
   const addressText = address.join('\n');
   kind ??= taxKindFor(gstin, addressText);
 
+  const rate = taxRate ?? 0.25;
+  const bookTotal = total != null ? Math.round(total) : 0;
+
   const refs: BillRefs = {};
   for (const [k, a] of REF_CELLS) {
     const t = text(s, a);
@@ -144,11 +147,26 @@ export function parseBillSheet(s: SheetLike): ImportedBill | null {
     buyer: { name, address: addressText, gstin, email: /@/.test(mail) ? mail : '' },
     lines,
     taxKind: kind,
-    taxRate: taxRate ?? 0.25,
-    roundOff: round2(roundOff),
-    total: total != null ? Math.round(total) : 0,
+    taxRate: rate,
+    roundOff: fitRoundOff(lines, rate, kind, round2(roundOff), bookTotal),
+    total: bookTotal,
     refs
   };
+}
+
+/**
+ * The round-off that makes the bill add up to the book's printed whole-rupee total.
+ * Excel keeps unrounded amounts behind the cells, and some "Rounded off" cells are
+ * typed or blank, so the sheet's own round-off can be a few paise (or more) out:
+ * e.g. a ₹50,000 bill whose sheet says 0.03 where 0.31 is needed. The printed total
+ * is what the customer got, so it wins; a gap of a rupee or more is left alone
+ * (that bill is wrong in some other way and shows up when checked).
+ */
+export function fitRoundOff(lines: Pick<BillLine, 'qty' | 'rate' | 'disc'>[], taxRate: number, kind: TaxKind, sheetRoundOff: number, bookTotal: number): number {
+  if (!(bookTotal > 0)) return sheetRoundOff;
+  const exact = billTotals(lines, taxRate, kind, 0).total;
+  const fitted = round2(bookTotal - exact);
+  return Math.abs(fitted - sheetRoundOff) < 1 ? fitted : sheetRoundOff;
 }
 
 /** YOYO GEMS' own details as the (latest) bill sheet prints them. */
