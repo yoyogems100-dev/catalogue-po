@@ -3832,12 +3832,10 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .line-fulfil { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; font-size: 12px; color: #3A3F44; }
 .line-fulfil-sent { display: inline-flex; align-items: center; gap: 4px; }
 .line-fulfil-sent span { color: #756e5c; }
-.line-fulfil-sent input { width: 72px; min-height: 32px; padding: 4px 6px; border: 1px solid #d9d2c1; border-radius: 6px; font: inherit; font-size: 13px; }
+/* Specific enough to beat the site-wide full-width input rule. */
+.line-fulfil .line-fulfil-sent input[type="text"][inputmode] { width: 72px; min-height: 32px; padding: 4px 6px; border: 1px solid #d9d2c1; border-radius: 6px; font: inherit; font-size: 13px; }
 .line-fulfil-state { font-weight: 600; }
-.line-fulfil--pending .line-fulfil-state { color: #8a5300; }
 .line-fulfil--part .line-fulfil-state { color: #1B3A6B; }
-.line-fulfil--sent .line-fulfil-state { color: #1f6b3a; }
-.line-fulfil-all { min-height: 32px; padding: 4px 10px; border: 1px solid #1B3A6B; border-radius: 999px; background: #fff; color: #1B3A6B; font: inherit; font-size: 12px; cursor: pointer; }
 .line-fulfil-check { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; cursor: pointer; }
 .line-fulfil-check input { width: 16px; height: 16px; accent-color: #9C7A25; }
 .line-fulfil-error { flex-basis: 100%; color: #a3341f; }
@@ -4518,9 +4516,6 @@ tr.line-picked > td { background: #fdf6e3; }
 .line-pick-box--phone { display: none; }
 @media (max-width: 780px) { .line-pick-box--phone { display: inline-block; } }
 .admin-order-lines-table tr.line-picked > td { background: #fdf6e3; }
-.line-bulk-quick { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
-.line-bulk-quick > button { min-height: 36px; }
-@media (max-width: 700px) { .line-bulk-quick { grid-column: 1 / -1; } .line-bulk-quick > button { flex: 1 1 0; } }
 /* Line filters as tick lists: several values per filter. */
 .line-filter-title small { font-weight: 400; color: #756e5c; }
 .line-filter-pick { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -4558,10 +4553,6 @@ tr.line-picked > td { background: #fdf6e3; }
 .line-status-count:disabled { opacity: 0.45; cursor: default; }
 .line-status-count.is-on { box-shadow: 0 0 0 2px var(--navy, #1B3A6B); }
 .line-status--flag { background: #fbe9e6; color: #a3341f; border-color: #e6b5ac; }
-@media (max-width: 700px) {
-  .line-bulk-quick { display: grid; grid-template-columns: 1fr 1fr; }
-  .line-bulk-quick > .btn { grid-column: 1 / -1; order: -1; }
-}
 
 /* Change by % (Pricing, Crushed Ice G-Series) */
 .price-adjust { margin: 0 0 12px; }
