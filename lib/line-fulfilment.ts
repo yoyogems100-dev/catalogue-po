@@ -62,7 +62,13 @@ export function statusAfterSent(current: LineStatus, sent: number, quantity: num
   return current;
 }
 
-/** Marking a line "Sent to customer" counts its whole quantity as sent. */
+/**
+ * Marking a line "Sent to customer" counts its whole quantity as sent; moving
+ * a fully sent line back to an earlier status counts nothing as sent. A part
+ * amount is kept.
+ */
 export function sentAfterStatus(status: LineStatus, currentSent: number, quantity: number): number {
-  return status === 'sent' && quantity > 0 ? quantity : currentSent;
+  if (quantity <= 0) return currentSent;
+  if (status === 'sent') return quantity;
+  return currentSent >= quantity ? 0 : currentSent;
 }

@@ -17,4 +17,6 @@ test('status and sent amount stay in step', () => {
   assert.equal(statusAfterSent('placed', 0, 0), 'placed');
   assert.equal(sentAfterStatus('sent', 10, 100), 100);
   assert.equal(sentAfterStatus('dispatched', 10, 100), 10);
+  assert.equal(sentAfterStatus('placed', 100, 100), 0);
+  assert.equal(sentAfterStatus('dispatched', 100, 100), 0);
 });

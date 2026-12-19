@@ -65,7 +65,7 @@ export default async function PendingLinesPage({ searchParams: sp }: { searchPar
         <Link href="/admin/orders" className="btn-ghost">All orders</Link>
       </div>
       <p className="pending-intro">
-        Every line still to send on open orders, buyer by buyer. Type what went out in <b>Sent</b>; a line leaves this list once all of it is sent.
+        Every line still to send on open orders, buyer by buyer. Set a line to <b>Sent to customer</b> when all of it has gone, or type a part amount in <b>Sent</b>. Fully sent lines leave this list.
       </p>
       {!tracking && (
         <p className="pending-warn" role="status">Delivery tracking switches on after the database update. Until then every line shows as not sent and Sent can&rsquo;t be saved.</p>
@@ -107,7 +107,7 @@ export default async function PendingLinesPage({ searchParams: sp }: { searchPar
                     <span>{l.stone} · ordered {fmt(l.quantity)}</span>
                     {l.note && <em>Note: {l.note}</em>}
                   </div>
-                  {tracking && <LineFulfilment itemId={l.id} quantity={l.quantity} initialSent={l.sent} initialCheck={l.needsCheck} />}
+                  {tracking && <LineFulfilment itemId={l.id} quantity={l.quantity} initialSent={l.sent} initialCheck={l.needsCheck} initialStatus={l.status} />}
                 </li>
               ))}
             </ul>

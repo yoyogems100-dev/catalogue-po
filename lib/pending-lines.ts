@@ -1,12 +1,12 @@
 // The team's pending sheet, from the orders themselves: every purchase line
 // on an open order that still has something left to send, grouped by buyer.
-import { balanceOf, sentOf } from './line-fulfilment';
+import { balanceOf, lineStatusOf, sentOf, type LineStatus } from './line-fulfilment';
 
 export type PendingOrder = { id: number; customer_id: number | null; contact_name: string | null; created_at: string; status: string };
 export type PendingItemRow = {
   id: number; order_id: number; category_id: number; shape_id: number | null; shape_size_id: number | null;
   color_id: number | null; custom_size?: string | null; quantity: number; request_type?: string | null;
-  sent_qty?: number | null; needs_check?: boolean | null; note?: string | null;
+  sent_qty?: number | null; needs_check?: boolean | null; line_status?: string | null; note?: string | null;
 };
 export type Names = {
   category: Record<number, string>; shape: Record<number, string>; size: Record<number, string>;
@@ -15,7 +15,7 @@ export type Names = {
 
 export type PendingLine = {
   id: number; orderId: number; orderDate: string; stone: string; colour: string; shape: string; size: string;
-  quantity: number; sent: number; left: number; needsCheck: boolean; note: string | null;
+  quantity: number; sent: number; left: number; needsCheck: boolean; status: LineStatus | null; note: string | null;
 };
 export type PendingBuyer = {
   key: string; customerId: number | null; name: string | null; company: string | null;
@@ -41,7 +41,7 @@ export function pendingByBuyer(orders: PendingOrder[], items: PendingItemRow[], 
       colour: (it.color_id && names.color[it.color_id]) || '—',
       shape: (it.shape_id && names.shape[it.shape_id]) || '—',
       size: (it.shape_size_id && names.size[it.shape_size_id]) || it.custom_size || '—',
-      quantity: it.quantity, sent, left, needsCheck: !!it.needs_check, note: it.note || null,
+      quantity: it.quantity, sent, left, needsCheck: !!it.needs_check, status: lineStatusOf(it), note: it.note || null,
     };
     const buyerName = customer?.name || order.contact_name || null;
     if (q && ![buyerName, customer?.company, line.stone, line.colour, line.shape, line.size, `#${order.id}`]
