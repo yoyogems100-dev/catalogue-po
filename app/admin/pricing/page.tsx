@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import PricingClient from './PricingClient';
 import { PdfPreviewLink } from '@/components/admin/PdfPreview';
+import { SHAPE_GROUP_LABEL } from '@/lib/shape-groups';
 import { pricedCategories } from '@/lib/priced-categories';
 
 // See app/admin/categories/page.tsx for why this is needed on every admin page.
@@ -44,8 +45,11 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           <p className="price-lists-empty">No category has prices saved yet.</p>
         ) : (
           <ul className="price-lists">
-            {priced.map((c) => (
-              <li key={c.id}>
+            {/* Excellent downloads as two lists: Fancy shapes and Regular. */}
+            {priced.flatMap((c) => c.groups.length
+              ? c.groups.map((g) => ({ ...c, ...g, key: `${c.id}-${g.group}`, name: `${c.name} · ${SHAPE_GROUP_LABEL[g.group]}`, q: `category_id=${c.id}&shape_group=${g.group}` }))
+              : [{ ...c, key: String(c.id), q: `category_id=${c.id}` }]).map((c) => (
+              <li key={c.key}>
                 <div className="price-lists-name">
                   <strong>{c.name}</strong>
                   <span className={c.pricedSizes >= c.sizes ? 'price-lists-count is-complete' : 'price-lists-count'}>
@@ -54,11 +58,11 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                 </div>
                 {c.currency === 'RMB' ? (
                   <span className="price-lists-pair">
-                    <PdfPreviewLink href={`/api/admin/pricing/pdf?category_id=${c.id}`} title={`${c.name} price list · ₹`} ariaLabel={`${c.name} price list in rupees`}>₹ PDF</PdfPreviewLink>
-                    <PdfPreviewLink href={`/api/admin/pricing/pdf?category_id=${c.id}&currency=RMB`} title={`${c.name} price list · ¥ RMB`} ariaLabel={`${c.name} price list in RMB`}>¥ PDF</PdfPreviewLink>
+                    <PdfPreviewLink href={`/api/admin/pricing/pdf?${c.q}`} title={`${c.name} price list · ₹`} ariaLabel={`${c.name} price list in rupees`}>₹ PDF</PdfPreviewLink>
+                    <PdfPreviewLink href={`/api/admin/pricing/pdf?${c.q}&currency=RMB`} title={`${c.name} price list · ¥ RMB`} ariaLabel={`${c.name} price list in RMB`}>¥ PDF</PdfPreviewLink>
                   </span>
                 ) : (
-                  <PdfPreviewLink href={`/api/admin/pricing/pdf?category_id=${c.id}`} title={`${c.name} price list`}>Download PDF</PdfPreviewLink>
+                  <PdfPreviewLink href={`/api/admin/pricing/pdf?${c.q}`} title={`${c.name} price list`}>Download PDF</PdfPreviewLink>
                 )}
               </li>
             ))}

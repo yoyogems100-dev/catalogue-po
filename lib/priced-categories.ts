@@ -1,12 +1,15 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
+import { shapeGroupOf, shapeGroupsFor, type ShapeGroup } from '@/lib/shape-groups';
 import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
 
 // Apart from lib/price-list-data.ts on purpose: that file reads photos from
 // public/ by a computed path, so a page importing it is packed with the whole
 // folder and the deploy goes over the Hobby plan's 12 functions.
 
-export type PricedCategory = { id: number; name: string; slug: string; sizes: number; pricedSizes: number; currency: PriceCurrency };
+export type PricedCategory = { id: number; name: string; slug: string; sizes: number; pricedSizes: number; currency: PriceCurrency;
+  /** Excellent: each of its two lists that has prices. Empty for everyone else. */
+  groups: { group: ShapeGroup; sizes: number; pricedSizes: number }[] };
 
 /**
  * Every category with at least one saved price, in catalogue order, with how
@@ -28,8 +31,8 @@ export async function pricedCategories(): Promise<PricedCategory[]> {
 
   const [{ data: categories }, { data: links }] = await Promise.all([
     supabaseAdmin.from('categories').select('*').in('id', ids).order('num'),
-    fetchAllRows<{ category_id: number; shape_size_id: number }>((from, to) =>
-      supabaseAdmin.from('category_shape_sizes').select('category_id, shape_size_id', { count: 'exact' })
+    fetchAllRows<{ category_id: number; shape_size_id: number; shape_sizes: any }>((from, to) =>
+      supabaseAdmin.from('category_shape_sizes').select('category_id, shape_size_id, shape_sizes(shape_id)', { count: 'exact' })
         .in('category_id', ids).order('category_id').order('shape_size_id').range(from, to))
   ]);
   const linked = new Map<number, Set<number>>();
@@ -44,6 +47,10 @@ export async function pricedCategories(): Promise<PricedCategory[]> {
     // Only sizes still linked to the category count -- a price left on a
     // size since removed from it is not on the price list.
     const pricedSizes = [...priced].filter((id) => sizes.has(id)).length;
-    return { id: c.id, name: c.name, slug: c.slug, sizes: sizes.size, pricedSizes, currency: parseCurrency(c.price_currency) };
+    const groups = shapeGroupsFor(c.id).map((group) => {
+      const own = (links || []).filter((l) => l.category_id === c.id && shapeGroupOf(c.id, l.shape_sizes?.shape_id) === group);
+      return { group, sizes: own.length, pricedSizes: own.filter((l) => priced.has(l.shape_size_id)).length };
+    }).filter((g) => g.pricedSizes > 0);
+    return { id: c.id, name: c.name, slug: c.slug, sizes: sizes.size, pricedSizes, currency: parseCurrency(c.price_currency), groups };
   }).filter((c) => c.pricedSizes > 0);
 }
