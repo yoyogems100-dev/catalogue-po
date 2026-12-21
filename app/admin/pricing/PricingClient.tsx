@@ -8,6 +8,7 @@ import { PdfPreviewLink } from '@/components/admin/PdfPreview';
 import CustomerNamesInput from '@/components/admin/CustomerNamesInput';
 import { todayIso } from '@/lib/price-list-options';
 import GSeriesPricing from '@/components/admin/GSeriesPricing';
+import { SHAPE_GROUP_LABEL, shapeGroupOf, shapeGroupsFor } from '@/lib/shape-groups';
 import { categoryIconUrl } from '@/lib/category-icons';
 import { DEFAULT_PRICE_UNIT, PRICE_UNIT_PRESETS, PRICE_UNIT_MAX, priceUnitLabel } from '@/lib/price-unit';
 import { QUANTITY_LABEL_MAX, QUANTITY_UNIT_MAX } from '@/lib/quantity-field';
@@ -426,6 +427,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             disabled={savingPrice || loading || custBusy || custDirty}
             current={isCustomer ? { sourceListId: custListId, customerName: custNames[0] || '', date: custDate } : undefined}
             rmbAvailable={currency === 'RMB'}
+            defaultGroup={activeShapeId ? shapeGroupOf(categoryId, activeShapeId) : null}
             onSaved={() => { if (categoryId) loadCustomerLists(categoryId); setToast('Downloaded, and saved as the customer’s prices.'); }}
           />
         ) : (
@@ -596,8 +598,9 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
           {/* One shape is not a choice, and a row holding a single lit button
               reads as a filter the reader has to understand before they can
               type a price. */}
-          {shapes.length > 1 && <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
-            {shapes.map((s) => (
+          {shapes.length > 1 && (shapeGroupsFor(categoryId).length ? shapeGroupsFor(categoryId) : [null]).map((group) => <div key={group || 'all'} className="price-shape-tabs">
+            {group && <strong>{SHAPE_GROUP_LABEL[group]}</strong>}
+            {shapes.filter((s) => !group || (categoryId && shapeGroupOf(categoryId, s.id) === group)).map((s) => (
               <button
                 key={s.id}
                 className="btn-ghost"
@@ -609,7 +612,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
                 {s.name}
               </button>
             ))}
-          </div>}
+          </div>)}
 
           <div className="price-filter" role="search" aria-label="Find in price list">
             {columns.length > 1 && <label>

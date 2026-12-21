@@ -6,6 +6,7 @@ import { GSeriesPriceListPage } from '@/lib/pdf/GSeriesPriceListDocument';
 import { loadGSeriesPriceList } from '@/lib/g-series-pdf';
 import { loadStandardPriceList } from '@/lib/price-list-data';
 import { pricedCategories } from '@/lib/priced-categories';
+import { shapeGroupsFor } from '@/lib/shape-groups';
 import type { PriceCurrency } from '@/lib/price-currency';
 
 /**
@@ -28,8 +29,12 @@ export async function allPriceListsPdf(currency: PriceCurrency) {
       pages.push(React.createElement(GSeriesPriceListPage, { key: c.id, data: gSeries }));
       continue;
     }
-    const loaded = await loadStandardPriceList(c.id, { currency });
-    if ('data' in loaded && loaded.data.sections.length) pages.push(React.createElement(PriceListPdfPage, { key: c.id, data: loaded.data }));
+    // Excellent prints as its two lists, Fancy shapes then Regular.
+    const groups = shapeGroupsFor(c.id);
+    for (const group of groups.length ? groups : [null]) {
+      const loaded = await loadStandardPriceList(c.id, { currency, group });
+      if ('data' in loaded && loaded.data.sections.length) pages.push(React.createElement(PriceListPdfPage, { key: `${c.id}-${group || ''}`, data: loaded.data }));
+    }
   }
   if (!pages.length) return NextResponse.json({ error: 'No category has prices saved yet.' }, { status: 404 });
 

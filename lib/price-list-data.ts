@@ -7,22 +7,24 @@ import { loadColorChart } from '@/lib/price-color-chart';
 import { publicThumbDataUrl } from '@/lib/pdf/image-data-url';
 import { compareSizes } from '@/lib/price-filter';
 import type { PriceListData, PriceListShapeSection } from '@/lib/pdf/PriceListPdfDocument';
+import { SHAPE_GROUP_LABEL, shapeGroupOf, type ShapeGroup } from '@/lib/shape-groups';
 import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
 
-/** Categories whose price list shows each shape's photo beside its table: Moissanite. */
-const SHAPE_PHOTO_CATEGORIES = new Set([34]);
+/** Categories whose price list shows each shape's photo beside its table: Moissanite, Excellent. */
+const SHAPE_PHOTO_CATEGORIES = new Set([34, 57]);
 
 /**
  * The plain price list's contents: a table per shape, one column per colour
  * group, holding the default prices or a customer's saved copy (listId).
  * Sizes with no price in any column are left out. `currency` RMB prints an
- * RMB-priced category's supplier RMB prices; otherwise rupees.
+ * RMB-priced category's supplier RMB prices; otherwise rupees. `group` prints
+ * only that half of a category with two lists (Excellent: Fancy or Regular).
  */
 export async function loadStandardPriceList(
   categoryId: number,
-  opts: { customerName?: string | null; date?: string; listId?: number | null; currency?: PriceCurrency } = {}
+  opts: { customerName?: string | null; date?: string; listId?: number | null; currency?: PriceCurrency; group?: ShapeGroup | null } = {}
 ): Promise<{ data: PriceListData } | { error: string; status: number }> {
-  const [{ data: category }, { data: shapeLinks }, { data: groups }, { data: prices }, { data: categoryColors }, { data: groupMembers }, settings] = await Promise.all([
+  const [{ data: category }, { data: allShapeLinks }, { data: groups }, { data: prices }, { data: categoryColors }, { data: groupMembers }, settings] = await Promise.all([
     supabaseAdmin.from('categories').select('*').eq('id', categoryId).single(),
     supabaseAdmin.from('category_shapes').select('shape_id, ref_photo_url, shapes(id, name, ref_photo_url)').eq('category_id', categoryId),
     supabaseAdmin.from('color_price_groups').select('id, name, is_catch_all, category_id').order('sort_order'),
@@ -34,6 +36,7 @@ export async function loadStandardPriceList(
 
   if (!category) return { error: 'Category not found', status: 404 };
 
+  const shapeLinks = (allShapeLinks || []).filter((s: any) => !opts.group || shapeGroupOf(categoryId, s.shape_id) === opts.group);
   const shapeIds = (shapeLinks || []).map((s: any) => s.shape_id);
   const { data: sizeLinks } = shapeIds.length
     ? await supabaseAdmin.from('category_shape_sizes').select('shape_size_id, shape_sizes(id, shape_id, size_mm)').eq('category_id', categoryId)
@@ -97,7 +100,7 @@ export async function loadStandardPriceList(
 
   return {
     data: {
-      categoryName: category.name,
+      categoryName: opts.group ? `${category.name} · ${SHAPE_GROUP_LABEL[opts.group]}` : category.name,
       generatedAt: new Date().toISOString(),
       groups: groupsFormatted,
       // With one shape there is nothing to tell apart, so the table needs no

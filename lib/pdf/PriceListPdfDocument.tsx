@@ -197,7 +197,8 @@ export function PriceListPdfPage({ data: list }: { data: PriceListData }) {
   // 0.75) so the column lines up instead of mixing 1, 1.1 and 0.75.
   const sign = CURRENCY_SIGN[data.currency || 'INR'];
   const paise = data.sections.some((sec) => sec.rows.some((r) => Object.values(r.prices).some((v) => v !== null && !Number.isInteger(v))));
-  const pairs = data.groups.length === 1 && data.sections.reduce((n, sec) => n + sec.rows.length, 0) >= PAIRS_FROM_ROWS;
+  // Shape photos are only drawn in this layout, so a short list with photos uses it too.
+  const pairs = data.groups.length === 1 && (data.sections.some((sec) => sec.image) || data.sections.reduce((n, sec) => n + sec.rows.length, 0) >= PAIRS_FROM_ROWS);
   const pairColW = 100 / PAIRS_PER_LINE / 2;
 
   return (

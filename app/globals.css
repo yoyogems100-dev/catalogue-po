@@ -3621,7 +3621,7 @@ button.drill-open:disabled { color: #9aa1aa; text-decoration: none; cursor: not-
 @media (max-width: 480px) { .po-line-qty-grid { grid-template-columns: 1fr 1fr; } .po-line-qty-row > input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { width: 62px; } }
 
 /* Admin "Download price list" dialog: who it's for, the date, save for that customer. */
-.price-list-dialog { width: min(520px, calc(100vw - 24px)); max-height: 92dvh; padding: 0; border: 1px solid #d8d5cb; border-radius: 12px; background: #faf8f3; color: var(--ink); box-sizing: border-box; }
+.price-list-dialog { margin: auto; width: min(520px, calc(100vw - 24px)); max-height: 92dvh; padding: 0; border: 1px solid #d8d5cb; border-radius: 12px; background: #faf8f3; color: var(--ink); box-sizing: border-box; }
 .price-list-dialog[open] { display: flex; flex-direction: column; }
 .price-list-dialog::backdrop { background: rgb(12 23 42 / 62%); }
 .price-list-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
@@ -4496,6 +4496,12 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .price-list-currency { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; border: 0; padding: 0; margin: 12px 0 0; font-size: 13.5px; }
 .price-list-currency legend { float: left; margin-right: 6px; font-size: 11px; font-weight: 500; color: var(--gold); text-transform: uppercase; letter-spacing: .5px; padding: 0; }
 .price-list-currency label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
+.price-list-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; padding: 0; margin: 0 0 14px; }
+.price-list-group legend { font-size: 11px; font-weight: 500; color: var(--gold); text-transform: uppercase; letter-spacing: .5px; padding: 0; margin-bottom: 6px; }
+.price-list-group label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; cursor: pointer; }
+.price-list-group label:has(input:checked) { border-color: var(--navy); background: #f5f7fb; color: var(--navy); font-weight: 500; }
+.price-shape-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.price-shape-tabs > strong { flex-basis: 100%; font-size: 12.5px; font-weight: 500; color: var(--navy); }
 .price-lists-all { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .price-lists-all > span { font-size: 13px; color: var(--text-dim); }
 .price-lists-pair { display: inline-flex; gap: 6px; flex-shrink: 0; }
