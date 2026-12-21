@@ -53,12 +53,6 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
     setOpening(true);
     setError('');
     try {
-      // Moissanite's price list is its own illustrated chart: straight to its preview.
-      if (categoryId === 34) {
-        const { url, fileName } = await fetchPdf(plainUrl);
-        setPreview({ url, fileName, title: 'Price list preview' });
-        return;
-      }
       const res = await fetch(`/api/admin/pricing/grid?category_id=${categoryId}`);
       if (!res.ok) throw new Error();
       let data = await res.json();
@@ -129,7 +123,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   // Runs from the preview's Download, with the file name chosen there.
   async function download(chosenName?: string) {
     // From the preview, with nothing to save: the PDF on screen is the download.
-    if (preview && (categoryId === 34 || !willSave)) {
+    if (preview && !willSave) {
       saveBlobUrl(preview.url, chosenName || preview.fileName);
       closePreview();
       dialogRef.current?.close();

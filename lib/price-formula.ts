@@ -1,4 +1,5 @@
 import { rmbToInr, roundUpPaise } from '@/lib/price-currency';
+import { roundPriceUp, type PriceRounding } from '@/lib/price-adjust';
 
 /**
  * How an RMB category's rupee price is worked out, when it isn't simply
@@ -55,6 +56,21 @@ export function carryingCost(sizeMm: string, carrying: [number, number][]): numb
   const mm = longestSide(sizeMm);
   if (!carrying.length || !mm) return 0;
   return (carrying.find(([row]) => row >= mm) || carrying[carrying.length - 1])[1];
+}
+
+/**
+ * A customer's copy worked out afresh from the supplier RMB costs with its own
+ * rate, profit and rounding, keyed "sizeId:groupId" like the cells on
+ * Admin > Pricing. Prices with no RMB cost are left out.
+ */
+export function customerCells(
+  prices: { shapeSizeId: number; groupId: number; priceRmb?: number | null }[],
+  sizeOf: Map<number, string>, formula: PriceFormula, rounding: PriceRounding
+): Record<string, string> {
+  return Object.fromEntries(prices.filter((p) => p.priceRmb != null).map((p) => [
+    `${p.shapeSizeId}:${p.groupId}`,
+    String(roundPriceUp(rupeePrice(p.priceRmb!, sizeOf.get(p.shapeSizeId) || '', formula, 0), rounding))
+  ]));
 }
 
 /** The rupee price, rounded up to 2 decimals; without a formula, RMB x multiplier. */

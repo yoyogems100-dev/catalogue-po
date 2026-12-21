@@ -12,7 +12,8 @@ import { categoryIconUrl } from '@/lib/category-icons';
 import { DEFAULT_PRICE_UNIT, PRICE_UNIT_PRESETS, PRICE_UNIT_MAX, priceUnitLabel } from '@/lib/price-unit';
 import { QUANTITY_LABEL_MAX, QUANTITY_UNIT_MAX } from '@/lib/quantity-field';
 import PriceFormulaPanel from '@/components/admin/PriceFormulaPanel';
-import { rupeePrice, type PriceFormula } from '@/lib/price-formula';
+import CustomerCalculation from '@/components/admin/CustomerCalculation';
+import { customerCells, rupeePrice, type PriceFormula } from '@/lib/price-formula';
 import { formatPrice, rmbToInr, type PriceCurrency } from '@/lib/price-currency';
 
 type Category = { id: number; name: string; slug: string | null };
@@ -494,6 +495,20 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         </div>
       )}
       {categoryId && rmb && !loading && !isCustomer && <PriceFormulaPanel key={categoryId} formula={formula} multiplier={multiplier} onSave={saveFormula} />}
+      {categoryId && rmb && !loading && isCustomer && (
+        <CustomerCalculation
+          key={categoryId}
+          formula={formula}
+          multiplier={multiplier}
+          disabled={custBusy}
+          onApply={(next, rounding) => {
+            const worked = customerCells(prices, new Map(sizes.map((s) => [s.id, s.sizeMm])), next, rounding);
+            const n = Object.keys(worked).filter((k) => worked[k] !== (custCells[k] ?? '')).length;
+            setCustCells((cur) => ({ ...cur, ...worked }));
+            setToast(n ? `${n} price${n === 1 ? '' : 's'} worked out. Check, then Save.` : 'These prices already match that calculation.');
+          }}
+        />
+      )}
       <div className="price-unit-row">
         <label htmlFor="price-unit">Price per</label>
         <select

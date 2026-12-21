@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import PricingClient from './PricingClient';
 import { PdfPreviewLink } from '@/components/admin/PdfPreview';
-import { pricedCategories, MOISSANITE_CATEGORY_ID } from '@/lib/price-list-data';
+import { pricedCategories } from '@/lib/priced-categories';
 
 // See app/admin/categories/page.tsx for why this is needed on every admin page.
 export const dynamic = 'force-dynamic';
@@ -12,8 +12,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
     supabaseAdmin.from('categories').select('id, name, slug').order('num'),
     pricedCategories()
   ]);
-  const inAllPdf = priced.filter((c) => c.id !== MOISSANITE_CATEGORY_ID);
-  const anyRmb = inAllPdf.some((c) => c.currency === 'RMB');
+  const anyRmb = priced.some((c) => c.currency === 'RMB');
 
   return (
     <>
@@ -27,16 +26,16 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             <h2 id="price-lists-title">Price lists</h2>
             <p>Categories with prices saved. Download one, or all of them in a single PDF.</p>
           </div>
-          {inAllPdf.length > 0 && (
+          {priced.length > 0 && (
             <div className="price-lists-all">
               {anyRmb ? (
                 <>
-                  <span>Download all ({inAllPdf.length})</span>
+                  <span>Download all ({priced.length})</span>
                   <PdfPreviewLink className="btn" href="/api/admin/pricing/pdf?all=1" title="All price lists · ₹ Rupees">₹ Rupees</PdfPreviewLink>
                   <PdfPreviewLink className="btn" href="/api/admin/pricing/pdf?all=1&currency=RMB" title="All price lists · ¥ RMB" tooltip="RMB for categories priced in RMB; the rest in rupees">¥ RMB</PdfPreviewLink>
                 </>
               ) : (
-                <PdfPreviewLink className="btn" href="/api/admin/pricing/pdf?all=1" title="All price lists">Download all ({inAllPdf.length})</PdfPreviewLink>
+                <PdfPreviewLink className="btn" href="/api/admin/pricing/pdf?all=1" title="All price lists">Download all ({priced.length})</PdfPreviewLink>
               )}
             </div>
           )}
