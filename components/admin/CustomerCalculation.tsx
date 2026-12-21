@@ -21,7 +21,7 @@ export default function CustomerCalculation({ formula, multiplier, disabled, onA
 }) {
   const [rate, setRate] = useState(String(formula?.rate ?? multiplier));
   const [profit, setProfit] = useState(String(formula?.profit ?? 0));
-  const [rounding, setRounding] = useState<PriceRounding>('exact');
+  const [rounding, setRounding] = useState<PriceRounding>(formula?.whole ? 'whole' : 'exact');
   const parsed = parseFormula({ rate, profit, carrying: formula?.carrying || [] });
   const error = 'error' in parsed ? parsed.error : '';
 
