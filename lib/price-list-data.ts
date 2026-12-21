@@ -4,13 +4,14 @@ import { getPdfLogoDataUrl } from '@/lib/pdf/brand';
 import { priceColumns, groupsInScope, showShapeHeadings, withoutCategoryPrefix } from '@/lib/price-columns';
 import { customerListEntries } from '@/lib/customer-prices';
 import { loadColorChart } from '@/lib/price-color-chart';
+import { publicThumbDataUrl } from '@/lib/pdf/image-data-url';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { compareSizes } from '@/lib/price-filter';
 import type { PriceListData, PriceListShapeSection } from '@/lib/pdf/PriceListPdfDocument';
 import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
 
-/** Moissanite's price list is its own illustrated chart, not a price table. */
-export const MOISSANITE_CATEGORY_ID = 34;
+/** Categories whose price list shows each shape's photo beside its table: Moissanite. */
+const SHAPE_PHOTO_CATEGORIES = new Set([34]);
 
 export type PricedCategory = { id: number; name: string; slug: string; sizes: number; pricedSizes: number; currency: PriceCurrency };
 
@@ -66,7 +67,7 @@ export async function loadStandardPriceList(
 ): Promise<{ data: PriceListData } | { error: string; status: number }> {
   const [{ data: category }, { data: shapeLinks }, { data: groups }, { data: prices }, { data: categoryColors }, { data: groupMembers }, settings] = await Promise.all([
     supabaseAdmin.from('categories').select('*').eq('id', categoryId).single(),
-    supabaseAdmin.from('category_shapes').select('shape_id, shapes(id, name)').eq('category_id', categoryId),
+    supabaseAdmin.from('category_shapes').select('shape_id, ref_photo_url, shapes(id, name, ref_photo_url)').eq('category_id', categoryId),
     supabaseAdmin.from('color_price_groups').select('id, name, is_catch_all, category_id').order('sort_order'),
     supabaseAdmin.from('shape_size_prices').select('shape_id, shape_size_id, price_group_id, price_inr, price_rmb').eq('category_id', categoryId),
     supabaseAdmin.from('category_colors').select('color_id, colors(name)').eq('category_id', categoryId),
@@ -116,7 +117,7 @@ export async function loadStandardPriceList(
 
   // Only priced sizes are listed, and only shapes that have one get a
   // section -- a row of dashes, or a whole empty table, says nothing.
-  const sections: PriceListShapeSection[] = (shapeLinks || [])
+  const priced = (shapeLinks || [])
     .map((s: any) => {
       const sizes = sizesByShape[s.shape_id] || [];
       const rows = sizes.map((size) => {
@@ -127,9 +128,15 @@ export async function loadStandardPriceList(
         });
         return { sizeMm: size.sizeMm, prices: rowPrices };
       }).filter((r) => Object.values(r.prices).some((v) => v !== null));
-      return { shapeName: s.shapes.name, rows };
+      return { shapeName: s.shapes.name, rows, photo: (s.ref_photo_url || s.shapes.ref_photo_url || null) as string | null };
     })
-    .filter((section: PriceListShapeSection) => section.rows.length > 0);
+    .filter((section) => section.rows.length > 0)
+    // Round first, the way every supplier sheet and our own chart run.
+    .sort((a, b) => Number(b.shapeName === 'Round') - Number(a.shapeName === 'Round'));
+  const withPhotos = SHAPE_PHOTO_CATEGORIES.has(categoryId);
+  const sections: PriceListShapeSection[] = await Promise.all(priced.map(async ({ photo, ...section }) => (
+    withPhotos ? { ...section, image: await publicThumbDataUrl(photo) } : section
+  )));
 
   return {
     data: {

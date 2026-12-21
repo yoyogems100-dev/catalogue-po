@@ -5,10 +5,11 @@ import { PDF_BRAND_TAGLINE, PRICE_LIST_STATEMENT } from './brand';
 import { priceUnitLabel } from '../price-unit';
 import { printDate } from '../price-list-options';
 import { PageWatermark } from './PageWatermark';
+import { PAIRS_FROM_ROWS, splitByColour } from './split-by-colour';
 
 export type PriceListGroup = { id: number; name: string; colors?: string[] };
 export type PriceListRow = { sizeMm: string; prices: Record<number, number | null> }; // groupId -> INR price
-export type PriceListShapeSection = { shapeName: string; rows: PriceListRow[] };
+export type PriceListShapeSection = { shapeName: string; rows: PriceListRow[]; image?: string | null }; // image: data URL, beside the table
 
 /** Each colour once: a stone in that colour, with its code. */
 export type PriceListColorChart = { color: string; image: string }[];
@@ -71,6 +72,9 @@ const styles = StyleSheet.create({
   colorLegendItem: { width: '50%', paddingVertical: 3, paddingHorizontal: 4, flexDirection: 'row' },
   colorLegendGroup: { width: 82, fontSize: 7, color: '#9C7A25', fontFamily: 'Helvetica-Bold' },
   colorLegendNames: { flex: 1, fontSize: 6.8, color: '#3A3F44', lineHeight: 1.25 },
+  photoRow: { flexDirection: 'row' },
+  shapePhoto: { width: 54, height: 54, marginTop: 14, marginRight: 12, objectFit: 'contain' },
+  photoTable: { flex: 1 },
   shapeHeading: {
     fontSize: 11, color: '#12233F', fontFamily: 'Helvetica-Bold', marginTop: 14, marginBottom: 6,
     borderLeftWidth: 3, borderLeftColor: '#9C7A25', borderLeftStyle: 'solid', paddingLeft: 6
@@ -127,10 +131,6 @@ function chunkRows(rows: PriceListRow[], first = ROWS_PER_PAGE): PriceListRow[][
   return chunks;
 }
 
-// A one-price list this long (YOTCF: 442 sizes) ran to dozens of pages with a
-// size and a price per line, so it prints several size/price pairs side by
-// side, read down each column and then across. Shorter lists keep the plain table.
-export const PAIRS_FROM_ROWS = 80;
 const PAIRS_PER_LINE = 5;
 
 export function pairLines(rows: PriceListRow[], perLine = PAIRS_PER_LINE): (PriceListRow | null)[][] {
@@ -187,7 +187,8 @@ function ColorChartPage({ data, chart }: { data: PriceListData; chart: PriceList
 }
 
 /** One category's pages, so several can share one document (the all-categories download). */
-export function PriceListPdfPage({ data }: { data: PriceListData }) {
+export function PriceListPdfPage({ data: list }: { data: PriceListData }) {
+  const data = splitByColour(list);
   // A single price column stretched to 88% of a landscape page put one number
   // adrift in the middle of it. Two columns split evenly instead.
   const sizeColW = data.groups.length <= 1 ? 50 : 12;
@@ -244,7 +245,9 @@ export function PriceListPdfPage({ data }: { data: PriceListData }) {
         )}
 
         {pairs && data.sections.map((section, si) => (
-          <View key={si} wrap={false}>
+          <View key={si} wrap={false} style={section.image ? styles.photoRow : {}}>
+            {section.image ? <Image src={section.image} style={styles.shapePhoto} /> : null}
+            <View style={section.image ? styles.photoTable : {}}>
             {data.showShapeHeadings !== false && <Text style={styles.shapeHeading}>{section.shapeName}</Text>}
             <View style={styles.tableHeaderRow}>
               {Array.from({ length: Math.min(PAIRS_PER_LINE, section.rows.length) }, (_, c) => [
@@ -265,6 +268,7 @@ export function PriceListPdfPage({ data }: { data: PriceListData }) {
                 })}
               </View>
             ))}
+            </View>
           </View>
         ))}
 

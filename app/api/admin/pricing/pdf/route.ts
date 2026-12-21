@@ -94,7 +94,6 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('all') === '1') return allPriceListsPdf(parseCurrency(req.nextUrl.searchParams.get('currency')));
   const categoryId = Number(req.nextUrl.searchParams.get('category_id'));
   if (!categoryId) return NextResponse.json({ error: 'category_id required' }, { status: 400 });
-  if (categoryId === 34) return NextResponse.redirect(new URL('/api/categories/34/size-chart?type=prices', req.url));
 
   // Crushed Ice prices by G-Series column: one illustrated page laid out
   // like the supplier's sheet, instead of a table per shape.

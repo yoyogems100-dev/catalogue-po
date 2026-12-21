@@ -4,13 +4,13 @@ import { Document, renderToBuffer } from '@react-pdf/renderer';
 import { PriceListPdfPage } from '@/lib/pdf/PriceListPdfDocument';
 import { GSeriesPriceListPage } from '@/lib/pdf/GSeriesPriceListDocument';
 import { loadGSeriesPriceList } from '@/lib/g-series-pdf';
-import { loadStandardPriceList, pricedCategories, MOISSANITE_CATEGORY_ID } from '@/lib/price-list-data';
+import { loadStandardPriceList, pricedCategories } from '@/lib/price-list-data';
 import type { PriceCurrency } from '@/lib/price-currency';
 
 /**
  * Every category with saved prices in one PDF, in catalogue order: each
  * category's pages exactly as its own download prints them (Crushed Ice as
- * its G-Series sheet). Moissanite's illustrated chart stays its own download.
+ * its G-Series sheet).
  * RMB prints RMB for categories priced in RMB; the rest stay in rupees (each
  * price shows its own sign), so nothing is left out.
  *
@@ -19,7 +19,7 @@ import type { PriceCurrency } from '@/lib/price-currency';
  * carries the photo traces the G-Series page needs.
  */
 export async function allPriceListsPdf(currency: PriceCurrency) {
-  const categories = (await pricedCategories()).filter((c) => c.id !== MOISSANITE_CATEGORY_ID);
+  const categories = await pricedCategories();
   const pages: React.ReactElement[] = [];
   for (const c of categories) {
     const gSeries = await loadGSeriesPriceList(c.id);
