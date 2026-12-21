@@ -3267,6 +3267,11 @@ li.open .colour-pick-chevron { transform: rotate(180deg); }
 .size-chart-rows dd { margin: 0; color: var(--ink); text-align: right; white-space: nowrap; }
 .size-chart-rows dd.is-melee { color: var(--gold); font-weight: 600; }
 .size-chart-card.is-wide .size-chart-rows { columns: 4 150px; column-gap: 0; column-rule: 1px solid var(--line); }
+.size-chart-card.is-sizes-only .size-chart-rows { columns: 2; column-gap: 0; column-rule: 1px solid var(--line); }
+.size-chart-card.is-sizes-only.is-wide .size-chart-rows { columns: 8 90px; }
+.size-chart-card.is-sizes-only .size-chart-rows { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.size-chart-card.is-sizes-only .size-chart-rows > div { justify-content: center; padding-block: 5px; }
+.size-chart-card.is-sizes-only header img { width: 46px; height: 46px; }
 @media (max-width: 600px) {
   .size-chart-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
   .size-chart-body { padding: 8px; }
@@ -3274,6 +3279,8 @@ li.open .colour-pick-chevron { transform: rotate(180deg); }
   .size-chart-card { margin-bottom: 8px; }
   .size-chart-rows > div, .size-chart-colhead { padding-left: 7px; padding-right: 7px; }
   .size-chart-card.is-wide .size-chart-rows { columns: 2; }
+  .size-chart-card.is-sizes-only.is-wide .size-chart-rows { columns: 4; }
+  .size-chart-card.is-sizes-only .size-chart-rows > div { padding-inline: 4px; }
 }
 
 /* Customer "Curated for you" picker (admin customer create + details) */
