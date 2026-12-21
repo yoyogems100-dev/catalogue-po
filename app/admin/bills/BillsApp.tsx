@@ -8,6 +8,7 @@ import {
   renumberFileName, shortNameFor, solveForTarget, taxKindFor, type BillLine, type TaxKind
 } from '@/lib/gst-bill/calc';
 import { parseBillBook, partyKey, type SheetLike } from '@/lib/gst-bill/excel';
+import { GOODS, goodsOf, withDescription } from '@/lib/gst-bill/goods';
 import { EMPTY_SELLER, REF_FIELDS, type Bill, type BillBuyer, type BillContact, type BillRefs, type BillSeller, type ImportedBill, type Party } from '@/lib/gst-bill/types';
 import {
   cancelBillAction, deleteBillAction, renameBillFileAction, deletePartyAction, importBookAction, reloadAction,
@@ -53,7 +54,7 @@ const today = () => {
 const num = (s: string) => Number(String(s).replace(/,/g, '')) || 0;
 const ddmmyyyy = (iso: string) => iso.split('-').reverse().join('/');
 const inr = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const EMPTY_LINE = { description: 'Cubic Zirconia & Synthetic Stones', hsn: '71049900', qty: '', rate: '6', unit: 'GM', disc: '' };
+const EMPTY_LINE = { description: GOODS[0].description, hsn: GOODS[0].hsn, qty: '', rate: GOODS[0].rate, unit: GOODS[0].unit, disc: '' };
 
 function nextNumber(bills: Bill[], date: string) {
   const fy = financialYear(date);
@@ -279,6 +280,13 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onPart
     return refit ? fit(next) : next;
   });
 
+  /** A new description; naming other goods brings their HSN, unit and rate too. */
+  const setDescription = (i: number, description: string) => setDraft((d) => {
+    const line = withDescription(d.lines[i], description, data.bills, d.partyId);
+    const next = { ...d, lines: d.lines.map((l, k) => (k === i ? line : l)) };
+    return line.hsn === d.lines[i].hsn ? next : fit(next);
+  });
+
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q ? data.parties.filter((p) => p.name.toLowerCase().includes(q) || p.gstin.toLowerCase().includes(q) || p.address.toLowerCase().includes(q) ||
@@ -354,9 +362,9 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onPart
   const live = wide && pdfOn;
   const splitRef = useFitToScreen(live);
 
-  const descriptions = useMemo(() => [...new Set(data.bills.flatMap((b) => b.lines.map((l) => l.description)))], [data.bills]);
+  const descriptions = useMemo(() => [...new Set([...GOODS.map((g) => g.description), ...data.bills.flatMap((b) => b.lines.map((l) => l.description))])], [data.bills]);
   const units = useMemo(() => [...new Set(['GM', 'CT', 'Pcs', 'Kg', ...data.bills.flatMap((b) => b.lines.map((l) => l.unit))].filter(Boolean))], [data.bills]);
-  const hsns = useMemo(() => [...new Set(['71049900', '71039130', ...data.bills.flatMap((b) => b.lines.map((l) => l.hsn))].filter(Boolean))], [data.bills]);
+  const hsns = useMemo(() => [...new Set([...GOODS.map((g) => g.hsn), ...data.bills.flatMap((b) => b.lines.map((l) => l.hsn))].filter(Boolean))], [data.bills]);
   const autoName = billFileName(draft.invoiceNo || '?', shortFor(draft.buyer.name, draft.partyId, data.parties));
   const used = data.bills.find((b) => b.fy === financialYear(draft.date) && String(b.invoiceNo) === draft.invoiceNo.trim() && b.id !== draft.id);
 
@@ -494,9 +502,18 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onPart
         {draft.filledFrom && <p className="bills-muted bills-filled">Filled from their last bill ({draft.filledFrom}). Change anything as needed.</p>}
         {draft.lines.map((l, i) => (
           <div className="bills-line" key={i}>
-            <label className="bills-desc">Description
-              <input list="bills-descs" value={l.description} onChange={(e) => setLine(i, { description: e.target.value }, false)} />
-            </label>
+            <div className="bills-desc">
+              <div className="bills-desc-head">
+                <label htmlFor={`bills-desc-${i}`}>Description</label>
+                <div className="bills-goods" role="group" aria-label={`Goods on line ${i + 1}`}>
+                  {GOODS.map((g) => {
+                    const on = goodsOf(l.description) === g;
+                    return <button type="button" key={g.key} className={on ? 'on' : ''} aria-pressed={on} onClick={() => { if (!on) setDescription(i, g.description); }}>{g.label} <small>{g.hsn}</small></button>;
+                  })}
+                </div>
+              </div>
+              <input id={`bills-desc-${i}`} list="bills-descs" value={l.description} onChange={(e) => setDescription(i, e.target.value)} />
+            </div>
             <label>HSN/SAC<input list="bills-hsns" inputMode="numeric" value={l.hsn} onChange={(e) => setLine(i, { hsn: e.target.value }, false)} /></label>
             <label>Quantity
               <input inputMode="decimal" value={l.qty} className={i === 0 && draft.target && draft.adjust === 'qty' ? 'bills-auto' : ''}

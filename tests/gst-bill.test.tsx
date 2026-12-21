@@ -4,6 +4,7 @@ import {
   amountInWords, billFileName, billTotals, cleanFileName, fileShortOf, renumberFileName, shortNameFor, cleanGstin, financialYear, percentText, rateText, rupeesPaiseInWords, solveForTarget, taxKindFor
 } from '../lib/gst-bill/calc';
 import { fitRoundOff, parseBillBook, parseBillSheet, parseDate, partyKey, type SheetLike } from '../lib/gst-bill/excel';
+import { goodsOf, withDescription } from '../lib/gst-bill/goods';
 import { checkBill, cleanDefaults, defaultsFrom } from '../lib/gst-bill/validate';
 
 const line = (qty: number, rate: number, unit = 'GM') => ({ description: 'Synthetic Stones', hsn: '71049900', qty, rate, unit, disc: 0 });
@@ -179,4 +180,18 @@ test('the round-off is fitted to the book\'s printed total', () => {
   // No usable total, or a total a rupee or more away: the sheet's own figure is kept.
   assert.equal(fitRoundOff([line(7.125, 7000)], 0.25, 'igst', 0.03, 0), 0.03);
   assert.equal(fitRoundOff([line(7.125, 7000)], 0.25, 'igst', 0.31, 50002), 0.31);
+});
+
+test('goods: emerald brings HSN 71039130, per carat, and never keeps the CZ rate', () => {
+  const cz = { description: 'Cubic Zirconia & Synthetic Stones', hsn: '71049900', qty: '100', rate: '6', unit: 'GM', disc: '' };
+  assert.deepEqual(withDescription(cz, 'Emerald Cut & Polished', [], null), { description: 'Emerald Cut & Polished', hsn: '71039130', qty: '', rate: '', unit: 'CT', disc: '' });
+  // CZ cut in the emerald shape is still CZ.
+  assert.equal(goodsOf('Cubic Zirconia Emerald Cut')?.hsn, '71049900');
+  assert.equal(withDescription(cz, 'Cubic Zirconia Emerald Cut', [], null).qty, '100');
+  // This customer's last emerald rate is used; other customers' and cancelled bills are not.
+  const bill = (invoiceNo: number, partyId: number, rate: number, cancelled = false) => ({ invoiceNo, partyId, cancelled, date: '2026-12-01', lines: [{ description: 'EMERALD CUT AND POLISH', hsn: '71039130', qty: 1, rate, unit: 'Ct', disc: 0 }] }) as never;
+  const em = withDescription(cz, 'Emerald', [bill(1, 7, 4000), bill(2, 7, 7000), bill(3, 8, 100), bill(4, 7, 50, true)], 7);
+  assert.deepEqual([em.rate, em.unit], ['7000', 'Ct']);
+  // A code typed by hand survives further typing in the description.
+  assert.equal(withDescription({ ...em, hsn: '7103' }, 'Emerald Cut', [], 7).hsn, '7103');
 });

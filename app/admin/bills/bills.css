@@ -39,6 +39,12 @@
   position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0;
   border-bottom: 1px dashed var(--line);
 }
+.bills-desc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin-bottom: 4px; }
+.bills-goods { display: flex; flex-wrap: wrap; gap: 6px; }
+.bills-goods button { min-height: 24px; padding: 1px 10px; border: 1px solid #d9d5ca; border-radius: 999px; background: #fff; color: var(--charcoal); font: inherit; font-size: 12px; cursor: pointer; }
+@media (max-width: 720px) { .bills-goods button { min-height: 36px; padding: 4px 12px; font-size: 13px; } }
+.bills-goods button.on { border-color: var(--navy); background: var(--navy); color: #fff; }
+.bills-goods button.on small { color: #dfe5ef; }
 .bills-line .bills-desc { grid-column: span 2; }
 @media (min-width: 760px) {
   .bills-line { grid-template-columns: 2.6fr 1.1fr 1.1fr 0.9fr 0.7fr 0.7fr 1.1fr; align-items: end; }
