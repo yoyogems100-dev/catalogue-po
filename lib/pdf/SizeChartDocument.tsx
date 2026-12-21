@@ -20,6 +20,9 @@ const HEAD_H = 34, COLHEAD_H = 15, ROW_H = 12.5;
 // Up to this many sizes a shape takes half the page width in two columns;
 // beyond it, the full width in four.
 const HALF_MAX_ROWS = 44;
+// Sizes on their own (no weights or prices): larger type and photo, no column
+// heading -- the bar above says millimetres -- and wide cards sooner.
+const SO_HEAD_H = 44, SO_ROW_H = 14.5, SO_HALF_MAX_ROWS = 24;
 
 const css = StyleSheet.create({
   page: { padding: 26, paddingBottom: 42, fontFamily: 'Helvetica', color: '#12233f', fontSize: 8 },
@@ -41,6 +44,11 @@ const css = StyleSheet.create({
   cardHead: { height: HEAD_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, backgroundColor: '#FAF8F3', borderBottomWidth: .6, borderBottomColor: '#e6dfcc' },
   imageRing: { width: 26, height: 26, borderRadius: 13, marginRight: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: .6, borderColor: '#e6dfcc' },
   image: { width: 21, height: 21, objectFit: 'contain' },
+  cardHeadLarge: { height: SO_HEAD_H },
+  imageRingLarge: { width: 36, height: 36, borderRadius: 18 },
+  imageLarge: { width: 29, height: 29, objectFit: 'contain' },
+  cellLarge: { height: SO_ROW_H, justifyContent: 'center' },
+  sizeLarge: { fontSize: 8.2 },
   name: { flex: 1, fontFamily: 'Times-Bold', fontSize: 12.5, color: '#1B3A6B', letterSpacing: .2 },
   count: { color: '#9C7A25', fontSize: 6.2, letterSpacing: .6 },
   columnsHead: { height: COLHEAD_H, flexDirection: 'row', borderBottomWidth: .6, borderBottomColor: '#1B3A6B' },
@@ -75,13 +83,24 @@ function valueHeading(rows: SizeChartSection['rows'], includePrices: boolean): s
   return carat === 0 ? 'DEW' : carat === rows.length ? 'PCS PER CT' : 'DEW / PCS PER CT';
 }
 
-type Card = { section: SizeChartSection; full: boolean; columns: number; height: number };
+// Only Moissanite has DEW or pieces per carat. A shape with neither lists its
+// sizes alone, in more columns, instead of beside a column of dashes.
+function hasFigures(rows: SizeChartSection['rows']): boolean {
+  return rows.some((r) => r.pcsPerCt || r.diamondEquivalentCt !== null);
+}
 
-function cardOf(section: SizeChartSection): Card {
-  const full = section.rows.length > HALF_MAX_ROWS;
-  const columns = full ? 4 : section.rows.length > 6 ? 2 : 1;
+type Card = { section: SizeChartSection; full: boolean; columns: number; height: number; sizesOnly: boolean };
+
+const sizeLabel = (size: string) => size.replace(/x/g, ' x ');
+
+function cardOf(section: SizeChartSection, includePrices: boolean): Card {
+  const sizesOnly = !includePrices && !hasFigures(section.rows);
+  const full = section.rows.length > (sizesOnly ? SO_HALF_MAX_ROWS : HALF_MAX_ROWS);
+  // Three-sided sizes (4 x 3 x 2.5) need a wider column.
+  const across = section.rows.some((r) => sizeLabel(r.size).length > 11) ? 3 : 4;
+  const columns = sizesOnly ? Math.min(section.rows.length, full ? across * 2 : across) : full ? 4 : section.rows.length > 6 ? 2 : 1;
   const lines = Math.ceil(section.rows.length / columns);
-  return { section, full, columns, height: HEAD_H + COLHEAD_H + lines * ROW_H + 2 };
+  return { section, full, columns, sizesOnly, height: (sizesOnly ? SO_HEAD_H + lines * SO_ROW_H : HEAD_H + COLHEAD_H + lines * ROW_H) + 2 };
 }
 
 // A page is a run of segments: a full-width card, or two stacks of half cards
@@ -89,8 +108,8 @@ function cardOf(section: SizeChartSection): Card {
 // fits it, so no page is left half empty while a later shape would have fitted;
 // a card never splits across pages.
 type Segment = { kind: 'full'; card: Card } | { kind: 'pair'; left: Card[]; right: Card[] };
-export function layoutCards(sections: SizeChartSection[]): Segment[][] {
-  const remaining = sections.filter((s) => s.rows.length).map(cardOf);
+export function layoutCards(sections: SizeChartSection[], includePrices = false): Segment[][] {
+  const remaining = sections.filter((s) => s.rows.length).map((s) => cardOf(s, includePrices));
   const pages: Segment[][] = [];
   const take = (i: number) => remaining.splice(i, 1)[0];
   while (remaining.length) {
@@ -126,28 +145,28 @@ export function layoutCards(sections: SizeChartSection[]): Segment[][] {
 }
 
 function ShapeCard({ card, includePrices, showName, inStack }: { card: Card; includePrices: boolean; showName: boolean; inStack: boolean }) {
-  const { section, columns: count } = card;
+  const { section, columns: count, sizesOnly } = card;
   const perColumn = Math.ceil(section.rows.length / count);
   const columns = Array.from({ length: count }, (_, index) => section.rows.slice(index * perColumn, (index + 1) * perColumn));
   return (
     <View style={inStack ? css.cardInStack : css.card} wrap={false}>
-      <View style={css.cardHead}>
-        {section.image && <View style={css.imageRing}><Image src={section.image} style={css.image} /></View>}
+      <View style={sizesOnly ? [css.cardHead, css.cardHeadLarge] : css.cardHead}>
+        {section.image && <View style={sizesOnly ? [css.imageRing, css.imageRingLarge] : css.imageRing}><Image src={section.image} style={sizesOnly ? css.imageLarge : css.image} /></View>}
         {/* With one shape in the whole chart the name says nothing the photo
             beside it doesn't -- for round-only categories it is just "Round". */}
         <Text style={css.name}>{showName ? (section.name === 'Cushion Elongated' ? 'Long cushion' : section.name) : ''}</Text>
         <Text style={css.count}>{section.rows.length} {section.rows.length === 1 ? 'SIZE' : 'SIZES'}</Text>
       </View>
-      <View style={css.columnsHead}>
+      {!sizesOnly && <View style={css.columnsHead}>
         {columns.map((column, i) => <View key={i} style={css.columnHead}><Text>SIZE (MM)</Text><Text>{valueHeading(column, includePrices)}</Text></View>)}
-      </View>
+      </View>}
       <View style={css.columns}>
         {columns.map((column, columnIndex) => (
           <View key={columnIndex} style={[css.column, columnIndex === columns.length - 1 ? { borderRightWidth: 0 } : {}]}>
             {column.map((row, rowIndex) => (
-              <View key={`${row.size}-${rowIndex}`} style={[css.cell, rowIndex % 2 ? css.cellAlt : {}]}>
-                <Text style={css.size}>{row.size.replace(/x/g, ' x ')}</Text>
-                {includePrices
+              <View key={`${row.size}-${rowIndex}`} style={[css.cell, sizesOnly ? css.cellLarge : {}, rowIndex % 2 ? css.cellAlt : {}]}>
+                <Text style={sizesOnly ? [css.size, css.sizeLarge] : css.size}>{sizeLabel(row.size)}</Text>
+                {sizesOnly ? null : includePrices
                   ? <Text style={css.price}>{row.priceInr == null ? 'On request' : row.priceInr.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</Text>
                   : row.pcsPerCt
                   ? <Text style={css.carat}>1ct = ~{row.pcsPerCt} pcs</Text>
@@ -164,7 +183,11 @@ function ShapeCard({ card, includePrices, showName, inStack }: { card: Card; inc
 }
 
 export default function SizeChartDocument({ sections, colors = [], categoryName = 'Moissanite', includePrices = false, logoUrl = '', priceUnit = null }: { sections: SizeChartSection[]; colors?: SizeChartColor[]; categoryName?: string; includePrices?: boolean; logoUrl?: string; priceUnit?: string | null }) {
-  const pages = layoutCards(sections);
+  const pages = layoutCards(sections, includePrices);
+  const legend = [
+    sections.some((s) => s.rows.some((r) => r.diamondEquivalentCt !== null)) && 'DEW is approximate diamond-equivalent weight',
+    sections.some((s) => s.rows.some((r) => r.pcsPerCt)) && '1ct = ~pcs: approx. pieces per carat'
+  ].filter(Boolean).join('  |  ');
   const showName = sections.length > 1;
   const showColorPage = colors.length > 1;
   const totalPages = pages.length + (showColorPage ? 1 : 0);
@@ -212,7 +235,7 @@ export default function SizeChartDocument({ sections, colors = [], categoryName 
           </View>
           <View style={css.legend}>
             <Text>Dimensions in millimetres</Text>
-            <Text>{includePrices ? `Prices in INR (Rs.) per ${priceUnitLabel(priceUnit)} - availability and final price confirmed by our team` : sections.some((s) => s.rows.some((r) => r.pcsPerCt)) ? 'DEW is approximate diamond-equivalent weight  |  1ct = ~pcs: approx. pieces per carat' : 'DEW is approximate diamond-equivalent weight'}</Text>
+            <Text>{includePrices ? `Prices in INR (Rs.) per ${priceUnitLabel(priceUnit)} - availability and final price confirmed by our team` : legend}</Text>
           </View>
           {group.map((segment, i) => segment.kind === 'full'
             ? <ShapeCard key={i} card={segment.card} includePrices={includePrices} showName={showName} inStack={false} />
