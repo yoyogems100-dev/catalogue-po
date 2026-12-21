@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import PricingClient from './PricingClient';
 import { PdfPreviewLink } from '@/components/admin/PdfPreview';
-import { pricedCategories } from '@/lib/price-list-data';
+import { pricedCategories } from '@/lib/priced-categories';
 
 // See app/admin/categories/page.tsx for why this is needed on every admin page.
 export const dynamic = 'force-dynamic';

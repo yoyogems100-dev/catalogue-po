@@ -5,55 +5,12 @@ import { priceColumns, groupsInScope, showShapeHeadings, withoutCategoryPrefix }
 import { customerListEntries } from '@/lib/customer-prices';
 import { loadColorChart } from '@/lib/price-color-chart';
 import { publicThumbDataUrl } from '@/lib/pdf/image-data-url';
-import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { compareSizes } from '@/lib/price-filter';
 import type { PriceListData, PriceListShapeSection } from '@/lib/pdf/PriceListPdfDocument';
 import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
 
 /** Categories whose price list shows each shape's photo beside its table: Moissanite. */
 const SHAPE_PHOTO_CATEGORIES = new Set([34]);
-
-export type PricedCategory = { id: number; name: string; slug: string; sizes: number; pricedSizes: number; currency: PriceCurrency };
-
-/**
- * Every category with at least one saved price, in catalogue order, with how
- * many of its linked sizes carry a price. Drives the Pricing page's list of
- * downloadable price lists and the all-categories PDF.
- */
-export async function pricedCategories(): Promise<PricedCategory[]> {
-  const { data: prices } = await fetchAllRows<{ category_id: number; shape_size_id: number }>((from, to) =>
-    // Ordered on the whole key, so pages never overlap or skip a row.
-    supabaseAdmin.from('shape_size_prices').select('category_id, shape_size_id', { count: 'exact' })
-      .not('price_inr', 'is', null).order('category_id').order('shape_id').order('shape_size_id').order('price_group_id').range(from, to));
-  const pricedByCategory = new Map<number, Set<number>>();
-  (prices || []).forEach((p) => {
-    if (!pricedByCategory.has(p.category_id)) pricedByCategory.set(p.category_id, new Set());
-    pricedByCategory.get(p.category_id)!.add(p.shape_size_id);
-  });
-  const ids = [...pricedByCategory.keys()];
-  if (!ids.length) return [];
-
-  const [{ data: categories }, { data: links }] = await Promise.all([
-    supabaseAdmin.from('categories').select('*').in('id', ids).order('num'),
-    fetchAllRows<{ category_id: number; shape_size_id: number }>((from, to) =>
-      supabaseAdmin.from('category_shape_sizes').select('category_id, shape_size_id', { count: 'exact' })
-        .in('category_id', ids).order('category_id').order('shape_size_id').range(from, to))
-  ]);
-  const linked = new Map<number, Set<number>>();
-  (links || []).forEach((l) => {
-    if (!linked.has(l.category_id)) linked.set(l.category_id, new Set());
-    linked.get(l.category_id)!.add(l.shape_size_id);
-  });
-
-  return (categories || []).map((c: any) => {
-    const sizes = linked.get(c.id) || new Set<number>();
-    const priced = pricedByCategory.get(c.id)!;
-    // Only sizes still linked to the category count -- a price left on a
-    // size since removed from it is not on the price list.
-    const pricedSizes = [...priced].filter((id) => sizes.has(id)).length;
-    return { id: c.id, name: c.name, slug: c.slug, sizes: sizes.size, pricedSizes, currency: parseCurrency(c.price_currency) };
-  }).filter((c) => c.pricedSizes > 0);
-}
 
 /**
  * The plain price list's contents: a table per shape, one column per colour

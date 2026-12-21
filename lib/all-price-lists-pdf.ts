@@ -4,7 +4,8 @@ import { Document, renderToBuffer } from '@react-pdf/renderer';
 import { PriceListPdfPage } from '@/lib/pdf/PriceListPdfDocument';
 import { GSeriesPriceListPage } from '@/lib/pdf/GSeriesPriceListDocument';
 import { loadGSeriesPriceList } from '@/lib/g-series-pdf';
-import { loadStandardPriceList, pricedCategories } from '@/lib/price-list-data';
+import { loadStandardPriceList } from '@/lib/price-list-data';
+import { pricedCategories } from '@/lib/priced-categories';
 import type { PriceCurrency } from '@/lib/price-currency';
 
 /**
