@@ -13,7 +13,8 @@ import { roundPriceUp, type PriceRounding } from '@/lib/price-adjust';
  * category in settings.rmb_price_formulas, which buyers can't read.
  * recompute_rmb_prices() in the database follows the same rules.
  */
-export type PriceFormula = { rate: number; profit: number; carrying: [number, number][] };
+/** `whole` (only stored when on): selling prices round up to whole rupees. */
+export type PriceFormula = { rate: number; profit: number; carrying: [number, number][]; whole?: true };
 
 export const PRICE_FORMULAS_KEY = 'rmb_price_formulas';
 
@@ -32,7 +33,7 @@ export function parseFormula(v: any): PriceFormula | { error: string } {
     carrying.push([mm, cost]);
   }
   if (carrying.length > 200) return { error: 'Keep the carrying cost table under 200 sizes.' };
-  return { rate, profit, carrying: carrying.sort((a, b) => a[0] - b[0]) };
+  return { rate, profit, carrying: carrying.sort((a, b) => a[0] - b[0]), ...(v?.whole === true ? { whole: true as const } : {}) };
 }
 
 /** Every category's saved formula, from the settings value. */
@@ -73,8 +74,9 @@ export function customerCells(
   ]));
 }
 
-/** The rupee price, rounded up to 2 decimals; without a formula, RMB x multiplier. */
+/** The rupee price, rounded up to 2 decimals (or whole rupees, if the formula says so); without a formula, RMB x multiplier. */
 export function rupeePrice(rmb: number, sizeMm: string, formula: PriceFormula | null, multiplier: number): number {
   if (!formula) return rmbToInr(rmb, multiplier);
-  return roundUpPaise((rmb * formula.rate + carryingCost(sizeMm, formula.carrying)) * (1 + formula.profit / 100));
+  const price = roundUpPaise((rmb * formula.rate + carryingCost(sizeMm, formula.carrying)) * (1 + formula.profit / 100));
+  return formula.whole ? Math.ceil(price) : price;
 }
