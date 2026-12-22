@@ -36,6 +36,7 @@ import { EARLIEST_ORDER_DATE, todayInIndia } from '@/lib/order-date';
 import OrderPhotoPicker from '@/components/OrderPhotoPicker';
 import LineFilterBar from '@/components/admin/LineFilterBar';
 import { isFiltered, matchesLineFilter, NO_LINE_FILTER, type LineFilter } from '@/lib/line-filter';
+import { ownColorsBySize } from '@/lib/shape-colors';
 import { categoriesForPicks, colorsBySizeRow, type CategoryCarries } from '@/lib/any-category-facets';
 
 type Category = { id: number; num: number; name: string; slug: string | null };
@@ -398,7 +399,10 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   const sizeGroups = useMemo(() => sizeGroupsOf(currentOptions?.sizes || []), [currentOptions]);
   // No category: a size comes in the colours of the stones that carry it, so
   // colour, shape and size narrow each other as they would inside one stone.
-  const allowedColors = useMemo(() => (currentOptions?.categories ? colorsBySizeRow(currentOptions.categories) : null), [currentOptions]);
+  const allowedColors = useMemo(() => {
+    if (currentOptions?.categories) return colorsBySizeRow(currentOptions.categories);
+    return currentOptions && typeof pickCategoryId === 'number' ? ownColorsBySize(pickCategoryId, currentOptions.sizes, currentOptions.colors) : null;
+  }, [currentOptions, pickCategoryId]);
   const available = useMemo(
     () => facetAvailability((currentOptions?.shapes || []).map((s) => s.id), (currentOptions?.colors || []).map((c) => c.id), sizeGroups, allowedColors,
       { shapeIds: pickShapeIds, sizeIdxs: pickSizeIdxs, colorIds: pickColorIds }),
