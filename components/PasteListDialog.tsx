@@ -2,14 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { CatalogueMap } from '@/lib/catalogue-map';
 import { specialCategory } from '@/lib/order-specs';
 import { expandQtyShorthand } from '@/lib/quantity';
 import { lineQualities } from '@/lib/qualities';
 import { SWISS_CATEGORY_ID } from '@/lib/swiss-weights';
 import {
-  isReady, parsePastedList, resolveAll,
+  isReady, parsePastedList, resolveAll, resolveRow,
   type PasteField, type PastedLine, type PasteParse, type PastePick, type PasteResolved, type PasteRow, type ResolveContext,
 } from '@/lib/paste-order';
+import { gapRequest, pasteGaps, withGapAdded, type PasteGap } from '@/lib/paste-gaps';
 import { useCategoryQualities, useOrderPreferences, useShapeQualities } from './useOrderPreferences';
 import { useCatalogueMap } from './useCatalogueMap';
 
@@ -44,7 +46,14 @@ export default function PasteListDialog({
   ownPageHref?: (slug: string) => string;
 }) {
   const [everOpened, setEverOpened] = useState(false);
-  const map = useCatalogueMap(everOpened);
+  const fetched = useCatalogueMap(everOpened);
+  // The catalogue with what was added to a category from this list.
+  const [patched, setPatched] = useState<CatalogueMap | null>(null);
+  const map = patched || fetched;
+  // Shapes and sizes start ticked; a colour may only be another name for one the stone has, so it starts unticked.
+  const [gapTicks, setGapTicks] = useState<Record<string, boolean>>({});
+  const [gapBusy, setGapBusy] = useState(false);
+  const [gapNote, setGapNote] = useState<{ ok: string; error: string }>({ ok: '', error: '' });
   const [slow, setSlow] = useState(false);
   const [text, setText] = useState('');
   const [stage, setStage] = useState<'write' | 'review'>('write');
@@ -94,6 +103,7 @@ export default function PasteListDialog({
 
   const live = useMemo(() => parsed.rows.filter((r) => !removed.has(r.key)), [parsed.rows, removed]);
   const resolved = useMemo(() => (map ? resolveAll(live, picks, map, ctx) : []), [map, live, picks, ctx]);
+  const gaps = useMemo(() => (map && forAdmin ? pasteGaps(live, resolved, map) : []), [map, forAdmin, live, resolved]);
   const readyCount = resolved.filter(isReady).length;
   const askCount = resolved.length - readyCount;
   const readyPieces = resolved.reduce((n, r) => (isReady(r) ? n + (r.qty || 0) : n), 0);
@@ -112,6 +122,8 @@ export default function PasteListDialog({
     setRemoved(new Set());
     setEditing(new Set());
     setAdded(0);
+    setGapTicks({});
+    setGapNote({ ok: '', error: '' });
     setStage('review');
   }
 
@@ -133,8 +145,18 @@ export default function PasteListDialog({
       const missingField: Partial<Record<keyof PastePick, PasteField>> = { categoryId: 'stone', colorId: 'colour', shapeId: 'shape', grade: 'quality' };
       const gap = missingField[field];
       live.forEach((other, i) => {
-        if (i === index || other.block !== row.block || !gap) return;
+        if (i === index || !gap) return;
         const r = resolved[i];
+        // A sheet that never names its stone: the stone chosen on one line goes
+        // to every other line asking for one, where it has that colour, shape and size.
+        // A colour chosen for "Yellow" goes to the other lines of that stone that say Yellow.
+        if (field === 'colorId' && other.block !== row.block) {
+          if (r.categoryId !== resolved[index].categoryId || !other.hints.colorIds.length || other.hints.colorIds.join() !== row.hints.colorIds.join()) return;
+        } else if (other.block !== row.block) {
+          if (field !== 'categoryId' || !r.missing.includes('stone') || (other.hints.categoryIds && !other.hints.stoneFromColour)) return;
+          const tried = resolveRow(other, { ...picks[other.key], categoryId: value as number }, map!, ctx);
+          if (tried.missing.some((f) => f !== 'quantity' && f !== 'quality')) return;
+        }
         if (!r.missing.includes(gap)) return;
         const fits = field === 'categoryId' ? r.categoryChoices.includes(value as number)
           : field === 'colorId' ? r.colorChoices.includes(value as number)
@@ -144,6 +166,30 @@ export default function PasteListDialog({
       });
     }
     setPicks(next);
+  }
+
+  const ticked = (g: PasteGap) => gapTicks[g.key] ?? g.kind !== 'color';
+
+  async function addGaps(categoryId: number) {
+    const wanted = gaps.filter((g) => g.categoryId === categoryId && ticked(g));
+    if (!map || !wanted.length || gapBusy) return;
+    setGapBusy(true);
+    setGapNote({ ok: '', error: '' });
+    let next = map;
+    const done: string[] = [];
+    let error = '';
+    for (const g of wanted) {
+      try {
+        const res = await fetch(`/api/admin/categories/${categoryId}/add-option`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(gapRequest(g)) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.id) throw Error(data.error || 'Please try again.');
+        next = withGapAdded(next, g, data.id);
+        done.push(g.label);
+      } catch (e) { error = `Couldn’t add ${g.label}. ${e instanceof Error ? e.message : ''}`; break; }
+    }
+    if (done.length) setPatched(next);
+    setGapNote({ ok: done.length ? `Added to ${catName(categoryId)}: ${done.join(', ')}.` : '', error });
+    setGapBusy(false);
   }
 
   function remove(key: string) {
@@ -208,6 +254,24 @@ export default function PasteListDialog({
     );
   }
 
+  // Every stone can be chosen, even one that doesn't list the line's colour or
+  // shape yet; those that fit the line come first.
+  function stoneSelect(index: number, r: PasteResolved) {
+    const all = map?.categories || [];
+    const fit = r.missing.includes('stone') && r.categoryChoices.length < all.length ? r.categoryChoices : [];
+    const option = (id: number) => <option key={id} value={id}>{catName(id)}</option>;
+    const rest = all.map((c) => c.id).filter((id) => !fit.includes(id));
+    return (
+      <label className="pl-pick">
+        <span>Stone</span>
+        <select value={r.categoryId ?? ''} onChange={(e) => choose(index, 'categoryId', e.target.value ? Number(e.target.value) : undefined)}>
+          <option value="">Choose…</option>
+          {fit.length ? <><optgroup label="Closest to this line">{fit.map(option)}</optgroup><optgroup label="All other stones">{rest.map(option)}</optgroup></> : rest.map(option)}
+        </select>
+      </label>
+    );
+  }
+
   function rowView(row: PasteRow, r: PasteResolved, index: number) {
     const ready = isReady(r);
     const expanded = editing.has(row.key);
@@ -247,7 +311,7 @@ export default function PasteListDialog({
         </div>
         {!r.ownPage && (expanded || !ready) && (
           <div className="pl-picks">
-            {show('stone') && select(index, 'categoryId', expanded && !r.missing.includes('stone') ? (map?.categories.map((c) => c.id) || []) : r.categoryChoices, r.categoryId, 'Stone', (id) => catName(id))}
+            {show('stone') && stoneSelect(index, r)}
             {r.categoryId && show('colour') && select(index, 'colorId', expanded && !r.missing.includes('colour') ? (cat?.colorIds || []) : r.colorChoices, r.colorId, 'Colour', (id) => colourName(id))}
             {r.categoryId && show('shape') && select(index, 'shapeId', expanded && !r.missing.includes('shape') ? (cat?.shapeIds || []) : r.shapeChoices, r.shapeId, 'Shape', (id) => shapeName(id))}
             {r.shapeId && show('size') && select(index, 'sizeId', r.sizeChoices, r.sizeId, 'Size (mm)', (id) => sizeName(id))}
@@ -313,6 +377,28 @@ export default function PasteListDialog({
                 {askCount > 0 && <> · <b className="pl-summary-ask">{fmt(askCount)}</b> need a choice</>}
               </p>
             )}
+            {gapNote.ok && <p className="pl-added" role="status">{gapNote.ok}</p>}
+            {gapNote.error && <p className="po-field-error" role="alert">{gapNote.error}</p>}
+            {[...new Set(gaps.map((g) => g.categoryId))].map((id) => {
+              const list = gaps.filter((g) => g.categoryId === id);
+              const count = list.filter(ticked).length;
+              return (
+                <fieldset key={id} className="pl-gaps" disabled={gapBusy}>
+                  <legend>Not in {catName(id)} yet</legend>
+                  <div className="pl-gap-list">
+                    {list.map((g) => (
+                      <label key={g.key}>
+                        <input type="checkbox" checked={ticked(g)} onChange={(e) => { const on = e.target.checked; setGapTicks((cur) => ({ ...cur, [g.key]: on })); }} />
+                        <span>{g.label}{g.kind === 'color' ? ' (colour)' : g.kind === 'shape' || g.newShape ? ' (new shape, with its usual sizes)' : ''}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => addGaps(id)} disabled={!count || gapBusy}>
+                    {gapBusy ? 'Adding…' : count ? `Add ${count} to ${catName(id)}` : 'Tick what to add'}
+                  </button>
+                </fieldset>
+              );
+            })}
             {(parsed.applied?.length || 0) > 0 && (
               <div className="pl-applied">
                 <span>For every line that didn&rsquo;t say:</span>
