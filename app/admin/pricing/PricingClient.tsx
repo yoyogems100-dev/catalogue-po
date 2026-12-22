@@ -9,6 +9,7 @@ import CustomerNamesInput from '@/components/admin/CustomerNamesInput';
 import { todayIso } from '@/lib/price-list-options';
 import GSeriesPricing from '@/components/admin/GSeriesPricing';
 import { SHAPE_GROUP_LABEL, shapeGroupOf, shapeGroupsFor } from '@/lib/shape-groups';
+import { columnFitsShape, hasOwnColors } from '@/lib/shape-colors';
 import { categoryIconUrl } from '@/lib/category-icons';
 import { DEFAULT_PRICE_UNIT, PRICE_UNIT_PRESETS, PRICE_UNIT_MAX, priceUnitLabel } from '@/lib/price-unit';
 import { QUANTITY_LABEL_MAX, QUANTITY_UNIT_MAX } from '@/lib/quantity-field';
@@ -35,6 +36,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
   const [sizes, setSizes] = useState<Size[]>([]);
   const [columns, setColumns] = useState<PriceColumn[]>([]);
   const [prices, setPrices] = useState<Price[]>([]);
+  const [colorPhotos, setColorPhotos] = useState<Record<string, string>>({});
   const [priceUnit, setPriceUnit] = useState<string>(DEFAULT_PRICE_UNIT);
   const [customUnit, setCustomUnit] = useState('');
   // Whether the free-text box is open. Derived state was wrong here: picking
@@ -89,11 +91,13 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         setShapes(data.shapes || []);
         setSizes(data.sizes || []);
         setColumns(data.columns || []);
+        setColorPhotos(data.colorPhotos || {});
         setPrices((data.prices || []).map((p: any) => ({ ...p, priceInr: p.priceInr === null ? null : Number(p.priceInr), priceRmb: p.priceRmb === null || p.priceRmb === undefined ? null : Number(p.priceRmb) })));
         setCurrency(data.currency === 'RMB' ? 'RMB' : 'INR');
         setFormula(data.formula || null);
         if (data.multiplier) { setMultiplier(Number(data.multiplier)); setMultInput(String(data.multiplier)); }
-        setActiveShapeId(data.shapes?.[0]?.id ?? null);
+        // Coloured CZ opens on the shape that has prices (Rose Cut).
+        setActiveShapeId((hasOwnColors(categoryId) && data.shapes?.find((s: Shape) => (data.prices || []).some((p: any) => p.shapeId === s.id))?.id) || (data.shapes?.[0]?.id ?? null));
         const q = { label: data.quantityField?.label || '', defaultQty: data.quantityField?.defaultQty ? String(data.quantityField.defaultQty) : '', unit: data.quantityField?.unit || '', weightUnit: data.quantityField?.weightUnit === 'ct' ? 'ct' : 'g' };
         setQtyLabel(q.label);
         setDefaultQty(q.defaultQty);
@@ -231,12 +235,14 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
 
   // The search narrows what is shown; prices are still saved per real cell.
   const columnTokens = searchTokens(columnQuery);
+  // CZ Rose Cut has its own price groups; the other CZ shapes have theirs.
+  const shapeColumns = categoryId && activeShapeId ? columns.filter((c) => columnFitsShape(categoryId, activeShapeId, c.colors)) : columns;
   const shownColumns = columnTokens.length
-    ? columns.filter((c) => columnTokens.some((t) => {
+    ? shapeColumns.filter((c) => columnTokens.some((t) => {
         const w = t.toLowerCase().replace(/#/g, '');
         return w !== '' && [c.label, ...c.colors].some((n) => n.toLowerCase().replace(/#/g, '').includes(w));
       }))
-    : columns;
+    : shapeColumns;
   const shownSizes = sizeQuery.trim() ? activeSizes.filter((s) => sizeMatches(s.sizeMm, sizeQuery)) : activeSizes;
 
   function priceAt(shapeSizeId: number, groupId: number): number | null {
@@ -375,7 +381,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
     for (const shape of shapes) {
       const shapeSizes = sizes.filter((s) => s.shapeId === shape.id);
       for (const size of shapeSizes) {
-        for (const column of columns) {
+        for (const column of columns.filter((c) => !categoryId || columnFitsShape(categoryId, shape.id, c.colors))) {
           const price = priceAt(size.id, column.groupId);
           if (price === null) continue;
           // One row per colour the column covers. A column covering every
@@ -615,7 +621,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
           </div>)}
 
           <div className="price-filter" role="search" aria-label="Find in price list">
-            {columns.length > 1 && <label>
+            {shapeColumns.length > 1 && <label>
               <span>Colour / column</span>
               <input type="search" value={columnQuery} onChange={(e) => setColumnQuery(e.target.value)} placeholder="142, Black, Spinel…" autoComplete="off" />
             </label>}
@@ -626,9 +632,9 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             {(columnQuery || sizeQuery) && <button type="button" className="btn-link" onClick={() => { setColumnQuery(''); setSizeQuery(''); }}>Clear</button>}
           </div>
 
-          {columns.length > 1 && (
+          {shapeColumns.length > 1 && (
             <p className="pricing-scroll-hint" style={{ fontSize: 11, color: 'var(--text-dim)', marginBottom: 6 }}>
-              &#8592; Swipe to see all {columns.length} price columns &#8594;
+              &#8592; Swipe to see all {shapeColumns.length} price columns &#8594;
             </p>
           )}
           <div style={{ overflowX: 'auto' }}>
@@ -693,6 +699,23 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
               </tbody>
             </table>
           </div>
+          {categoryId && activeShapeId && shapeGroupOf(categoryId, activeShapeId) === 'rose-cut' && (
+            <section className="price-stones" aria-label="Colours in each price column">
+              {shownColumns.map((c) => (
+                <div key={c.groupId}>
+                  <h3>{c.label}</h3>
+                  <ul>
+                    {c.colors.map((name) => (
+                      <li key={name}>
+                        {colorPhotos[name] ? <img src={colorPhotos[name]} alt="" width={44} height={44} loading="lazy" /> : <span className="price-stones-none" />}
+                        <span>{name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          )}
         </>
       )}
       {isCustomer && custDirty && !gSeries && (

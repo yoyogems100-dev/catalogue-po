@@ -6,6 +6,7 @@ import { priceUnitLabel } from '../price-unit';
 import { printDate } from '../price-list-options';
 import { PageWatermark } from './PageWatermark';
 import { PAIRS_FROM_ROWS, splitByColour } from './split-by-colour';
+import { packStones, STONE_CELL, STONES_PER_ROW, type PriceListColorStones } from './pack-stones';
 
 export type PriceListGroup = { id: number; name: string; colors?: string[] };
 export type PriceListRow = { sizeMm: string; prices: Record<number, number | null> }; // groupId -> INR price
@@ -36,6 +37,8 @@ export type PriceListData = {
   date?: string | null;
   /** Printed as a last page of reference photos. */
   colorChart?: PriceListColorChart | null;
+  /** Printed under the table, in place of the list of colour names. */
+  colorStones?: PriceListColorStones | null;
 };
 
 // Helvetica has no Rupee sign (U+20B9), so the sign alone is set in Geist --
@@ -94,6 +97,12 @@ const styles = StyleSheet.create({
   chartCell: { width: '12.5%', alignItems: 'center', marginBottom: 10 },
   chartStone: { width: 88, height: 88, borderRadius: 44 },
   chartCode: { fontSize: 8.5, color: '#12233F', fontFamily: 'Helvetica-Bold', marginTop: 2 },
+  stoneRow: { flexDirection: 'row', marginBottom: 4 },
+  stoneGroupName: { fontSize: 7.5, color: '#9C7A25', fontFamily: 'Helvetica-Bold', borderBottomWidth: 0.8, borderBottomColor: '#d8cfb7', borderBottomStyle: 'solid', paddingBottom: 2, marginBottom: 4, marginRight: 6 },
+  stoneCell: { alignItems: 'center', marginBottom: 2 },
+  stoneImage: { width: 42, height: 42, borderRadius: 21 },
+  stoneCode: { fontSize: 7.5, color: '#12233F', fontFamily: 'Helvetica-Bold', marginTop: 2 },
+  stoneName: { fontSize: 6.2, color: '#3A3F44', textAlign: 'center', marginTop: 1 },
   statement: { position: 'absolute', bottom: 9, left: 32, right: 32, fontSize: 6.5, color: '#756e5c', textAlign: 'center' },
   footer: {
     position: 'absolute', bottom: 20, left: 32, right: 32, fontSize: 7.5, color: '#756e5c',
@@ -164,6 +173,36 @@ function PageFooter({ data }: { data: PriceListData }) {
   );
 }
 
+function ColorStones({ groups }: { groups: PriceListColorStones }) {
+  return (
+    <View>
+      <Text style={styles.shapeHeading}>Colours by price group</Text>
+      {packStones(groups).map((row) => (
+        <View key={row[0].name} style={styles.stoneRow} wrap={false}>
+          {row.map((g) => (
+            <View key={g.name} style={{ width: STONE_CELL * Math.min(g.stones.length, STONES_PER_ROW) }}>
+              <Text style={styles.stoneGroupName}>{g.name}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {g.stones.map((s) => {
+                  // "F-01 China Red" prints as its code over its name.
+                  const [, code, name] = s.color.match(/^([A-Z]-\d+)\s+(.+)$/) || [null, s.color, ''];
+                  return (
+                    <View key={s.color} style={[styles.stoneCell, { width: STONE_CELL }]}>
+                      {s.image ? <Image src={s.image} style={styles.stoneImage} /> : <View style={styles.stoneImage} />}
+                      <Text style={styles.stoneCode}>{code}</Text>
+                      <Text style={[styles.stoneName, { width: STONE_CELL - 4 }]}>{name}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function ColorChartPage({ data, chart }: { data: PriceListData; chart: PriceListColorChart }) {
   return (
     <Page size="A4" orientation="landscape" style={styles.page}>
@@ -225,7 +264,7 @@ export function PriceListPdfPage({ data: list }: { data: PriceListData }) {
           </View>
         </View>
 
-        {data.groups.some((g) => (g.colors?.length || 0) > 0) && <View style={styles.colorLegend} wrap={false}>
+        {!data.colorStones && data.groups.some((g) => (g.colors?.length || 0) > 0) && <View style={styles.colorLegend} wrap={false}>
           <Text style={styles.colorLegendTitle}>CURRENTLY AVAILABLE COLORS ({data.groups.reduce((count, group) => count + (group.colors?.length || 0), 0)})</Text>
           <View style={styles.colorLegendGrid}>
             {data.groups.filter((group) => (group.colors?.length || 0) > 0).map((group) => (
@@ -305,6 +344,8 @@ export function PriceListPdfPage({ data: list }: { data: PriceListData }) {
             </View>
           ))
         )}
+
+        {data.colorStones ? <ColorStones groups={data.colorStones} /> : null}
 
         <PageFooter data={data} />
       </Page>

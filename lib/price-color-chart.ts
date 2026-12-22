@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { textWatermarkSvg, WATERMARK_TEXT } from '@/lib/watermark-render';
+import { publicThumbDataUrl } from '@/lib/pdf/image-data-url';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import type { PriceListColorChart } from '@/lib/pdf/PriceListPdfDocument';
 
@@ -55,6 +56,16 @@ function stoneDataUrl(storagePath: string): Promise<string | null> {
     hit.then((url) => { if (!url) cache.delete(storagePath); });
   }
   return hit;
+}
+
+/** One stone photo from public/ (already cut out on its own), with the same mark across it. */
+export async function stoneTile(source: string | null | undefined): Promise<string | null> {
+  const plain = await publicThumbDataUrl(source, TILE_PX);
+  if (!plain) return null;
+  const mark = await sharp(await stoneMark()).resize({ width: 300, height: 300, fit: 'inside' }).png().toBuffer();
+  const jpg = await sharp(Buffer.from(plain.slice(plain.indexOf(',') + 1), 'base64')).resize(TILE_PX, TILE_PX)
+    .composite([{ input: mark, gravity: 'centre' }]).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer();
+  return `data:image/jpeg;base64,${jpg.toString('base64')}`;
 }
 
 /**

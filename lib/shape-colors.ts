@@ -18,6 +18,11 @@ export function colorFitsShape(categoryId: number, shapeId: number, colorName: s
   return !rule || (shapeId === rule.shapeId) === rule.code.test(colorName);
 }
 
+/** Whether a price column covers any colour this shape comes in; always true without a rule. */
+export function columnFitsShape(categoryId: number, shapeId: number, columnColors: string[]): boolean {
+  return !hasOwnColors(categoryId) || columnColors.some((name) => colorFitsShape(categoryId, shapeId, name));
+}
+
 /** The rule as a size -> colours map for the pickers; null when the category has none. */
 export function ownColorsBySize(categoryId: number, sizes: { id: number; shapeId: number }[], colors: { id: number; name: string }[]): AllowedColors {
   const rule = OWN_COLORS[categoryId];

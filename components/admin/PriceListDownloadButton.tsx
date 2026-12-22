@@ -43,9 +43,9 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [currency, setCurrency] = useState<'INR' | 'RMB'>('INR');
-  // Excellent is two separate lists: Fancy shapes or Regular.
+  // Excellent and Coloured CZ are two separate lists each.
   const groups = shapeGroupsFor(categoryId);
-  const [group, setGroup] = useState<ShapeGroup>('fancy');
+  const [group, setGroup] = useState<ShapeGroup>(groups[0] ?? 'fancy');
   const inRmb = rmbAvailable && currency === 'RMB';
   // Prices print rounded UP (21.25 → 21.3); rupees only.
   const [rounding, setRounding] = useState<PriceRounding>('exact');
@@ -77,7 +77,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
       setDate(current?.date || todayIso());
       setSave(true);
       setCurrency('INR');
-      setGroup(defaultGroup || 'fancy');
+      setGroup(defaultGroup || groups[0] || 'fancy');
       setRounding(roundByDefault ? 'tenth' : 'exact');
       dialogRef.current?.showModal();
     } catch {
@@ -218,7 +218,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
           {name.trim() !== '' && !inRmb && (
             <label className="price-list-save">
               <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
-              <span>Save {groups.length ? 'all Excellent' : 'these'} prices as <b>{name.trim()}</b>’s prices, so they open next time</span>
+              <span>Save {groups.length ? 'both lists’' : 'these'} prices as <b>{name.trim()}</b>’s prices, so they open next time</span>
             </label>
           )}
           {error && <p className="price-list-error" role="alert">{error}</p>}

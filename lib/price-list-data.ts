@@ -3,11 +3,12 @@ import { getSettings } from '@/lib/settings';
 import { getPdfLogoDataUrl } from '@/lib/pdf/brand';
 import { priceColumns, groupsInScope, showShapeHeadings, withoutCategoryPrefix } from '@/lib/price-columns';
 import { customerListEntries } from '@/lib/customer-prices';
-import { loadColorChart } from '@/lib/price-color-chart';
+import { loadColorChart, stoneTile } from '@/lib/price-color-chart';
 import { publicThumbDataUrl } from '@/lib/pdf/image-data-url';
 import { compareSizes } from '@/lib/price-filter';
 import type { PriceListData, PriceListShapeSection } from '@/lib/pdf/PriceListPdfDocument';
 import { SHAPE_GROUP_LABEL, shapeGroupOf, type ShapeGroup } from '@/lib/shape-groups';
+import { columnFitsShape, hasOwnColors } from '@/lib/shape-colors';
 import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
 
 /** Categories whose price list shows each shape's photo beside its table: Moissanite, Excellent. */
@@ -29,7 +30,7 @@ export async function loadStandardPriceList(
     supabaseAdmin.from('category_shapes').select('shape_id, ref_photo_url, shapes(id, name, ref_photo_url)').eq('category_id', categoryId),
     supabaseAdmin.from('color_price_groups').select('id, name, is_catch_all, category_id').order('sort_order'),
     supabaseAdmin.from('shape_size_prices').select('shape_id, shape_size_id, price_group_id, price_inr, price_rmb').eq('category_id', categoryId),
-    supabaseAdmin.from('category_colors').select('color_id, colors(name)').eq('category_id', categoryId),
+    supabaseAdmin.from('category_colors').select('color_id, colors(name, ref_photo_url)').eq('category_id', categoryId),
     supabaseAdmin.from('color_price_group_members').select('group_id, color_id'),
     getSettings()
   ]);
@@ -73,7 +74,9 @@ export async function loadStandardPriceList(
   const pricedGroupIds = new Set([...priceLookup.keys()].map((k) => Number(k.split(':')[1])));
   const groupsFormatted = columns
     .map((c) => ({ id: c.groupId, name: withoutCategoryPrefix(c.label, category.name), colors: c.colors }))
-    .filter((g) => pricedGroupIds.has(g.id));
+    .filter((g) => pricedGroupIds.has(g.id))
+    // CZ Rose Cut's columns don't belong on the other CZ shapes' list, or theirs on its.
+    .filter((g) => !opts.group || shapeIds.some((id: number) => columnFitsShape(categoryId, id, g.colors)));
 
   // Only priced sizes are listed, and only shapes that have one get a
   // section -- a row of dashes, or a whole empty table, says nothing.
@@ -98,6 +101,12 @@ export async function loadStandardPriceList(
     withPhotos ? { ...section, image: await publicThumbDataUrl(photo) } : section
   )));
 
+  // Rose Cut: every colour's own stone, under its price group.
+  const photoOf = new Map((categoryColors || []).map((row: any) => { const c = Array.isArray(row.colors) ? row.colors[0] : row.colors; return [c?.name, c?.ref_photo_url]; }));
+  const colorStones = hasOwnColors(categoryId) && opts.group === 'rose-cut' && sections.length
+    ? await Promise.all(groupsFormatted.map(async (g) => ({ name: g.name, stones: await Promise.all(g.colors.map(async (color) => ({ color, image: await stoneTile(photoOf.get(color)) }))) })))
+    : null;
+
   return {
     data: {
       categoryName: opts.group ? `${category.name} · ${SHAPE_GROUP_LABEL[opts.group]}` : category.name,
@@ -114,6 +123,7 @@ export async function loadStandardPriceList(
       contactLocation: settings.location || null,
       customerName: opts.customerName || null,
       date: opts.date || null,
+      colorStones,
       colorChart: sections.length ? await loadColorChart(categoryId) : null
     }
   };
