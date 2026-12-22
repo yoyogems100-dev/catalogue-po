@@ -4601,8 +4601,6 @@ tr.line-picked > td { background: #fdf6e3; }
 .price-formula .price-formula-line .price-formula-whole input { width: 18px !important; height: 18px; min-height: 0; padding: 0; }
 .price-formula-line label:has(select) { min-width: 0; max-width: 100%; }
 .price-formula .price-formula-line select { flex: 0 1 auto; width: auto; min-width: 0; min-height: 36px; padding-block: 5px; }
-.price-formula-try { margin: 4px 0 12px; }
-.price-formula .price-formula-try input { width: 78px !important; }
 .price-formula details { margin: 10px 0; }
 .price-formula summary { cursor: pointer; font-size: 14px; padding: 6px 0; }
 .price-formula-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin: 10px 0; }
