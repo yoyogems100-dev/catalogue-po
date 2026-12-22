@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { formatPrice } from '@/lib/price-currency';
-import { carryingCost, parseFormula, rupeePrice, type PriceFormula } from '@/lib/price-formula';
+import { parseFormula, type PriceFormula } from '@/lib/price-formula';
 
 const clean = (v: string) => v.replace(/[^\d.]/g, '');
 type Draft = { rate: string; profit: string; rows: [string, string][]; whole: boolean };
@@ -21,8 +20,6 @@ export default function PriceFormulaPanel({ formula, multiplier, onSave }: {
   onSave: (next: PriceFormula | null) => Promise<string | null>;
 }) {
   const [draft, setDraft] = useState<Draft | null>(formula ? toDraft(formula) : null);
-  const [tryCost, setTryCost] = useState('17');
-  const [trySize, setTrySize] = useState('15x20');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -47,9 +44,6 @@ export default function PriceFormulaPanel({ formula, multiplier, onSave }: {
     if (problem) { setError(problem); return; }
     setDraft(next ? toDraft(next) : null);
   }
-
-  const cost = Number(tryCost);
-  const carry = valid ? carryingCost(trySize, valid.carrying) : 0;
 
   return (
     <section className="price-formula" aria-label="Price calculation">
@@ -76,13 +70,6 @@ export default function PriceFormulaPanel({ formula, multiplier, onSave }: {
         </div>
         <button type="button" className="btn-link" onClick={() => edit({ rows: [...draft.rows, ['', '']] })} disabled={busy}>+ Add size</button>
       </details>
-
-      <div className="price-formula-line price-formula-try">
-        <span>Try it:</span>
-        <label><span>cost ¥</span><input inputMode="decimal" value={tryCost} onChange={(e) => setTryCost(clean(e.target.value))} /></label>
-        <label><span>size</span><input value={trySize} onChange={(e) => setTrySize(e.target.value)} /></label>
-        {valid && cost > 0 && <output>(({tryCost} × {valid.rate}) + {carry}) + {valid.profit}% = <strong>₹{formatPrice(rupeePrice(cost, trySize, valid, multiplier))}</strong></output>}
-      </div>
 
       <div className="price-formula-line">
         <button type="button" className="btn" disabled={busy || !valid || !changed} onClick={() => valid && save(valid)}>{busy ? 'Saving…' : 'Save and update prices'}</button>
