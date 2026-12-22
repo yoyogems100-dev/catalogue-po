@@ -94,7 +94,13 @@ export function resolveSizes<S extends QuickSize>(shapeSizes: S[], text: string)
   // "Sq 6mm" / "Cushion 8mm": a shape cut only square is listed as 6x6.
   if (want.length === 1) {
     const square = shapeSizes.filter((s) => { const d = sizeDims(s); return d.length > 1 && d.every((v) => Math.abs(v - want[0]) < EPS); });
-    if (square.length === 1) return { sizes: square };
+    // "9x9" and "9.0x9.0" are one size spelt twice.
+    if (square.length && new Set(square.map((s) => sizeDims(s).length)).size === 1) return { sizes: [square[0]] };
+  }
+  // ...and the other way: "10x10" is the 10 mm of a shape listed by one number, such as Round.
+  if (want.length === 2 && Math.abs(want[0] - want[1]) < EPS) {
+    const single = shapeSizes.find((s) => { const d = sizeDims(s); return d.length === 1 && Math.abs(d[0] - want[0]) < EPS; });
+    if (single) return { sizes: [single] };
   }
   // "19" with no 19 mm stone is 1.9 mm, written without its point.
   if (/^\d{2,3}$/.test(t)) {
