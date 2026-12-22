@@ -111,6 +111,7 @@ export const WORKSPACES: Workspace[] = [
         links: [
           { href: '/admin/customers', label: 'Customers', detail: 'Buyer accounts, their orders, usual picks and colour buttons.' },
           { href: '/admin/suppliers', label: 'Suppliers', detail: 'Supplier contacts and what they supply.' },
+          { href: '/admin/bills', label: 'GST bills', detail: 'Make tax invoices: pick the customer, type the bill amount, the quantity is worked out. PDF in the bill book layout.' },
           { href: '/admin/tally', label: 'Tally accounts', detail: 'Ask your Tally data: what each customer buys, who owes you, past orders, stock. Has its own password.' }
         ]
       },

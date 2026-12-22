@@ -13,8 +13,9 @@ import sharp, { type OverlayOptions, type Sharp } from 'sharp';
  *
  * The style is the usual one on gemstone supplier photos: small, thin
  * lettering at 45 degrees, repeated in an even grid over the whole picture.
- * Each letter is a faint white fill with a hair-thin grey edge, so it reads
- * on a white background and on a dark stone alike without hiding the cut.
+ * Each letter is one light, solid grey -- no outline (the owner found the
+ * earlier white-with-grey-edge letters looked hollow, 2026-12-18) -- so it
+ * stays quiet on the background and never hides the cut.
  */
 
 export const WATERMARK_TEXT = 'YOYO GEMS';
@@ -25,9 +26,9 @@ const FONT_SIZE = 0.043;
 const SPACING = 0.3125;
 /** Rising left to right. */
 const ANGLE = -45;
-const FILL_OPACITY = 0.15;
-const EDGE_OPACITY = 0.07;
-/** Edge width, as a share of the letter size. */
+const FILL = '#6b7178';
+const FILL_OPACITY = 0.07;
+/** Edge width, as a share of the letter size; drawn only when an edge opacity is given. */
 const EDGE = 0.045;
 
 /*
@@ -51,10 +52,12 @@ function font() {
 /**
  * One repeat of the mark, unrotated, as an SVG string.
  * @param fontSize the em size in pixels.
- * @param fillOpacity how strong the white lettering is.
+ * @param fillOpacity how strong the lettering is.
+ * @param fill the letter colour; the photo mark is a solid light grey.
+ * @param edgeOpacity a thin dark outline round each letter; 0 (the photo mark) draws none.
  * @returns null when the text has no drawable glyphs.
  */
-export function textWatermarkSvg(text: string, fontSize: number, fillOpacity = FILL_OPACITY): string | null {
+export function textWatermarkSvg(text: string, fontSize: number, fillOpacity = FILL_OPACITY, fill = FILL, edgeOpacity = 0): string | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
   const f = font();
@@ -78,7 +81,9 @@ export function textWatermarkSvg(text: string, fontSize: number, fillOpacity = F
   // run so its ink sits inside the padded box.
   const transform = `translate(${pad - minX * scale} ${pad + maxY * scale}) scale(${scale} ${-scale})`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`
-    + `<path transform="${transform}" d="${d}" fill="#ffffff" fill-opacity="${fillOpacity}" stroke="#000000" stroke-opacity="${EDGE_OPACITY}" stroke-width="${edge / scale}" stroke-linejoin="round" paint-order="stroke"/></svg>`;
+    + `<path transform="${transform}" d="${d}" fill="${fill}" fill-opacity="${fillOpacity}"`
+    + (edgeOpacity > 0 ? ` stroke="#000000" stroke-opacity="${edgeOpacity}" stroke-width="${edge / scale}" stroke-linejoin="round" paint-order="stroke"` : '')
+    + '/></svg>';
 }
 
 /** Centres of the repeats: a square grid, turned with the text, centred on the photo. */

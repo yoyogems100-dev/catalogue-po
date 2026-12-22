@@ -1,6 +1,7 @@
 'use client';
 import OrderPhotosEditor from '@/components/admin/OrderPhotosEditor';
 import LineFulfilment from '@/components/admin/LineFulfilment';
+import DispatchSummaryDialog, { type DispatchSource } from '@/components/admin/DispatchSummaryDialog';
 import { LINE_STATUSES, LINE_STATUS_LABEL, type LineStatus } from '@/lib/line-fulfilment';
 import PdfPreviewDialog, { PdfPreviewLink, fetchPdf, saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 import PdfAudienceDialog from '@/components/admin/PdfAudienceDialog';
@@ -44,6 +45,8 @@ type Item = {
   sentQty?: number;
   needsCheck?: boolean;
   lineStatus?: LineStatus | null;
+  /** China orders this line is linked to (read-only). */
+  china?: DispatchSource[];
   /** False until the delivery-tracking columns exist in the database. */
   tracked?: boolean;
   note?: string | null;
@@ -171,6 +174,7 @@ export default function OrderAdminClient({
   const [internalOnly, setInternalOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
+  const [dispatchOpen, setDispatchOpen] = useState(false);
   const [justUpdated, setJustUpdated] = useState(false);
 
   const [editingRowIds, setEditingRowIds] = useState<Set<number>>(new Set());
@@ -850,6 +854,21 @@ export default function OrderAdminClient({
         </div>
       </div>
       <PdfPreviewDialog file={pdfPreview} onClose={closePdfPreview} onDownload={previewIsOrder ? (name) => { setChosenPdfName(name); setAskAudience(true); } : undefined} />
+      <DispatchSummaryDialog
+        open={dispatchOpen}
+        orderId={orderId}
+        onClose={() => setDispatchOpen(false)}
+        lines={items.filter((i) => i.quantity > 0 && i.requestType !== 'Request Quotation').map((i) => ({
+          id: i.id,
+          label: [i.colorName !== '—' ? i.colorName : null, [i.shapeName !== '—' ? i.shapeName : null, i.sizeMm !== '—' ? i.sizeMm : null].filter(Boolean).join(' '), i.categoryName].filter(Boolean).join(' · '),
+          colorHex: i.colorId ? i.colorHex : null,
+          quantity: i.quantity,
+          unit: i.qtyUnit,
+          sent: i.sentQty || 0,
+          status: i.lineStatus || 'placed',
+          china: i.china || []
+        }))}
+      />
       <PdfAudienceDialog
         open={askAudience}
         orderId={orderId}
@@ -1049,6 +1068,9 @@ export default function OrderAdminClient({
                     </button>
                   ) : null;
                 })()}
+                <button type="button" className="line-status-count line-status--view" onClick={() => setDispatchOpen(true)}>
+                  📦 Dispatch view
+                </button>
               </div>
             )}
             <div className="line-bulk-pick">

@@ -92,9 +92,10 @@ const SHAPE_ALIASES: Record<string, string | string[]> = {
   marquis: 'marquise', marquees: 'marquise', mq: 'marquise',
   rd: 'round', rnd: 'round',
   princes: 'princess', sq: ['square', 'sq princess'], square: ['sq princess'], sqr: ['square', 'sq princess'], cush: 'cushion', cushon: 'cushion',
-  hart: 'heart', ovel: 'oval', peer: 'pear',
   // The team's own short forms, as in Tally item names (owner, 2026-12-10).
   hs: 'heart', ps: 'pear', os: 'oval', ms: 'marquise', baget: 'baguette', tri: 'trillion',
+  hart: 'heart', ovel: 'oval', peer: 'pear', pan: 'pear', paan: 'pear',
+  'square princess': 'sq princess',
   emerald: 'emerald cut', emarald: 'emerald cut', radient: 'radiant', checkers: 'checker',
   cobochon: 'cabochon', cabachon: 'cabochon', cabochan: 'cabochon', cab: 'cabochon', cabs: 'cabochon',
 };
@@ -105,12 +106,21 @@ const CATEGORY_ALIASES: Record<string, string> = { swiss: 'swiz', crush: 'crushe
 // Filler that is never worth keeping as a note.
 const NOTE_STOPWORDS = new Set(['pcs', 'pc', 'pieces', 'piece', 'nos', 'no', 'each', 'mm', 'size', 'sizes', 'qty', 'quantity', 'x', 'and', 'of', 'the', 'in', 'colour', 'color', 'shape', 'stone', 'stones', 'item', 'sr', 'pls', 'please', 'need', 'required', 'want', 'order', 'total', 'also', '-', 'ct']);
 
-const words = (s: string) => s.toLowerCase().replace(/#/g, ' ').replace(/[^a-z0-9.]+/g, ' ').trim().split(/\s+/).filter(Boolean)
+// "Ruby3#" is "Ruby #3": a word run straight into a number is two words
+// ("G01" is "G 01"), but a letter between numbers stays: "5x7" is a size.
+// A dot is a decimal point only between digits ("g.white" is "g white"), and a
+// quality run into a word is two words ("7awhite" is "7a white").
+const words = (s: string) => s.toLowerCase().replace(/(?<!\d)\.|\.(?!\d)/g, ' ').replace(/(?<![0-9a-z])([1-9]a\+?)(?=[a-z]{3,})/g, '$1 ')
+  .replace(/(?<![0-9.])([a-z]+)(?=\d)/g, '$1 ').replace(/#/g, ' ').replace(/[^a-z0-9.]+/g, ' ').trim().split(/\s+/).filter(Boolean)
   .map((w) => w.replace(/^\.+|\.+$/g, '')).filter(Boolean);
 const keyOf = (tokens: string[]) => [...tokens].sort().join(' ');
 const isNumeric = (t: string) => /^\d/.test(t);
 
-type Dict = { colors: Map<string, number[]>; shapes: Map<string, number[]>; categoryWords: Map<string, number[]>; maxLen: number; wordAlias: Map<string, string> };
+type Dict = { colors: Map<string, number[]>; shapes: Map<string, number[]>; categoryWords: Map<string, number[]>; maxLen: number; wordAlias: Map<string, string>; categoryColors: Map<number, number[]>;
+  /** Names with their spaces taken out: "gwhite", "sqprincess", "sugar loaf" -> "sugarloaf". */
+  flatColors: Map<string, number[]>; flatShapes: Map<string, number[]>;
+  /** A colour's number with only some of its words: "nano 114", "g 1" (for "G-01 D-China Red"). Tried after exact names. */
+  partColors: Map<string, number[]>; colorWords: Map<number, string[]> };
 
 const dictCache = new WeakMap<CatalogueMap, Dict>();
 const GRADE_TOKEN = /^(?:[1-9]a\+?|a{2,4})$/;
@@ -124,6 +134,10 @@ function dictFor(map: CatalogueMap): Dict {
   };
   const colors = new Map<string, number[]>();
   const shapes = new Map<string, number[]>();
+  const flatColors = new Map<string, number[]>();
+  const flatShapes = new Map<string, number[]>();
+  const partColors = new Map<string, number[]>();
+  const colorWords = new Map<number, string[]>();
   const categoryWords = new Map<string, number[]>();
   let maxLen = 1;
   for (const c of map.colors) {
@@ -131,6 +145,23 @@ function dictFor(map: CatalogueMap): Dict {
     if (!t.length) continue;
     maxLen = Math.max(maxLen, t.length);
     add(colors, keyOf(t), c.id);
+    add(flatColors, t.join(''), c.id);
+    colorWords.set(c.id, t);
+    // Its number with any of its other words: "Blue Nano #114" is also "nano 114";
+    // a code in front ("G-01 D-China Red") is also "g 01" and "g 1".
+    const n = t.findIndex((w) => /^\d+$/.test(w));
+    if (n >= 0) {
+      // The word the number belongs to ("nano" in "Nano #114", "g" in "G-01")
+      // always comes with it, so "white 40" is not the G-40 White D.
+      const anchor = t[n > 0 ? n - 1 : n + 1];
+      const others = t.filter((_, i) => i !== n).slice(0, 6);
+      const nums = [...new Set([t[n], String(Number(t[n]))])];
+      for (let mask = 1; mask < 1 << others.length; mask++) {
+        const pick = others.filter((_, i) => mask & (1 << i));
+        if (anchor === undefined || !pick.includes(anchor)) continue;
+        for (const num of nums) add(partColors, keyOf([...pick, num]), c.id);
+      }
+    }
   }
   const shapeByName = new Map<string, number[]>();
   for (const s of map.shapes) {
@@ -138,11 +169,12 @@ function dictFor(map: CatalogueMap): Dict {
     if (!t.length) continue;
     maxLen = Math.max(maxLen, t.length);
     add(shapes, keyOf(t), s.id);
+    add(flatShapes, t.join(''), s.id);
     const name = t.join(' ');
     shapeByName.set(name, [...(shapeByName.get(name) || []), s.id]);
     // "Emerald Cut" is often just "emerald"; "Oval Cabochon (Pota)" just "oval cabochon".
     const short = t.filter((w) => w !== 'cut' && w !== 'shape' && !/^\(/.test(w));
-    if (short.length && short.length < t.length) add(shapes, keyOf(short), s.id);
+    if (short.length && short.length < t.length) { add(shapes, keyOf(short), s.id); add(flatShapes, short.join(''), s.id); }
   }
   // A word that is itself a shape's name keeps meaning that shape.
   const realNames = new Set(shapes.keys());
@@ -150,19 +182,23 @@ function dictFor(map: CatalogueMap): Dict {
   for (const [alias, target] of Object.entries(SHAPE_ALIASES)) {
     const targets = Array.isArray(target) ? target : [target];
     const ids = targets.map((t) => shapeByName.get(t)).find(Boolean);
-    if (ids && !realNames.has(keyOf(words(alias)))) ids.forEach((id) => add(shapes, keyOf(words(alias)), id));
+    if (ids && !realNames.has(keyOf(words(alias)))) ids.forEach((id) => { add(shapes, keyOf(words(alias)), id); add(flatShapes, words(alias).join(''), id); });
     // A one-word spelling stands in inside longer names: "octo step cut" is the Octagon Step Cut.
     if (targets.length === 1 && !targets[0].includes(' ')) wordAlias.set(alias, targets[0]);
   }
   for (const cat of map.categories) {
     // "4A" in "4A Quality CZ" names that stone as well as a quality.
-    for (const w of words(cat.name)) if (!CATEGORY_STOPWORDS.has(w) && (!isNumeric(w) || GRADE_TOKEN.test(w))) add(categoryWords, w, cat.id);
+    const named = words(cat.name).filter((w) => !CATEGORY_STOPWORDS.has(w) && (!isNumeric(w) || GRADE_TOKEN.test(w)));
+    for (const w of named) add(categoryWords, w, cat.id);
+    // "colouredcz", "rubycorundum": the stone's words typed as one.
+    if (named.length > 1) add(categoryWords, named.join(''), cat.id);
   }
   for (const [alias, target] of Object.entries(CATEGORY_ALIASES)) {
     const ids = categoryWords.get(target);
     if (ids) ids.forEach((id) => add(categoryWords, alias, id));
   }
-  const dict = { colors, shapes, categoryWords, maxLen: Math.min(maxLen, 6), wordAlias };
+  const categoryColors = new Map(map.categories.map((c) => [c.id, c.colorIds] as [number, number[]]));
+  const dict = { colors, shapes, categoryWords, maxLen: Math.min(maxLen, 6), wordAlias, categoryColors, flatColors, flatShapes, partColors, colorWords };
   dictCache.set(map, dict);
   return dict;
 }
@@ -204,6 +240,9 @@ function readSegment(text: string, dict: Dict): Segment {
   const tokens = words(normalizeLine(text));
   const seg: Segment = { colorIds: [], shapeIds: [], categoryIds: null, grade: null, sizes: [], qty: null, rest: [], lead: [] };
   const used = new Array(tokens.length).fill(false);
+  // Stones named inside a colour's words: "Ruby #3" is the Ruby (Corundum) #3,
+  // not the Coloured CZ one, unless the line names a stone of its own.
+  let colourStones: number[] = [];
   // Longest run of words naming a colour or a shape, in any word order
   // ("checker round" is the Round Checker; "nano blue 114" is Blue Nano #114).
   for (let i = 0; i < tokens.length; i++) {
@@ -214,10 +253,21 @@ function readSegment(text: string, dict: Dict): Segment {
       const k = keyOf(run);
       const plural = len === 1 && run[0].length > 3 && run[0].endsWith('s') ? run[0].slice(0, -1) : null;
       const spelled = len > 1 ? keyOf(run.map((t) => dict.wordAlias.get(t) || t)) : k;
-      const colorHit = dict.colors.get(k);
-      const shapeHit = dict.shapes.get(k) || (plural ? dict.shapes.get(plural) : undefined) || (spelled !== k ? dict.shapes.get(spelled) : undefined);
+      // Spaces never matter: "G white" / "Gwhite", "sq princess" / "sqprincess".
+      const flat = run.join('');
+      const colorHit = dict.colors.get(k) || dict.flatColors.get(flat) || (len > 1 && run.some(isNumeric) ? dict.partColors.get(k) : undefined);
+      const shapeHit = dict.shapes.get(k) || (plural ? dict.shapes.get(plural) : undefined) || (spelled !== k ? dict.shapes.get(spelled) : undefined)
+        || dict.flatShapes.get(flat) || (plural ? dict.flatShapes.get(plural) : undefined);
       if (!colorHit && !shapeHit) continue;
       if (colorHit) colorHit.forEach((id) => { if (!seg.colorIds.includes(id)) seg.colorIds.push(id); });
+      if (colorHit) {
+        // The colour's own words, so "Rubyred" names the ruby stone as "ruby red" does.
+        const named = [...new Set([...run, ...colorHit.flatMap((id) => dict.colorWords.get(id) || [])])];
+        for (const t of named) {
+          const stones = (dict.categoryWords.get(t) || []).filter((cid) => colorHit.some((id) => dict.categoryColors.get(cid)?.includes(id)));
+          stones.forEach((cid) => { if (!colourStones.includes(cid)) colourStones.push(cid); });
+        }
+      }
       if (shapeHit) shapeHit.forEach((id) => { if (!seg.shapeIds.includes(id)) seg.shapeIds.push(id); });
       for (let j = 0; j < len; j++) used[i + j] = true;
       break;
@@ -246,7 +296,7 @@ function readSegment(text: string, dict: Dict): Segment {
     // "coloured cz" -> the categories named by both words, else by either.
     const both = catHits.reduce((acc, ids) => acc.filter((id) => ids.includes(id)));
     seg.categoryIds = both.length ? both : [...new Set(catHits.flat())];
-  }
+  } else if (colourStones.length) seg.categoryIds = colourStones;
   seg.ints = ints;
   seg.decimals = decimals;
   return seg;
@@ -401,8 +451,16 @@ export function parsePastedList(text: string, map: CatalogueMap): PasteParse {
       const shapes = columns ? [] : namesStartingWith(map.shapes, itemLead);
       if (colours.length) seg.colorIds = colours;
       if (shapes.length && !seg.shapeIds.length) seg.shapeIds = shapes;
-      if (!colours.length && !shapes.length) unknown = itemLead.join(' ');
-      if (!colours.length) dropColour = true;
+      // A word that is part of a shape's name ("square princess") is not an
+      // unknown item: the colour from above still holds.
+      if (!colours.length && !shapes.length) {
+        unknown = itemLead.join(' ');
+        // An unknown word where the shape goes ("Pan 3x4" under "Ruby #3" and
+        // "Octo 5x7") stands for a shape: keep the colour, not the shape above.
+        // Beside a known shape it is the item, i.e. the colour.
+        if (!columns && !seg.shapeIds.length && ctx.colorIds.length) dropShape = true;
+        else dropColour = true;
+      }
     }
     if (!seg.shapeIds.length && shapeLead.length) {
       const shapes = namesStartingWith(map.shapes, shapeLead);
@@ -588,6 +646,11 @@ export function resolveRow(row: PasteRow, pick: PastePick, map: CatalogueMap, ct
       const fit = shapesHere.filter((id) => 'sizes' in resolveSizes(quick(map, cat!, id), h.sizeText!));
       if (fit.length === 1) out.shapeId = fit[0];
     } else if (!shapesHere.length && cat.shapeIds.length === 1) out.shapeId = cat.shapeIds[0];
+    else if (!shapesHere.length && !h.unknown && h.sizeText && /^\d+(?:\.\d+)?$/.test(h.sizeText)) {
+      // "1.10 20000" with no shape written: one number is a round size.
+      const round = cat.shapeIds.find((id) => map.shapes.find((s) => s.id === id)?.name.trim().toLowerCase() === 'round');
+      if (round && 'sizes' in resolveSizes(quick(map, cat, round), h.sizeText)) out.shapeId = round;
+    }
     if (!out.shapeId) {
       out.missing.push('shape');
       out.shapeChoices = shapesHere.length > 1 ? shapesHere : cat.shapeIds;

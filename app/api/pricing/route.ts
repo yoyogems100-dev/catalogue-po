@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthed } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { hasOwnColors } from '@/lib/shape-colors';
 import { priceColumns, groupsInScope, withoutCategoryPrefix } from '@/lib/price-columns';
 import { normalizePriceUnit, PRICE_UNIT_MAX } from '@/lib/price-unit';
 import { parseQuantityFields, quantityFieldFor, QUANTITY_FIELDS_SETTING_KEY } from '@/lib/quantity-field';
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
       .eq('category_id', categoryId),
     supabaseAdmin.from('color_price_groups').select('id, name, sort_order, is_catch_all, category_id').order('sort_order'),
     supabaseAdmin.from('shape_size_prices').select('shape_id, shape_size_id, price_group_id, price_inr, price_rmb').eq('category_id', categoryId),
-    supabaseAdmin.from('category_colors').select('color_id, colors(name)').eq('category_id', categoryId),
+    supabaseAdmin.from('category_colors').select('color_id, colors(name, ref_photo_url)').eq('category_id', categoryId),
     supabaseAdmin.from('color_price_group_members').select('group_id, color_id'),
     supabaseAdmin.from('categories').select('*').eq('id', categoryId).single(),
     supabaseAdmin.from('settings').select('value').eq('key', QUANTITY_FIELDS_SETTING_KEY).maybeSingle()
@@ -51,6 +52,10 @@ export async function GET(req: NextRequest) {
     sizes: sizesFormatted,
     columns: priceColumns(groupsInScope(groups || [], categoryId), colorsFormatted, groupMembers || [], categoryId)
       .map((c) => ({ ...c, label: withoutCategoryPrefix(c.label, (category as any)?.name) })),
+    // The stones shown under CZ Rose Cut's table, by colour name.
+    colorPhotos: hasOwnColors(categoryId)
+      ? Object.fromEntries((categoryColors || []).map((row: any) => (Array.isArray(row.colors) ? row.colors[0] : row.colors)).filter((c: any) => c?.name && c.ref_photo_url).map((c: any) => [c.name, c.ref_photo_url]))
+      : {},
     prices: (prices || []).map((p: any) => ({ shapeId: p.shape_id, shapeSizeId: p.shape_size_id, groupId: p.price_group_id, priceInr: p.price_inr, priceRmb: p.price_rmb })),
     // RMB categories are typed in RMB; rupees = RMB x multiplier, or the
     // category's own calculation when it has one.

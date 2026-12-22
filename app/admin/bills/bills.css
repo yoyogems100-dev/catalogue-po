@@ -1,0 +1,199 @@
+/* Admin > GST bills. Phone first: one column, two from 640px. */
+.bills { max-width: 980px; }
+.bills-tabs { display: flex; gap: 4px; overflow-x: auto; margin: 4px 0 14px; border-bottom: 1px solid var(--line); }
+.bills-tabs button {
+  background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 12px; font-size: 13.5px;
+  color: var(--charcoal); cursor: pointer; white-space: nowrap; font-family: inherit;
+}
+.bills-tabs button.on { border-bottom-color: var(--gold); color: var(--navy); font-weight: 600; }
+
+.bills-form { display: flex; flex-direction: column; gap: 12px; }
+.bills-card { padding: 14px; margin-bottom: 12px; }
+.bills-form .bills-card { margin-bottom: 0; }
+.bills-card h2 { font-size: 17px; margin: 0 0 10px; color: var(--navy); }
+.bills-card h3 { font-size: 14px; margin: 16px 0 8px; color: var(--navy); }
+
+.bills-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 640px) {
+  .bills-grid { grid-template-columns: 1fr 1fr; }
+  .bills-grid .span2 { grid-column: span 2; }
+}
+.bills-grid label, .bills-line label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--charcoal); min-width: 0; }
+.bills-grid small, .bills-line small { color: #7a7f86; font-size: 11.5px; }
+.bills-card input, .bills-card select, .bills-card textarea { width: 100%; min-width: 0; font-size: 15px; padding: 8px 10px; box-sizing: border-box; }
+.bills-card textarea { resize: vertical; font-family: inherit; }
+.bills-big { font-size: 20px !important; font-weight: 600; }
+.bills-auto { background: #fbf6e8 !important; border-color: var(--gold) !important; }
+
+.bills-picker { position: relative; margin-bottom: 10px; }
+.bills-picker-list {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); max-height: 320px; overflow-y: auto;
+  margin: 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(18, 35, 63, 0.12);
+}
+.bills-picker-list li { padding: 8px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.bills-picker-list li:hover, .bills-picker-list li[aria-selected='true'] { background: var(--ivory); }
+.bills-picker-list li span { font-size: 12px; color: #6b7178; }
+
+.bills-line {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.bills-desc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin-bottom: 4px; }
+.bills-goods { display: flex; flex-wrap: wrap; gap: 6px; }
+.bills-goods button { min-height: 24px; padding: 1px 10px; border: 1px solid #d9d5ca; border-radius: 999px; background: #fff; color: var(--charcoal); font: inherit; font-size: 12px; cursor: pointer; }
+@media (max-width: 720px) { .bills-goods button { min-height: 36px; padding: 4px 12px; font-size: 13px; } }
+.bills-goods button.on { border-color: var(--navy); background: var(--navy); color: #fff; }
+.bills-goods button.on small { color: #dfe5ef; }
+.bills-line .bills-desc { grid-column: span 2; }
+@media (min-width: 760px) {
+  .bills-line { grid-template-columns: 2.6fr 1.1fr 1.1fr 0.9fr 0.7fr 0.7fr 1.1fr; align-items: end; }
+  .bills-line .bills-desc { grid-column: auto; }
+  .bills-line:has(.bills-x) { padding-right: 30px; }
+}
+.bills-line-amt { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.bills-line-amt strong { font-size: 15px; padding: 8px 0; text-align: right; }
+.bills-x { position: absolute; top: 6px; right: 0; background: none; border: none; font-size: 22px; color: #a33; cursor: pointer; }
+.bills-form .btn-ghost { margin-top: 10px; }
+
+.bills-sum dl { margin: 0; }
+.bills-sum dl > div { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 14px; gap: 10px; }
+.bills-sum dt { color: var(--charcoal); }
+.bills-sum dd { margin: 0; font-variant-numeric: tabular-nums; }
+.bills-sum .bills-total { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; font-size: 18px; font-weight: 600; color: var(--navy); }
+.bills-ro { width: 110px !important; text-align: right; padding: 5px 8px !important; font-size: 14px !important; }
+.bills-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.bills-actions .btn, .bills-actions .btn-ghost { margin-top: 0; min-height: 42px; }
+
+.bills-muted { color: #6b7178; font-size: 12.5px; margin: 8px 0 0; }
+.bills-warn { color: #8a5a00; font-size: 12.5px; margin: 6px 0 0; }
+.bills-error { color: #b3261e; font-size: 13px; margin: 10px 0 0; }
+.bills-link { background: none; border: none; padding: 0; color: var(--navy); text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }
+.bills-editing { background: #fbf6e8; border: 1px solid var(--ivory-gold-deep); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+
+.bills-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.bills-toolbar input[type='search'] { flex: 1 1 220px; }
+.bills-toolbar select { width: auto !important; }
+.bills-rows { display: flex; flex-direction: column; }
+.bills-row {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.bills-row-no { font-weight: 600; color: var(--navy); min-width: 34px; }
+.bills-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bills-row-main strong { font-size: 14px; overflow-wrap: anywhere; }
+.bills-row-main span { font-size: 12px; color: #6b7178; overflow-wrap: anywhere; }
+.bills-row-amt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bills-row-actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.bills-row-actions .btn, .bills-row-actions .btn-ghost { padding: 6px 12px; min-height: 34px; }
+.bills-rows > .bills-row:has(> .bills-row-main:first-child) { grid-template-columns: 1fr; }
+@media (min-width: 900px) {
+  .bills-row { grid-template-columns: 44px 1fr auto auto; }
+  .bills-row-actions { grid-column: auto; flex-wrap: nowrap; }
+  .bills-rows > .bills-row:has(> .bills-row-main:first-child) { grid-template-columns: 1fr auto; }
+}
+.bills-row.is-cancelled { opacity: 0.55; }
+.bills-row.is-cancelled .bills-row-amt { text-decoration: line-through; }
+.bills-danger { color: #b3261e !important; }
+
+.bills-import { margin-top: 12px; padding: 10px 12px; background: var(--ivory); border-radius: 8px; font-size: 13.5px; }
+.bills-check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; font-size: 13px; }
+.bills-check input { width: auto !important; }
+
+/* Laptop: the PDF beside the form, updating as you type. The page's body
+   clips overflow (globals.css), which stops position: sticky, so the two
+   columns are a screen tall and the form scrolls inside its own column. */
+.bills-live, .bills-pdf-toggle { display: none; }
+@media (min-width: 1180px) {
+  .bills.is-split:has(.bills-live) { max-width: 1560px; }
+  .bills-split.no-pdf { display: block; height: auto !important; }
+  .bills-split.no-pdf > .bills-form { overflow: visible; padding-right: 0; max-width: 880px; }
+  .bills-pdf-toggle { display: inline-flex; align-self: flex-end; margin-top: 0 !important; padding: 6px 12px; min-height: 34px; }
+  .bills-live-head .bills-muted { margin-left: auto !important; }
+  .bills-split {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 16px;
+    height: calc(100vh - 24px); min-height: 520px; /* exact height set by useFitToScreen */
+  }
+  .bills-split > .bills-form { overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; min-height: 0; gap: 10px; }
+  .bills-split .bills-card { padding: 12px 14px; }
+  .bills-split .bills-card h2 { margin-bottom: 8px; }
+  .bills-split .bills-line { padding: 4px 0 8px; }
+  .bills-split .bills-grid { grid-template-columns: 1fr 1fr; }
+  .bills-split .bills-line { grid-template-columns: 1fr 1fr 1fr; }
+  .bills-split .bills-line .bills-desc { grid-column: 1 / -1; }
+  .bills-live {
+    display: flex; flex-direction: column; min-height: 0;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  }
+  .bills-live-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .bills-live-head .bills-muted { margin: 0; }
+  .bills-live iframe { flex: 1; width: 100%; border: 0; background: #525659; }
+  .bills-live-empty { flex: 1; display: grid; place-items: center; color: #6b7178; font-size: 13px; }
+}
+
+/* Milestones: Customer → Invoice & date → Amount & goods → Check & save. */
+.bills-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.bills-steps button {
+  width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; min-height: 52px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; font-family: inherit; color: var(--charcoal);
+}
+.bills-steps i {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-style: normal; font-size: 12px; font-weight: 600; background: var(--ivory); border: 1px solid var(--line);
+}
+.bills-steps span { display: flex; flex-direction: column; min-width: 0; }
+.bills-steps b { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bills-steps small { font-size: 11.5px; color: #6b7178; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bills-steps .done i { background: #e9f3ea; border-color: #8fbf95; color: #2d6a35; }
+.bills-steps .on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(156, 122, 37, 0.18); }
+.bills-steps .on i { background: var(--navy); border-color: var(--navy); color: #fff; }
+@media (max-width: 639px) {
+  /* Phone: number + title only; the open step's summary shows below. */
+  .bills-steps button { flex-direction: column; gap: 3px; padding: 6px 4px; text-align: center; min-height: 56px; }
+  .bills-steps span { align-items: center; }
+  .bills-steps b { font-size: 11px; white-space: normal; line-height: 1.2; }
+  .bills-steps small { display: none; }
+}
+
+.bills-stepnav { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.bills-stepnav .btn, .bills-stepnav .btn-ghost { margin-top: 0; min-height: 44px; }
+.bills-stepnav-next { display: flex; align-items: center; gap: 10px; margin-left: auto; text-align: right; }
+.bills-stepnav-next small { margin: 0; }
+
+.bills-mini {
+  display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; padding: 10px 14px;
+  background: var(--ivory); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--charcoal);
+}
+.bills-mini b { font-variant-numeric: tabular-nums; }
+.bills-mini-total { margin-left: auto; color: var(--navy); font-size: 15px; }
+
+.bills-review { display: flex; flex-direction: column; gap: 0; padding-top: 6px; padding-bottom: 6px; }
+.bills-review > div {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; grid-template-areas: 'k v c' 'k s c';
+  column-gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: center;
+}
+.bills-review > div:last-child { border-bottom: 0; }
+.bills-review span { grid-area: k; font-size: 12px; color: #6b7178; }
+.bills-review b { grid-area: v; font-size: 14px; overflow-wrap: anywhere; }
+.bills-review small { grid-area: s; font-size: 12px; color: #6b7178; overflow-wrap: anywhere; }
+.bills-review .bills-link { grid-area: c; }
+.bills-filled { margin: -2px 0 8px; }
+
+/* Customer search: Admin > Customers who aren't billed yet, and "+ Create new customer". */
+.bills-picker-list .bills-picker-head {
+  cursor: default; padding: 8px 12px 4px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase;
+  color: #6b7178; background: var(--ivory); border-top: 1px solid var(--line);
+}
+.bills-picker-list .bills-picker-new { border-top: 1px solid var(--line); }
+.bills-picker-list .bills-picker-new strong { color: var(--navy); }
+
+.bills-new-dialog {
+  margin: auto; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+  padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--charcoal); box-sizing: border-box;
+}
+.bills-new-dialog::backdrop { background: rgb(12 23 42 / 55%); }
+.bills-new-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+.bills-new-head h2 { margin: 0; font-size: 20px; }
+.bills-new-head .bills-x { position: static; }
+.bills-new-dialog .bills-actions { margin-top: 10px; }
+.bills-new-head .bills-x { color: #6b7178; }

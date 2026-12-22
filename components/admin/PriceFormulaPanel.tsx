@@ -1,13 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { formatPrice } from '@/lib/price-currency';
-import { carryingCost, parseFormula, rupeePrice, type PriceFormula } from '@/lib/price-formula';
+import { parseFormula, type PriceFormula } from '@/lib/price-formula';
 
 const clean = (v: string) => v.replace(/[^\d.]/g, '');
-type Draft = { rate: string; profit: string; rows: [string, string][] };
-const toDraft = (f: PriceFormula): Draft => ({ rate: String(f.rate), profit: String(f.profit), rows: f.carrying.map(([mm, cost]) => [String(mm), String(cost)]) });
-const toFormula = (d: Draft) => parseFormula({ rate: d.rate, profit: d.profit, carrying: d.rows.filter(([mm, cost]) => mm.trim() || cost.trim()) });
+type Draft = { rate: string; profit: string; rows: [string, string][]; whole: boolean };
+const toDraft = (f: PriceFormula): Draft => ({ rate: String(f.rate), profit: String(f.profit), rows: f.carrying.map(([mm, cost]) => [String(mm), String(cost)]), whole: Boolean(f.whole) });
+const toFormula = (d: Draft) => parseFormula({ rate: d.rate, profit: d.profit, whole: d.whole, carrying: d.rows.filter(([mm, cost]) => mm.trim() || cost.trim()) });
 
 /**
  * Admin > Pricing, RMB categories: ((cost x rate) + carrying cost) + profit %.
@@ -21,15 +20,13 @@ export default function PriceFormulaPanel({ formula, multiplier, onSave }: {
   onSave: (next: PriceFormula | null) => Promise<string | null>;
 }) {
   const [draft, setDraft] = useState<Draft | null>(formula ? toDraft(formula) : null);
-  const [tryCost, setTryCost] = useState('17');
-  const [trySize, setTrySize] = useState('15x20');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   if (!draft) {
     return (
       <p className="price-formula-start">
-        <button type="button" className="btn-link" onClick={() => setDraft({ rate: String(multiplier), profit: '0', rows: [['', '']] })}>Add carrying cost and profit to these prices</button>
+        <button type="button" className="btn-link" onClick={() => setDraft({ rate: String(multiplier), profit: '0', rows: [['', '']], whole: false })}>Add carrying cost and profit to these prices</button>
       </p>
     );
   }
@@ -48,9 +45,6 @@ export default function PriceFormulaPanel({ formula, multiplier, onSave }: {
     setDraft(next ? toDraft(next) : null);
   }
 
-  const cost = Number(tryCost);
-  const carry = valid ? carryingCost(trySize, valid.carrying) : 0;
-
   return (
     <section className="price-formula" aria-label="Price calculation">
       <div className="price-formula-line">
@@ -59,11 +53,12 @@ export default function PriceFormulaPanel({ formula, multiplier, onSave }: {
         <label><span>¥1 = ₹</span><input inputMode="decimal" value={draft.rate} onChange={(e) => edit({ rate: clean(e.target.value) })} disabled={busy} /></label>
         <span>) + carrying cost) +</span>
         <label><input aria-label="Profit percent" inputMode="decimal" value={draft.profit} onChange={(e) => edit({ profit: clean(e.target.value) })} disabled={busy} /><span>% profit</span></label>
+        <label className="price-formula-whole"><input type="checkbox" checked={draft.whole} onChange={(e) => edit({ whole: e.target.checked })} disabled={busy} /><span>Round up to whole rupees</span></label>
       </div>
 
       <details>
         <summary>Carrying cost by size ({draft.rows.filter(([mm]) => mm.trim()).length})</summary>
-        <p className="price-unit-hint">Uses the stone’s longest side: 15x20 pays the 20 mm cost. Always takes the upper size: 3.5x4.5 pays the 5 mm cost. Stones smaller than the first size pay the first cost; above the last size, the last cost is used. Prices round up to 2 decimals.</p>
+        <p className="price-unit-hint">Uses the stone’s longest side: 15x20 pays the 20 mm cost. Always takes the upper size: 3.5x4.5 pays the 5 mm cost. Stones smaller than the first size pay the first cost; above the last size, the last cost is used. Prices round up to {draft.whole ? 'whole rupees' : '2 decimals'}.</p>
         <div className="price-formula-rows">
           {draft.rows.map((r, i) => (
             <div key={i}>
@@ -75,13 +70,6 @@ export default function PriceFormulaPanel({ formula, multiplier, onSave }: {
         </div>
         <button type="button" className="btn-link" onClick={() => edit({ rows: [...draft.rows, ['', '']] })} disabled={busy}>+ Add size</button>
       </details>
-
-      <div className="price-formula-line price-formula-try">
-        <span>Try it:</span>
-        <label><span>cost ¥</span><input inputMode="decimal" value={tryCost} onChange={(e) => setTryCost(clean(e.target.value))} /></label>
-        <label><span>size</span><input value={trySize} onChange={(e) => setTrySize(e.target.value)} /></label>
-        {valid && cost > 0 && <output>(({tryCost} × {valid.rate}) + {carry}) + {valid.profit}% = <strong>₹{formatPrice(rupeePrice(cost, trySize, valid, multiplier))}</strong></output>}
-      </div>
 
       <div className="price-formula-line">
         <button type="button" className="btn" disabled={busy || !valid || !changed} onClick={() => valid && save(valid)}>{busy ? 'Saving…' : 'Save and update prices'}</button>

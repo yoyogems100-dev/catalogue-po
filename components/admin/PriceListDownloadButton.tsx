@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import { CUSTOMER_NAME_MAX, todayIso } from '@/lib/price-list-options';
+import { SHAPE_GROUP_LABEL, shapeGroupsFor, type ShapeGroup } from '@/lib/shape-groups';
 import { ROUNDING_OPTIONS, type PriceRounding } from '@/lib/price-adjust';
 import PdfPreviewDialog, { fetchPdf, saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
 
@@ -16,7 +17,7 @@ type SavedList = { id: number; customerName: string; priceDate: string };
  * it prints the saved prices: the customer's own when their name matches a
  * saved copy, else the defaults. Moissanite downloads its own chart.
  */
-export default function PriceListDownloadButton({ categoryId, className = 'btn-ghost', disabled = false, current, onSaved, rmbAvailable = false }: {
+export default function PriceListDownloadButton({ categoryId, className = 'btn-ghost', disabled = false, current, onSaved, rmbAvailable = false, defaultGroup }: {
   categoryId: number;
   className?: string;
   disabled?: boolean;
@@ -27,6 +28,8 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   onSaved?: (listId: number) => void;
   /** The category is priced in RMB: ask whether to print ₹ or ¥ prices. */
   rmbAvailable?: boolean;
+  /** Which of the category's two lists to start on (the shape on screen). */
+  defaultGroup?: ShapeGroup | null;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameListId = useId();
@@ -40,6 +43,9 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [currency, setCurrency] = useState<'INR' | 'RMB'>('INR');
+  // Excellent and Coloured CZ are two separate lists each.
+  const groups = shapeGroupsFor(categoryId);
+  const [group, setGroup] = useState<ShapeGroup>(groups[0] ?? 'fancy');
   const inRmb = rmbAvailable && currency === 'RMB';
   // Prices print rounded UP (21.25 → 21.3); rupees only.
   const [rounding, setRounding] = useState<PriceRounding>('exact');
@@ -53,12 +59,6 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
     setOpening(true);
     setError('');
     try {
-      // Moissanite's price list is its own illustrated chart: straight to its preview.
-      if (categoryId === 34) {
-        const { url, fileName } = await fetchPdf(plainUrl);
-        setPreview({ url, fileName, title: 'Price list preview' });
-        return;
-      }
       const res = await fetch(`/api/admin/pricing/grid?category_id=${categoryId}`);
       if (!res.ok) throw new Error();
       let data = await res.json();
@@ -77,6 +77,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
       setDate(current?.date || todayIso());
       setSave(true);
       setCurrency('INR');
+      setGroup(defaultGroup || groups[0] || 'fancy');
       setRounding(roundByDefault ? 'tenth' : 'exact');
       dialogRef.current?.showModal();
     } catch {
@@ -102,7 +103,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
     return fetchPdf('/api/admin/pricing/pdf', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category_id: categoryId, customer_name: name, date, save_for_customer: saveForCustomer && !inRmb, currency: inRmb ? 'RMB' : 'INR', round: inRmb ? 'exact' : rounding, ...body })
+      body: JSON.stringify({ category_id: categoryId, customer_name: name, date, save_for_customer: saveForCustomer && !inRmb, currency: inRmb ? 'RMB' : 'INR', round: inRmb ? 'exact' : rounding, ...(groups.length ? { shape_group: group } : {}), ...body })
     });
   }
 
@@ -129,7 +130,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
   // Runs from the preview's Download, with the file name chosen there.
   async function download(chosenName?: string) {
     // From the preview, with nothing to save: the PDF on screen is the download.
-    if (preview && (categoryId === 34 || !willSave)) {
+    if (preview && !willSave) {
       saveBlobUrl(preview.url, chosenName || preview.fileName);
       closePreview();
       dialogRef.current?.close();
@@ -164,6 +165,14 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
           <button type="button" aria-label="Close" onClick={() => dialogRef.current?.close()}>×</button>
         </header>
         <div className="price-list-dialog-body">
+          {groups.length > 0 && (
+            <fieldset className="price-list-group">
+              <legend>Which list?</legend>
+              {groups.map((g) => (
+                <label key={g}><input type="radio" name={`${nameListId}-group`} checked={group === g} onChange={() => { setGroup(g); setError(''); }} /> {SHAPE_GROUP_LABEL[g]}</label>
+              ))}
+            </fieldset>
+          )}
           <div className="price-list-fields">
             <label>
               <span>Customer name <em>optional</em></span>
@@ -209,7 +218,7 @@ export default function PriceListDownloadButton({ categoryId, className = 'btn-g
           {name.trim() !== '' && !inRmb && (
             <label className="price-list-save">
               <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
-              <span>Save these prices as <b>{name.trim()}</b>’s prices, so they open next time</span>
+              <span>Save {groups.length ? 'both lists’' : 'these'} prices as <b>{name.trim()}</b>’s prices, so they open next time</span>
             </label>
           )}
           {error && <p className="price-list-error" role="alert">{error}</p>}

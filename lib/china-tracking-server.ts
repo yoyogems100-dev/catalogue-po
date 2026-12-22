@@ -202,3 +202,64 @@ export async function loadTracking(opts: { receivedWithinDays?: number } = {}): 
 
   return { ready, today, chinaOrders, shipments, customerLines: [...customerLines.values()], names };
 }
+
+/** One China order a customer line is linked to, for the order page's dispatch view. */
+export type LineChinaSource = {
+  chinaOrderId: number; supplier: string; ref: string | null; stage: Stage;
+  /** Pieces of this customer line covered by the China line (null = not split). */
+  qty: number | null; chinaQty: number; received: number; expected: string | null;
+};
+
+/**
+ * The China orders linked to these customer lines, keyed by order_items.id.
+ * Read-only. Before the tracking tables exist, or on any read error, it is
+ * simply empty, so the order page never fails because of it.
+ */
+export async function chinaSourcesForItems(itemIds: number[]): Promise<Record<number, LineChinaSource[]>> {
+  const out: Record<number, LineChinaSource[]> = {};
+  if (!itemIds.length || trackingDemo()) return out;
+  try {
+    const links: LinkRow[] = [];
+    for (let i = 0; i < itemIds.length; i += 300) {
+      const { data, error } = await supabaseAdmin.from('supplier_order_links').select('*').in('order_item_id', itemIds.slice(i, i + 300));
+      if (error) return out;
+      links.push(...((data || []) as LinkRow[]));
+    }
+    if (!links.length) return out;
+    const { data: lines, error: le } = await supabaseAdmin.from('supplier_order_lines')
+      .select('id, supplier_order_id, quantity, received_qty').in('id', [...new Set(links.map((l) => l.supplier_order_line_id))]);
+    if (le || !lines?.length) return out;
+    const { data: orders, error: oe } = await supabaseAdmin.from('supplier_orders')
+      .select('*').in('id', [...new Set(lines.map((l) => l.supplier_order_id))]).is('deleted_at', null);
+    if (oe || !orders?.length) return out;
+    const shipmentIds = [...new Set((orders as ChinaOrderRow[]).map((o) => o.shipment_id).filter((x): x is number => !!x))];
+    const supplierIds = [...new Set((orders as ChinaOrderRow[]).map((o) => o.supplier_id).filter((x): x is number => !!x))];
+    const [{ data: ships }, { data: sups }] = await Promise.all([
+      shipmentIds.length ? supabaseAdmin.from('shipments').select('id, status, eta').in('id', shipmentIds) : Promise.resolve({ data: [] }),
+      supplierIds.length ? supabaseAdmin.from('suppliers').select('id, name').in('id', supplierIds) : Promise.resolve({ data: [] })
+    ]);
+    const lineById = new Map(lines.map((l) => [l.id as number, l]));
+    const orderById = new Map((orders as ChinaOrderRow[]).map((o) => [o.id, o]));
+    const shipById = new Map(((ships || []) as Pick<ShipmentRow, 'id' | 'status' | 'eta'>[]).map((s) => [s.id, s]));
+    const supName = new Map(((sups || []) as { id: number; name: string }[]).map((s) => [s.id, s.name]));
+    for (const link of links) {
+      const line = lineById.get(link.supplier_order_line_id);
+      const order = line && orderById.get(line.supplier_order_id);
+      if (!line || !order) continue;
+      const ship = order.shipment_id ? shipById.get(order.shipment_id) : null;
+      (out[link.order_item_id] ||= []).push({
+        chinaOrderId: order.id,
+        supplier: (order.supplier_id && supName.get(order.supplier_id)) || 'Supplier not set',
+        ref: order.ref,
+        stage: stageOf(order, ship),
+        qty: link.qty,
+        chinaQty: Number(line.quantity) || 0,
+        received: Number(line.received_qty) || 0,
+        expected: expectedOf(order, ship)
+      });
+    }
+  } catch {
+    return {};
+  }
+  return out;
+}

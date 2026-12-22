@@ -11,6 +11,7 @@ import { categoryDefaultEntries, customerListEntries } from '@/lib/customer-pric
 import { catalogueChanged } from '@/lib/catalogue-cache';
 import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
 import { allPriceListsPdf } from '@/lib/all-price-lists-pdf';
+import { SHAPE_GROUP_LABEL, parseShapeGroup, type ShapeGroup } from '@/lib/shape-groups';
 import { parseRounding, roundMatrixUp, roundPriceUp, type PriceRounding } from '@/lib/price-adjust';
 
 async function gSeriesPdf(categoryId: number, options?: Partial<PriceListOptions> & { listId?: number | null }, extraHeaders: Record<string, string> = {}) {
@@ -65,6 +66,9 @@ export async function POST(req: NextRequest) {
     return pdf || NextResponse.json({ error: 'This category has no customer price list.' }, { status: 404 });
   }
 
+  // Excellent and Coloured CZ are two lists each: the dialog says which.
+  const group = parseShapeGroup(categoryId, body?.shape_group);
+
   // Every other category: the plain price list, for a customer and a date --
   // their saved prices (source_list_id) or the defaults, and optionally kept
   // as that customer's copy for next time.
@@ -84,7 +88,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'The customer’s prices could not be saved, so nothing was downloaded. Please retry.' }, { status: 500 });
     }
   }
-  return standardPdf(categoryId, { customerName: options.customerName, date: options.date, listId, currency: parseCurrency(body?.currency), rounding }, headers);
+  return standardPdf(categoryId, { customerName: options.customerName, date: options.date, listId, currency: parseCurrency(body?.currency), rounding, group }, headers);
 }
 
 export async function GET(req: NextRequest) {
@@ -94,13 +98,12 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('all') === '1') return allPriceListsPdf(parseCurrency(req.nextUrl.searchParams.get('currency')));
   const categoryId = Number(req.nextUrl.searchParams.get('category_id'));
   if (!categoryId) return NextResponse.json({ error: 'category_id required' }, { status: 400 });
-  if (categoryId === 34) return NextResponse.redirect(new URL('/api/categories/34/size-chart?type=prices', req.url));
 
   // Crushed Ice prices by G-Series column: one illustrated page laid out
   // like the supplier's sheet, instead of a table per shape.
   const gSeries = await gSeriesPdf(categoryId);
   if (gSeries) return gSeries;
-  return standardPdf(categoryId, { currency: parseCurrency(req.nextUrl.searchParams.get('currency')) });
+  return standardPdf(categoryId, { currency: parseCurrency(req.nextUrl.searchParams.get('currency')), group: parseShapeGroup(categoryId, req.nextUrl.searchParams.get('shape_group')) });
 }
 
 /**
@@ -108,10 +111,11 @@ export async function GET(req: NextRequest) {
  * Prints the default prices, or a customer's saved copy (listId), with
  * their name and the date when given.
  */
-async function standardPdf(categoryId: number, opts: { customerName?: string | null; date?: string; listId?: number | null; currency?: PriceCurrency; rounding?: PriceRounding } = {}, extraHeaders: Record<string, string> = {}) {
+async function standardPdf(categoryId: number, opts: { customerName?: string | null; date?: string; listId?: number | null; currency?: PriceCurrency; rounding?: PriceRounding; group?: ShapeGroup | null } = {}, extraHeaders: Record<string, string> = {}) {
   const loaded = await loadStandardPriceList(categoryId, opts);
   if ('error' in loaded) return NextResponse.json({ error: loaded.error }, { status: loaded.status });
   const { data } = loaded;
+  if (opts.group && !data.sections.length) return NextResponse.json({ error: `No prices are saved for ${SHAPE_GROUP_LABEL[opts.group]} yet.` }, { status: 404 });
   const rounding = opts.rounding || 'exact';
   if (rounding !== 'exact' && data.currency !== 'RMB') {
     for (const section of data.sections) for (const row of section.rows) {

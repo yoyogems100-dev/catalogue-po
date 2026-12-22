@@ -8,11 +8,14 @@ import { PdfPreviewLink } from '@/components/admin/PdfPreview';
 import CustomerNamesInput from '@/components/admin/CustomerNamesInput';
 import { todayIso } from '@/lib/price-list-options';
 import GSeriesPricing from '@/components/admin/GSeriesPricing';
+import { SHAPE_GROUP_LABEL, shapeGroupOf, shapeGroupsFor } from '@/lib/shape-groups';
+import { columnFitsShape, hasOwnColors } from '@/lib/shape-colors';
 import { categoryIconUrl } from '@/lib/category-icons';
 import { DEFAULT_PRICE_UNIT, PRICE_UNIT_PRESETS, PRICE_UNIT_MAX, priceUnitLabel } from '@/lib/price-unit';
 import { QUANTITY_LABEL_MAX, QUANTITY_UNIT_MAX } from '@/lib/quantity-field';
 import PriceFormulaPanel from '@/components/admin/PriceFormulaPanel';
-import { rupeePrice, type PriceFormula } from '@/lib/price-formula';
+import CustomerCalculation from '@/components/admin/CustomerCalculation';
+import { customerCells, rupeePrice, type PriceFormula } from '@/lib/price-formula';
 import { formatPrice, rmbToInr, type PriceCurrency } from '@/lib/price-currency';
 
 type Category = { id: number; name: string; slug: string | null };
@@ -33,6 +36,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
   const [sizes, setSizes] = useState<Size[]>([]);
   const [columns, setColumns] = useState<PriceColumn[]>([]);
   const [prices, setPrices] = useState<Price[]>([]);
+  const [colorPhotos, setColorPhotos] = useState<Record<string, string>>({});
   const [priceUnit, setPriceUnit] = useState<string>(DEFAULT_PRICE_UNIT);
   const [customUnit, setCustomUnit] = useState('');
   // Whether the free-text box is open. Derived state was wrong here: picking
@@ -87,11 +91,13 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         setShapes(data.shapes || []);
         setSizes(data.sizes || []);
         setColumns(data.columns || []);
+        setColorPhotos(data.colorPhotos || {});
         setPrices((data.prices || []).map((p: any) => ({ ...p, priceInr: p.priceInr === null ? null : Number(p.priceInr), priceRmb: p.priceRmb === null || p.priceRmb === undefined ? null : Number(p.priceRmb) })));
         setCurrency(data.currency === 'RMB' ? 'RMB' : 'INR');
         setFormula(data.formula || null);
         if (data.multiplier) { setMultiplier(Number(data.multiplier)); setMultInput(String(data.multiplier)); }
-        setActiveShapeId(data.shapes?.[0]?.id ?? null);
+        // Coloured CZ opens on the shape that has prices (Rose Cut).
+        setActiveShapeId((hasOwnColors(categoryId) && data.shapes?.find((s: Shape) => (data.prices || []).some((p: any) => p.shapeId === s.id))?.id) || (data.shapes?.[0]?.id ?? null));
         const q = { label: data.quantityField?.label || '', defaultQty: data.quantityField?.defaultQty ? String(data.quantityField.defaultQty) : '', unit: data.quantityField?.unit || '', weightUnit: data.quantityField?.weightUnit === 'ct' ? 'ct' : 'g' };
         setQtyLabel(q.label);
         setDefaultQty(q.defaultQty);
@@ -229,12 +235,14 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
 
   // The search narrows what is shown; prices are still saved per real cell.
   const columnTokens = searchTokens(columnQuery);
+  // CZ Rose Cut has its own price groups; the other CZ shapes have theirs.
+  const shapeColumns = categoryId && activeShapeId ? columns.filter((c) => columnFitsShape(categoryId, activeShapeId, c.colors)) : columns;
   const shownColumns = columnTokens.length
-    ? columns.filter((c) => columnTokens.some((t) => {
+    ? shapeColumns.filter((c) => columnTokens.some((t) => {
         const w = t.toLowerCase().replace(/#/g, '');
         return w !== '' && [c.label, ...c.colors].some((n) => n.toLowerCase().replace(/#/g, '').includes(w));
       }))
-    : columns;
+    : shapeColumns;
   const shownSizes = sizeQuery.trim() ? activeSizes.filter((s) => sizeMatches(s.sizeMm, sizeQuery)) : activeSizes;
 
   function priceAt(shapeSizeId: number, groupId: number): number | null {
@@ -373,7 +381,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
     for (const shape of shapes) {
       const shapeSizes = sizes.filter((s) => s.shapeId === shape.id);
       for (const size of shapeSizes) {
-        for (const column of columns) {
+        for (const column of columns.filter((c) => !categoryId || columnFitsShape(categoryId, shape.id, c.colors))) {
           const price = priceAt(size.id, column.groupId);
           if (price === null) continue;
           // One row per colour the column covers. A column covering every
@@ -425,6 +433,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             disabled={savingPrice || loading || custBusy || custDirty}
             current={isCustomer ? { sourceListId: custListId, customerName: custNames[0] || '', date: custDate } : undefined}
             rmbAvailable={currency === 'RMB'}
+            defaultGroup={activeShapeId ? shapeGroupOf(categoryId, activeShapeId) : null}
             onSaved={() => { if (categoryId) loadCustomerLists(categoryId); setToast('Downloaded, and saved as the customer’s prices.'); }}
           />
         ) : (
@@ -494,6 +503,20 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         </div>
       )}
       {categoryId && rmb && !loading && !isCustomer && <PriceFormulaPanel key={categoryId} formula={formula} multiplier={multiplier} onSave={saveFormula} />}
+      {categoryId && rmb && !loading && isCustomer && (
+        <CustomerCalculation
+          key={categoryId}
+          formula={formula}
+          multiplier={multiplier}
+          disabled={custBusy}
+          onApply={(next, rounding) => {
+            const worked = customerCells(prices, new Map(sizes.map((s) => [s.id, s.sizeMm])), next, rounding);
+            const n = Object.keys(worked).filter((k) => worked[k] !== (custCells[k] ?? '')).length;
+            setCustCells((cur) => ({ ...cur, ...worked }));
+            setToast(n ? `${n} price${n === 1 ? '' : 's'} worked out. Check, then Save.` : 'These prices already match that calculation.');
+          }}
+        />
+      )}
       <div className="price-unit-row">
         <label htmlFor="price-unit">Price per</label>
         <select
@@ -581,8 +604,9 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
           {/* One shape is not a choice, and a row holding a single lit button
               reads as a filter the reader has to understand before they can
               type a price. */}
-          {shapes.length > 1 && <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
-            {shapes.map((s) => (
+          {shapes.length > 1 && (shapeGroupsFor(categoryId).length ? shapeGroupsFor(categoryId) : [null]).map((group) => <div key={group || 'all'} className="price-shape-tabs">
+            {group && <strong>{SHAPE_GROUP_LABEL[group]}</strong>}
+            {shapes.filter((s) => !group || (categoryId && shapeGroupOf(categoryId, s.id) === group)).map((s) => (
               <button
                 key={s.id}
                 className="btn-ghost"
@@ -594,10 +618,10 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
                 {s.name}
               </button>
             ))}
-          </div>}
+          </div>)}
 
           <div className="price-filter" role="search" aria-label="Find in price list">
-            {columns.length > 1 && <label>
+            {shapeColumns.length > 1 && <label>
               <span>Colour / column</span>
               <input type="search" value={columnQuery} onChange={(e) => setColumnQuery(e.target.value)} placeholder="142, Black, Spinel…" autoComplete="off" />
             </label>}
@@ -608,9 +632,9 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             {(columnQuery || sizeQuery) && <button type="button" className="btn-link" onClick={() => { setColumnQuery(''); setSizeQuery(''); }}>Clear</button>}
           </div>
 
-          {columns.length > 1 && (
+          {shapeColumns.length > 1 && (
             <p className="pricing-scroll-hint" style={{ fontSize: 11, color: 'var(--text-dim)', marginBottom: 6 }}>
-              &#8592; Swipe to see all {columns.length} price columns &#8594;
+              &#8592; Swipe to see all {shapeColumns.length} price columns &#8594;
             </p>
           )}
           <div style={{ overflowX: 'auto' }}>
@@ -675,6 +699,23 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
               </tbody>
             </table>
           </div>
+          {categoryId && activeShapeId && shapeGroupOf(categoryId, activeShapeId) === 'rose-cut' && (
+            <section className="price-stones" aria-label="Colours in each price column">
+              {shownColumns.map((c) => (
+                <div key={c.groupId}>
+                  <h3>{c.label}</h3>
+                  <ul>
+                    {c.colors.map((name) => (
+                      <li key={name}>
+                        {colorPhotos[name] ? <img src={colorPhotos[name]} alt="" width={44} height={44} loading="lazy" /> : <span className="price-stones-none" />}
+                        <span>{name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          )}
         </>
       )}
       {isCustomer && custDirty && !gSeries && (

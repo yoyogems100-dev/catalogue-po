@@ -219,7 +219,8 @@ export default function PasteListDialog({
           <span className="pl-row-mark" aria-hidden="true">{ready ? '✓' : r.ownPage ? '↗' : '!'}</span>
           <div className="pl-row-text">
             <strong>
-              {r.shapeId ? shapeName(r.shapeId) : 'Shape?'} · {r.sizeId ? `${sizeName(r.sizeId)} mm` : row.hints.sizeText ? `${row.hints.sizeText} mm?` : 'Size?'}
+              {/* Before a stone is chosen, show the shape and size as read, not as doubts. */}
+              {r.shapeId ? shapeName(r.shapeId) : !r.categoryId && row.hints.shapeIds.length === 1 ? shapeName(row.hints.shapeIds[0]) : 'Shape?'} · {r.sizeId ? `${sizeName(r.sizeId)} mm` : row.hints.sizeText ? `${row.hints.sizeText} mm${r.categoryId ? '?' : ''}` : 'Size?'}
               {' · '}{r.qty ? `${fmt(r.qty)} pcs` : 'Qty?'}
             </strong>
             <span>

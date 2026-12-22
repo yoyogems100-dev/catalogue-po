@@ -25,12 +25,20 @@ test('the watermark is spread evenly over the whole photo, faint on light and da
       const quarters = [[0, 0], [w / 2, 0], [0, h / 2], [w / 2, h / 2], [w / 4, h / 4]];
       for (const [left, top] of quarters) {
         const q = await region(out, Math.round(left), Math.round(top), Math.round(w / 2), Math.round(h / 2));
-        // ...and only faintly: a light grey edge on white, a soft white on dark.
-        if (bg === '#ffffff') assert.ok(q.every(([min]) => min < 250 && min > 225), `faint mark on white at ${left},${top}`);
-        else assert.ok(q.every(([, max]) => max > 35 && max < 75), `faint mark on dark at ${left},${top}`);
+        // ...and only faintly: solid light-grey letters, a touch darker than
+        // white and a touch lighter than near-black.
+        if (bg === '#ffffff') assert.ok(q.every(([min]) => min < 250 && min > 235), `faint mark on white at ${left},${top}`);
+        else assert.ok(q.every(([, max]) => max > 18 && max < 40), `faint mark on dark at ${left},${top}`);
       }
     }
   }
+});
+
+test('the photo mark is solid letters with no outline', async () => {
+  const { textWatermarkSvg, WATERMARK_TEXT } = await import('../lib/watermark-render');
+  const svg = textWatermarkSvg(WATERMARK_TEXT, 40)!;
+  assert.ok(!svg.includes('stroke'));
+  assert.ok(textWatermarkSvg(WATERMARK_TEXT, 40, 0.5, '#ffffff', 0.07)!.includes('stroke='));
 });
 
 test('a watermarked photo can be resized afterwards without losing the mark', async () => {

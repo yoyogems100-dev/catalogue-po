@@ -16,19 +16,21 @@ const WIDE = 30;
 
 function ShapeCard({ shape, wide = false }: { shape: SizeChartShape; wide?: boolean }) {
   const melee = shape.rows.some((r) => r.pcsPerCt);
+  // Only Moissanite has these figures; elsewhere the card is sizes alone.
+  const figures = melee || shape.rows.some((r) => r.dew !== null);
   return (
-    <section className={`size-chart-card${wide ? ' is-wide' : ''}`}>
+    <section className={`size-chart-card${wide ? ' is-wide' : ''}${figures ? '' : ' is-sizes-only'}`}>
       <header>
         {shape.image && <img src={shape.image} alt="" loading="lazy" />}
         <h3>{shape.name}</h3>
         <span>{shape.rows.length} sizes</span>
       </header>
-      <div className="size-chart-colhead" aria-hidden="true"><span>Size (mm)</span><span>{melee ? 'DEW / 1ct ≈' : 'DEW'}</span></div>
+      {figures && <div className="size-chart-colhead" aria-hidden="true"><span>Size (mm)</span><span>{melee ? 'DEW / 1ct ≈' : 'DEW'}</span></div>}
       <dl className="size-chart-rows">
         {shape.rows.map((r) => (
           <div key={r.size}>
             <dt>{r.size}</dt>
-            <dd className={r.pcsPerCt ? 'is-melee' : ''}>{r.pcsPerCt ? `~${r.pcsPerCt} pcs` : r.dew !== null ? fmtDew(r.dew) : '–'}</dd>
+            {figures && <dd className={r.pcsPerCt ? 'is-melee' : ''}>{r.pcsPerCt ? `~${r.pcsPerCt} pcs` : r.dew !== null ? fmtDew(r.dew) : '–'}</dd>}
           </div>
         ))}
       </dl>
@@ -44,6 +46,8 @@ function ShapeCard({ shape, wide = false }: { shape: SizeChartShape; wide?: bool
 export default function SizeChartPreview({ categoryName, sections, pdfUrl }: { categoryName: string; sections: SizeChartShape[]; pdfUrl: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const hasMelee = sections.some((s) => s.rows.some((r) => r.pcsPerCt));
+  const hasDew = sections.some((s) => s.rows.some((r) => r.dew !== null));
+  const note = ['Sizes in mm', hasDew && 'DEW = approx. diamond-equivalent weight', hasMelee && '1ct = ~pcs: approx. pieces per carat'].filter(Boolean).join(' · ');
   return (
     <>
       <button type="button" className="btn-ghost size-chart-download" onClick={() => dialog.current?.showModal()}>
@@ -67,9 +71,7 @@ export default function SizeChartPreview({ categoryName, sections, pdfUrl }: { c
             </svg>
           </button>
         </div>
-        <p className="size-chart-note">
-          DEW = approx. diamond-equivalent weight{hasMelee ? ' · 1ct = ~pcs: approx. pieces per carat' : ''}
-        </p>
+        {note && <p className="size-chart-note">{note}</p>}
         <div className="size-chart-body">
           {/* A long list (Round) gets the full width with its sizes in side-by-side
               columns, as in the PDF; the other shapes sit in columns below. */}

@@ -37,6 +37,7 @@ import { EARLIEST_ORDER_DATE, todayInIndia } from '@/lib/order-date';
 import OrderPhotoPicker from '@/components/OrderPhotoPicker';
 import LineFilterBar from '@/components/admin/LineFilterBar';
 import { isFiltered, matchesLineFilter, NO_LINE_FILTER, type LineFilter } from '@/lib/line-filter';
+import { ownColorsBySize } from '@/lib/shape-colors';
 import { categoriesForPicks, colorsBySizeRow, type CategoryCarries } from '@/lib/any-category-facets';
 
 type Category = { id: number; num: number; name: string; slug: string | null };
@@ -173,6 +174,29 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
       setAddingSupplier(false);
     }
   }
+  // One supplier for the whole order unless the owner asks for different
+  // suppliers on some lines (owner, 2026-12-18): only then does each line get
+  // its own supplier picker. Opens split when a draft already mixes them.
+  const startSuppliers = [...new Set(cart.map((i) => i.supplierId || 0))];
+  const [supplierPerLine, setSupplierPerLine] = useState(startSuppliers.length > 1);
+  const [commonSupplierId, setCommonSupplierId] = useState<number | null>(startSuppliers.length === 1 && startSuppliers[0] ? startSuppliers[0] : null);
+  // While common, every line -- including ones added later -- carries it.
+  useEffect(() => {
+    if (supplierPerLine || forSupplier) return;
+    if (cart.some((i) => (i.supplierId || null) !== commonSupplierId)) {
+      setCart((current) => current.map((i) => (i.supplierId || null) === commonSupplierId ? i : { ...i, supplierId: commonSupplierId }));
+    }
+  }, [cart, supplierPerLine, commonSupplierId, forSupplier]);
+  function chooseOneSupplier() {
+    // Keep the supplier most lines already have.
+    const counts = new Map<number, number>();
+    cart.forEach((i) => { if (i.supplierId) counts.set(i.supplierId, (counts.get(i.supplierId) || 0) + 1); });
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    setCommonSupplierId(top);
+    setSupplierPerLine(false);
+    setLineFilter(NO_LINE_FILTER);
+    notify(top ? `${supplierName(top)} set for all lines.` : 'One supplier for all lines.', 'ok');
+  }
   const [lineFilter, setLineFilter] = useState<LineFilter>(NO_LINE_FILTER);
   const filterLines = cart.map((i) => ({ categoryId: i.categoryId, categoryName: i.categoryName, shapeId: i.shapeId, shapeName: i.shapeName, sizeMm: i.sizeMm, colorId: i.colorId, colorName: i.colorName, supplierId: i.supplierId || null }));
   const filtersOn = isFiltered(lineFilter);
@@ -185,6 +209,10 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
     const id = await resolveSupplier(choice);
     if (id === undefined) return;
     setCart((current) => current.map((i) => shownIds.has(i.id) ? { ...i, supplierId: id } : i));
+    // Filtered: only some lines change, so suppliers now differ by line.
+    // Unfiltered: one supplier for the whole order, kept on lines added later.
+    if (filtersOn && targetLines.length < cart.length) setSupplierPerLine(true);
+    else { setCommonSupplierId(id); setSupplierPerLine(false); }
     const scope = filtersOn ? `the ${targetLines.length} filtered line${targetLines.length === 1 ? '' : 's'}` : `all ${targetLines.length} lines`;
     notify(id ? `${supplierName(id)} set for ${scope}.` : `Supplier cleared on ${scope}.`, 'ok');
   }
@@ -389,7 +417,10 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   const sizeGroups = useMemo(() => sizeGroupsOf(currentOptions?.sizes || []), [currentOptions]);
   // No category: a size comes in the colours of the stones that carry it, so
   // colour, shape and size narrow each other as they would inside one stone.
-  const allowedColors = useMemo(() => (currentOptions?.categories ? colorsBySizeRow(currentOptions.categories) : null), [currentOptions]);
+  const allowedColors = useMemo(() => {
+    if (currentOptions?.categories) return colorsBySizeRow(currentOptions.categories);
+    return currentOptions && typeof pickCategoryId === 'number' ? ownColorsBySize(pickCategoryId, currentOptions.sizes, currentOptions.colors) : null;
+  }, [currentOptions, pickCategoryId]);
   const available = useMemo(
     () => facetAvailability((currentOptions?.shapes || []).map((s) => s.id), (currentOptions?.colors || []).map((c) => c.id), sizeGroups, allowedColors,
       { shapeIds: pickShapeIds, sizeIdxs: pickSizeIdxs, colorIds: pickColorIds }),
@@ -649,6 +680,55 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
 
   function removeLine(id: string) {
     setCart(cart.filter((i) => i.id !== id));
+    if (editing?.id === id) setEditing(null);
+  }
+
+  // ---- Editing a line in place: tap its shape, size, colour or quantity ----
+  type EditField = 'shape' | 'size' | 'color' | 'qty';
+  const [editing, setEditing] = useState<{ id: string; field: EditField } | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  // Special lines (Rainbow strips, drill, Moissanite…) keep their own rules: not edited here.
+  const lineEditable = (item: CartItem) => !specialCategory(item.categoryId);
+  async function openEdit(item: CartItem, field: EditField) {
+    setEditing({ id: item.id, field });
+    if (field === 'qty' || optionsCache[item.categoryId]) return;
+    setEditLoading(true);
+    const url = item.categoryId === ANY_CATEGORY_ID
+      ? `/api/admin/categories/${ANY_CATEGORY_ID}/options`
+      : `/api/admin/categories/${item.categoryId}/options?allSizes=1`;
+    const res = await fetch(url).catch(() => null);
+    const data: Options | null = res && res.ok ? await res.json().catch(() => null) : null;
+    setEditLoading(false);
+    if (data && Array.isArray(data.sizes)) setOptionsCache((prev) => ({ ...prev, [item.categoryId]: data }));
+    else setToast('Could not load this line\'s shapes and sizes. Please retry.');
+  }
+  function patchLine(id: string, patch: Partial<CartItem>) {
+    // A rate belongs to the stone it was set for: another shape, size or colour clears it.
+    const newStone = (i: CartItem) => (['shapeId', 'sizeId', 'colorId'] as const).some((k) => k in patch && patch[k] !== i[k]);
+    setCart((current) => current.map((i) => (i.id === id ? { ...i, ...patch, ...(newStone(i) ? { rate: null } : {}) } : i)));
+  }
+  function changeLineShape(item: CartItem, shapeId: number) {
+    const opts = optionsCache[item.categoryId];
+    const shape = opts?.shapes.find((x) => x.id === shapeId);
+    if (!opts || !shape) return;
+    // Same size on the new shape where it has one; otherwise the size is picked next.
+    const size = opts.sizes.find((z) => z.shapeId === shapeId && z.sizeMm === item.sizeMm);
+    patchLine(item.id, { shapeId, shapeName: shape.name, sizeId: (size?.id ?? null) as number, sizeMm: size?.sizeMm ?? '' });
+    if (!size) setEditing({ id: item.id, field: 'size' });
+  }
+  function changeLineSize(item: CartItem, sizeId: number) {
+    const size = optionsCache[item.categoryId]?.sizes.find((z) => z.id === sizeId);
+    if (size) patchLine(item.id, { sizeId: size.id, sizeMm: size.sizeMm });
+  }
+  function changeLineColor(item: CartItem, colorId: number) {
+    const color = optionsCache[item.categoryId]?.colors.find((c) => c.id === colorId);
+    if (color) patchLine(item.id, { colorId: color.id, colorName: color.name, colorCode: color.adminCode || null });
+  }
+  function lineSizeOptions(item: CartItem) {
+    return (optionsCache[item.categoryId]?.sizes || [])
+      .filter((z) => z.shapeId === item.shapeId)
+      .sort((a, b) => (strictSizeNum(a.sizeMm) || 0) - (strictSizeNum(b.sizeMm) || 0) || a.sizeMm.localeCompare(b.sizeMm))
+      .map((z) => ({ id: z.id, name: shapeSizeLabel(item.shapeName, z.sizeMm) }));
   }
 
   // Looked up live from whichever category's options are cached, same as the
@@ -1106,11 +1186,11 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
           <TallyPriceList open={priceListOpen} onClose={() => setPriceListOpen(false)} lines={priceListLines}
             customerId={tallyCustomerId} customerName={selectedCustomer ? (selectedCustomer.company || selectedCustomer.name) : newName || null} onApply={applyRates} />
         )}
-        {cart.length > 1 && !forSupplier && (
+        {cart.length > 0 && !forSupplier && (
           <div className="aob-supplier-tools">
-            <LineFilterBar lines={filterLines} filter={lineFilter} onChange={setLineFilter} supplierName={supplierName} matchCount={targetLines.length} />
+            {cart.length > 1 && supplierPerLine && <LineFilterBar lines={filterLines} filter={lineFilter} onChange={setLineFilter} supplierName={supplierName} matchCount={targetLines.length} />}
             <div className={`admin-order-supplier-all${filtersOn ? ' is-scoped' : ''}`}>
-              <span>{filtersOn ? `Supplier for the ${targetLines.length} filtered line${targetLines.length === 1 ? '' : 's'}` : 'Supplier for all lines'}</span>
+              <span>{filtersOn ? `Supplier for the ${targetLines.length} filtered line${targetLines.length === 1 ? '' : 's'}` : supplierPerLine ? 'Supplier for all lines' : 'Supplier'}</span>
               <IconSelect
                 options={supplierOptions()}
                 value={targetSupplierId || 'all'}
@@ -1120,7 +1200,11 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
                 onAddNew={(typed) => void setLinesSupplier({ typed })}
                 addNewNoun="supplier"
               />
-              <small>Internal only: never shown to the customer. {filtersOn ? 'Only the lines shown below change.' : 'Filter the lines to set a supplier for some of them only.'}</small>
+              <small>
+                Internal only: never shown to the customer. {supplierPerLine
+                  ? <>{filtersOn ? 'Only the lines shown below change.' : 'Each line has its own supplier below.'} <button type="button" className="link-button" onClick={chooseOneSupplier}>Same supplier for all lines</button></>
+                  : <>Used for every line. {cart.length > 1 && <button type="button" className="link-button" onClick={() => setSupplierPerLine(true)}>Different supplier for some lines</button>}</>}
+              </small>
             </div>
           </div>
         )}
@@ -1135,10 +1219,47 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
                 <div key={item.id} className={`po-item-row po-item-row--simple${freshIds.has(item.id) ? ' aob-line-fresh' : ''}`}>
                   <span className="aob-line-no" aria-label={`Line ${index + 1}`}>{index + 1}</span>
                   <div className="po-item-main">
-                    <strong>{item.shapeName} · {shapeSizeLabel(item.shapeName, item.sizeMm)}</strong>
-                    <span>{item.categoryName} · {adminColorLabel(item.colorName, item.colorCode)}{item.orderSpecs && <small style={{display:"block"}}>{specText(item.orderSpecs,item.qty)}</small>} · {orderQtyText(item.qty)}</span>
+                    {(() => {
+                      const editable = lineEditable(item);
+                      const link = (field: EditField, text: string) => editable
+                        ? <button type="button" className={`aob-edit-link${editing?.id === item.id && editing.field === field ? ' is-open' : ''}`} onClick={() => void openEdit(item, field)} title="Tap to change">{text}</button>
+                        : <>{text}</>;
+                      return <>
+                        <strong>{link('shape', item.shapeName || 'Choose shape')} · {link('size', item.sizeMm ? shapeSizeLabel(item.shapeName, item.sizeMm) : 'Choose size')}</strong>
+                        <span>{item.categoryName} · {link('color', adminColorLabel(item.colorName, item.colorCode) || 'Choose colour')}{item.orderSpecs && <small style={{display:"block"}}>{specText(item.orderSpecs,item.qty)}</small>} · {link('qty', orderQtyText(item.qty))}</span>
+                      </>;
+                    })()}
+                    {editing?.id === item.id && (() => {
+                      const opts = optionsCache[item.categoryId];
+                      const f = editing.field;
+                      return (
+                        <div className="aob-line-edit" role="group" aria-label={`Change line ${index + 1}`}>
+                          {f === 'qty' ? null : editLoading && !opts ? <small>Loading…</small> : !opts ? null : <>
+                            <div className="aob-line-edit-field"><span>Shape</span>
+                              <IconSelect key={`s${f}`} options={opts.shapes} leading="icon" value={item.shapeId || 'all'} allLabel="Choose shape" hideAllOption searchable fixedPanel defaultOpen={f === 'shape'}
+                                onChange={(v) => { if (v !== 'all') changeLineShape(item, v); }} />
+                            </div>
+                            <div className="aob-line-edit-field"><span>Size</span>
+                              <IconSelect key={`z${f}${item.shapeId}`} options={lineSizeOptions(item)} value={item.sizeMm ? item.sizeId || 'all' : 'all'} allLabel={lineSizeOptions(item).length ? 'Choose size' : 'No sizes for this shape'} hideAllOption searchable fixedPanel defaultOpen={f === 'size'}
+                                onChange={(v) => { if (v !== 'all') changeLineSize(item, v); }} />
+                            </div>
+                            <div className="aob-line-edit-field"><span>Colour</span>
+                              <IconSelect key={`c${f}`} options={opts.colors.map((c) => ({ ...c, name: adminColorLabel(c.name, c.adminCode) }))} leading="swatch" value={item.colorId || 'all'} allLabel="Choose colour" hideAllOption searchable fixedPanel defaultOpen={f === 'color'}
+                                onChange={(v) => { if (v !== 'all') changeLineColor(item, v); }} />
+                            </div>
+                          </>}
+                          <label className="aob-line-edit-qty"><span>Qty</span>
+                            <input type="number" inputMode="numeric" min={0} step={1} autoFocus={f === 'qty'} placeholder="Later"
+                              value={item.qty || ''}
+                              onChange={(e) => { const n = Math.floor(Number(e.target.value)); patchLine(item.id, { qty: Number.isFinite(n) && n > 0 ? n : 0 }); }}
+                              onKeyDown={(e) => { if (e.key === 'Enter') setEditing(null); }} />
+                          </label>
+                          <button type="button" className="aob-line-edit-done" onClick={() => setEditing(null)}>Done</button>
+                        </div>
+                      );
+                    })()}
                     {item.note && <span className="po-line-note-text">Note: {item.note}</span>}
-                    {!forSupplier && <div className="aob-line-supplier">
+                    {!forSupplier && supplierPerLine && <div className="aob-line-supplier">
                       <span>Supplier</span>
                       <IconSelect
                         options={supplierOptions(item.categoryId > 0 ? item.categoryId : undefined)}
