@@ -1,0 +1,42 @@
+-- Photos for the 36 Rose Cut colours, cut out of the owner's chart. Deploy
+-- public/reference/colors/rose-cut first. A photo set by hand is kept.
+update public.colors k set ref_photo_url = v.url
+from (values
+  ('F-01 China Red', '/reference/colors/rose-cut/f01-china-red.webp'),
+  ('F-02 Purplish Pink', '/reference/colors/rose-cut/f02-purplish-pink.webp'),
+  ('F-03 Kunzite', '/reference/colors/rose-cut/f03-kunzite.webp'),
+  ('F-04 Purple Pinkish', '/reference/colors/rose-cut/f04-purple-pinkish.webp'),
+  ('F-05 L-Pink', '/reference/colors/rose-cut/f05-l-pink.webp'),
+  ('F-06 Sapphire Blue', '/reference/colors/rose-cut/f06-sapphire-blue.webp'),
+  ('F-07 Sky Blue', '/reference/colors/rose-cut/f07-sky-blue.webp'),
+  ('F-08 L-Sky Blue', '/reference/colors/rose-cut/f08-l-sky-blue.webp'),
+  ('F-09 Blue Topaz', '/reference/colors/rose-cut/f09-blue-topaz.webp'),
+  ('F-10 Aquamarine', '/reference/colors/rose-cut/f10-aquamarine.webp'),
+  ('F-11 L-Aquamarine', '/reference/colors/rose-cut/f11-l-aquamarine.webp'),
+  ('F-12 Paraiba Bluish', '/reference/colors/rose-cut/f12-paraiba-bluish.webp'),
+  ('F-13 Paraiba Greenish', '/reference/colors/rose-cut/f13-paraiba-greenish.webp'),
+  ('F-14 Green', '/reference/colors/rose-cut/f14-green.webp'),
+  ('F-15 L-Green', '/reference/colors/rose-cut/f15-l-green.webp'),
+  ('F-16 Apple Green', '/reference/colors/rose-cut/f16-apple-green.webp'),
+  ('F-17 L-Apple Green', '/reference/colors/rose-cut/f17-l-apple-green.webp'),
+  ('F-18 Olive', '/reference/colors/rose-cut/f18-olive.webp'),
+  ('F-19 Golden Yellow', '/reference/colors/rose-cut/f19-golden-yellow.webp'),
+  ('F-20 Fancy Yellow', '/reference/colors/rose-cut/f20-fancy-yellow.webp'),
+  ('F-21 L-Fancy Yellow', '/reference/colors/rose-cut/f21-l-fancy-yellow.webp'),
+  ('F-22 White G', '/reference/colors/rose-cut/f22-white-g.webp'),
+  ('F-23 White D', '/reference/colors/rose-cut/f23-white-d.webp'),
+  ('F-24 Padparadscha', '/reference/colors/rose-cut/f24-padparadscha.webp'),
+  ('F-25 Pink', '/reference/colors/rose-cut/f25-pink.webp'),
+  ('F-26 Morganite Orange', '/reference/colors/rose-cut/f26-morganite-orange.webp'),
+  ('F-27 Champagne', '/reference/colors/rose-cut/f27-champagne.webp'),
+  ('F-28 Vivid Orange', '/reference/colors/rose-cut/f28-vivid-orange.webp'),
+  ('F-29 Violet', '/reference/colors/rose-cut/f29-violet.webp'),
+  ('F-30 Lavender', '/reference/colors/rose-cut/f30-lavender.webp'),
+  ('F-31 Lavender Bluish', '/reference/colors/rose-cut/f31-lavender-bluish.webp'),
+  ('F-32 Tanzanite', '/reference/colors/rose-cut/f32-tanzanite.webp'),
+  ('F-33 Mars Stone', '/reference/colors/rose-cut/f33-mars-stone.webp'),
+  ('F-34 Smoky Grey', '/reference/colors/rose-cut/f34-smoky-grey.webp'),
+  ('F-35 Color Change Champagne', '/reference/colors/rose-cut/f35-color-change-champagne.webp'),
+  ('F-36 Rhodolite', '/reference/colors/rose-cut/f36-rhodolite.webp')
+) as v(name, url)
+where k.name = v.name and k.owner_category_id is null and k.ref_photo_url is null;
