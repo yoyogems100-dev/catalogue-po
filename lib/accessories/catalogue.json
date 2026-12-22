@@ -12868,6 +12868,26 @@
    "swatch": "/po/accessories/f/78f51d490fe317ea.webp"
   },
   {
+   "sku": "Y5-21",
+   "cat": "y5",
+   "code": "PLM",
+   "name": "Plum",
+   "style": "Solid",
+   "colours": [
+    "Plum purple cord",
+    "Gold-tone tips"
+   ],
+   "dots": [
+    "#712F5D",
+    "#cccccc"
+   ],
+   "families": [
+    "Lilac & Violet"
+   ],
+   "thumb": "/po/accessories/t/ab968316b2b42f2e.webp",
+   "swatch": "/po/accessories/f/1235265e597ad1d4.webp"
+  },
+  {
    "sku": "Y63-01",
    "cat": "y63",
    "code": "WIN",
