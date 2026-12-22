@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
     return pdf || NextResponse.json({ error: 'This category has no customer price list.' }, { status: 404 });
   }
 
-  // Excellent is two lists (Fancy shapes / Regular): the dialog says which.
+  // Excellent and Coloured CZ are two lists each: the dialog says which.
   const group = parseShapeGroup(categoryId, body?.shape_group);
 
   // Every other category: the plain price list, for a customer and a date --
@@ -115,7 +115,7 @@ async function standardPdf(categoryId: number, opts: { customerName?: string | n
   const loaded = await loadStandardPriceList(categoryId, opts);
   if ('error' in loaded) return NextResponse.json({ error: loaded.error }, { status: loaded.status });
   const { data } = loaded;
-  if (opts.group && !data.sections.length) return NextResponse.json({ error: `${SHAPE_GROUP_LABEL[opts.group]} has no prices saved yet.` }, { status: 404 });
+  if (opts.group && !data.sections.length) return NextResponse.json({ error: `No prices are saved for ${SHAPE_GROUP_LABEL[opts.group]} yet.` }, { status: 404 });
   const rounding = opts.rounding || 'exact';
   if (rounding !== 'exact' && data.currency !== 'RMB') {
     for (const section of data.sections) for (const row of section.rows) {

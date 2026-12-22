@@ -45,7 +45,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           <p className="price-lists-empty">No category has prices saved yet.</p>
         ) : (
           <ul className="price-lists">
-            {/* Excellent downloads as two lists: Fancy shapes and Regular. */}
+            {/* Excellent and Coloured CZ download as two lists each. */}
             {priced.flatMap((c) => c.groups.length
               ? c.groups.map((g) => ({ ...c, ...g, key: `${c.id}-${g.group}`, name: `${c.name} · ${SHAPE_GROUP_LABEL[g.group]}`, q: `category_id=${c.id}&shape_group=${g.group}` }))
               : [{ ...c, key: String(c.id), q: `category_id=${c.id}` }]).map((c) => (

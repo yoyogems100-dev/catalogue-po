@@ -29,7 +29,7 @@ export async function allPriceListsPdf(currency: PriceCurrency) {
       pages.push(React.createElement(GSeriesPriceListPage, { key: c.id, data: gSeries }));
       continue;
     }
-    // Excellent prints as its two lists, Fancy shapes then Regular.
+    // Excellent and Coloured CZ print as their two lists.
     const groups = shapeGroupsFor(c.id);
     for (const group of groups.length ? groups : [null]) {
       const loaded = await loadStandardPriceList(c.id, { currency, group });

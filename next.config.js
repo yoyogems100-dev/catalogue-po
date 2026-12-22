@@ -4,7 +4,7 @@ const nextConfig = {
     // The shared shape photos too: a shape with no category-specific photo
     // falls back to its own reference photo (e.g. Moissanite Tapered Baguette).
     // The illustrated G-Series price list prints colour and shape photos.
-    '/api/admin/pricing/pdf': ['./public/reference/colors/crushed-ice/*', './public/reference/stones/*', './public/moissanite-shapes/*.png', './public/excellent-shapes/*'],
+    '/api/admin/pricing/pdf': ['./public/reference/colors/crushed-ice/*', './public/reference/colors/rose-cut/*', './public/reference/stones/*', './public/moissanite-shapes/*.png', './public/excellent-shapes/*'],
     '/api/categories/*/size-chart': ['./public/moissanite-shapes/*.png', './public/excellent-shapes/*', './public/reference/stones/*'],
     // The order and invoice PDFs print each colour's reference photo.
     '/api/admin/orders/\\[id\\]/{pdf,invoice}': ['./public/reference/colors/**', './public/pearl-colors/*'],

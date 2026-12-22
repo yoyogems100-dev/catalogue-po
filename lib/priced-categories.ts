@@ -8,7 +8,7 @@ import { parseCurrency, type PriceCurrency } from '@/lib/price-currency';
 // folder and the deploy goes over the Hobby plan's 12 functions.
 
 export type PricedCategory = { id: number; name: string; slug: string; sizes: number; pricedSizes: number; currency: PriceCurrency;
-  /** Excellent: each of its two lists that has prices. Empty for everyone else. */
+  /** Excellent and Coloured CZ: each of their two lists that has prices. Empty for everyone else. */
   groups: { group: ShapeGroup; sizes: number; pricedSizes: number }[] };
 
 /**
