@@ -10,6 +10,7 @@ import { DEFAULT_SETTINGS, WINDOW_DAYS, inventory, inventorySummary, needsOrder,
 import { day, qty, rate, rupeesShort } from '@/lib/tally/format';
 import { useKept } from './kept';
 import { Tile } from './views';
+import { ListCheck } from './check';
 import type { Go } from './TallyPortal';
 import './inventory.css';
 
@@ -95,6 +96,7 @@ export function InventoryTab({ ix, go }: { ix: TallyIndex; go: Go }) {
   return (
     <section className="tp-inv">
       <p className="tp-home-asof">Stock in hand up to the last entry in Tally, <strong>{day(ix.data.meta.lastDate)}</strong>. Sales pace is the last {WINDOW_DAYS} days.</p>
+      <ListCheck ix={ix} go={go} stockFirst />
       <div className="tp-tiles tp-inv-kpis">
         <Tile label="To order from China" value={String(sum.china)} sub="Below minimum" tone={sum.china ? 'bad' : ''} onClick={() => setView('china')} />
         <Tile label="Below minimum" value={String(sum.low)} sub="All suppliers" tone={sum.low ? 'you-owe' : ''} onClick={() => setView('order')} />

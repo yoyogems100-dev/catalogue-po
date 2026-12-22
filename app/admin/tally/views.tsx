@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TallyLine } from '@/lib/tally/types';
 import {
-  balanceOf, groupsFor, isBadDebt, itemsFor, matchItems, monthly, norm, orderGap, overview, periodAnswer, roleOf,
+  balanceOf, groupsFor, isBadDebt, isRmbParty, itemsFor, matchItems, monthly, norm, orderGap, overview, periodAnswer, roleOf,
   searchParties, searchStock, voucherKind, voucherLabel, type Answer, type ItemAgg, type Lines, type TallyIndex,
   SUGGESTIONS
 } from '@/lib/tally/query';
@@ -13,6 +13,7 @@ import { useKept } from './kept';
 import { PartyDuesCard } from './dues';
 import { ChinaPriceCard, ChinaStockNote } from './china';
 import { symOf } from '@/lib/tally/china';
+import { ListCheck } from './check';
 
 /* ================= shared bits ================= */
 
@@ -479,6 +480,7 @@ export function PartyView({ ix, name, go }: { ix: TallyIndex; name: string; go: 
 
       <BalanceHero ix={ix} i={i} />
       <PartyDuesCard ix={ix} i={i} />
+      {role !== 'Supplier' && !isRmbParty(ix, i) && <ListCheck key={p.name} ix={ix} go={go} party={i} />}
 
       <div className="tp-tiles small">
         {(a.sales.length > 0 || !a.purchases.length) && <>

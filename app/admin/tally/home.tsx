@@ -10,6 +10,7 @@ import { day, daysBetween, month, qty, rupeesShort, since } from '@/lib/tally/fo
 import { MonthChart, PartyButton, Recent, Tile } from './views';
 import type { Go } from './TallyPortal';
 import { InventoryTiles } from './inventory';
+import { ListCheck } from './check';
 
 const short = (ym: string) => month(ym).split(' ')[0];
 
@@ -42,6 +43,7 @@ export function HomeTab({ ix, go, onAsk }: { ix: TallyIndex; go: Go; onAsk: (q: 
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about a customer, a stone, or anything…" aria-label="Ask a question about your Tally data" enterKeyHint="search" />
         <button className="btn tp-askgo" disabled={!q.trim()}>Ask</button>
       </form>
+      <ListCheck ix={ix} go={go} />
       <p className="tp-home-asof">Figures up to the last entry in Tally, <strong>{day(h.today)}</strong>.</p>
 
       <div className="tp-tiles tp-home-kpis">
