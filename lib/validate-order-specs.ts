@@ -1,6 +1,7 @@
 import {supabaseAdmin} from './supabase-admin';
 import {ANY_CATEGORY_ID} from './cart-storage';
 import {specialCategory,validLineQuantity,gradeSpec,optionSpec,type OrderSpecs} from './order-specs';
+import {hasOwnColors,colorFitsShape} from './shape-colors';
 import {normalWeight,weightList} from './size-weights';
 import {parseCategoryQualities,parseShapeQualities,lineQualities,QUALITIES_SETTING_KEY,SHAPE_QUALITIES_SETTING_KEY,TYPES_SETTING_KEY,parseCategoryTypes,typesFor,type CategoryQualities,type ShapeQualities} from './qualities';
 // Canonicalize only the two scoped category configurations before any order writes.
@@ -104,6 +105,12 @@ export async function validateOrderSpecs<T extends {categoryId:number;shapeId:nu
     const size=await database.from('shape_sizes').select('shape_id').eq('id',item.sizeId).maybeSingle();
     if(size.error)throw Error('Could not validate category options. Please retry.');
     if(!size.data||size.data.shape_id!==item.shapeId)throw Error('Choose a size that matches the selected shape.');
+   }
+   // Rose Cut in CZ comes only in its own colours, and they in no other CZ shape.
+   if(item.colorId!==null&&hasOwnColors(item.categoryId)) {
+    const color=await database.from('colors').select('name').eq('id',item.colorId).maybeSingle();
+    if(color.error||!color.data)throw Error('Could not validate category options. Please retry.');
+    if(!colorFitsShape(item.categoryId,item.shapeId,color.data.name))throw Error('This shape is not offered in the chosen color. Please choose again.');
    }
    // Categories that list which colours/materials each shape+size comes in
    // (Semi Precious Beads) only accept those pairs.

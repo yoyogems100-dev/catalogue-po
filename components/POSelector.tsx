@@ -12,6 +12,7 @@ import { useCategoryQualities, useOrderPreferences, useShapeQualities, useUsualP
 import { usualDropdownIds } from '@/lib/usual-picks';
 import { pickQualities, lineQualities, type ShapeQualities } from '@/lib/qualities';
 import IconSelect from './IconSelect';
+import { ownColorsBySize } from '@/lib/shape-colors';
 import { allowedColorsOf, facetAvailability, keepAvailable, pickedSizeRows, sizeGroupsOf, STONE_FIRST_CATEGORY_ID, stoneChoices, stoneDefaults } from '@/lib/faceted-picker';
 import { incompatibleShapeIds, NO_SHARED_SIZE_NOTE, NO_SHARED_SIZE_REASON } from '@/lib/shape-size-compat';
 import ColorSwatch from './ColorSwatch';
@@ -335,7 +336,13 @@ export default function POSelector({
   }, [shapeHidden, colorHidden, sizeHidden, pickShapeIds.length, pickColorIds.length, pickSizeIdxs.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // Categories like Semi Precious Beads list which materials each shape+size
   // comes in; there the material list and the shape/size lists narrow each other.
-  const allowedBySize = useMemo(() => allowedColorsOf(sizeColors), [sizeColors]);
+  // A shape with its own colours (Rose Cut in CZ) is held to them the same way,
+  // but the colour field stays where it is.
+  const listsMaterials = !!sizeColors?.length;
+  const allowedBySize = useMemo(
+    () => allowedColorsOf(sizeColors) ?? ownColorsBySize(categoryId, sizes.map((s) => ({ id: s.id, shapeId: s.shape_id })), colors),
+    [sizeColors, categoryId, sizes, colors]
+  );
   const comboAllowed = (sizeId: number, colorId: number) => !allowedBySize || !!allowedBySize.get(sizeId)?.has(colorId);
 
   // Lab Grown Stones: the stone is chosen first and brings its own shape and size.
@@ -1024,7 +1031,7 @@ export default function POSelector({
               </div>
             </div>
           )}
-          {(!allowedBySize || stoneFirst) && !colorHidden && colorField}
+          {(!listsMaterials || stoneFirst) && !colorHidden && colorField}
           {!sizeGrid && categoryId !== GLASS_PEARLS_CATEGORY_ID && !shapeHidden && <div>
             <label className="po-label">{shapeLabel}</label>
             {stoneSizesFixed ? stoneFact(shapes.filter((s) => pickShapeIds.includes(s.id)).map((s) => s.name).join(', '), shapeLabel) : <IconSelect
@@ -1077,7 +1084,7 @@ export default function POSelector({
               </button>
             )}
           </div>}
-          {allowedBySize && !stoneFirst && !colorHidden && colorField}
+          {listsMaterials && !stoneFirst && !colorHidden && colorField}
           {weighted && !sizeGrid && !tableMode && (
             <div>
               <label className="po-label" id="po-weight-label">Weight of 1000 pcs (gm)</label>

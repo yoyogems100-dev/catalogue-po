@@ -7,6 +7,7 @@ import { lineInrPrice, type CategoryPricing } from '@/lib/pricing-calc';
 import { specialCategory } from '@/lib/order-specs';
 import { priceUnitLabel } from '@/lib/price-unit';
 import type { PhotoGroup } from '@/lib/photo-groups';
+import { colorFitsShape } from '@/lib/shape-colors';
 import { allowedColorsOf, STONE_FIRST_CATEGORY_ID } from '@/lib/faceted-picker';
 
 export type SheetPhoto = {
@@ -153,7 +154,9 @@ export default function ProductSheet({
 
   const special = specialCategory(categoryId);
   const shape = shapeId === 'all' ? null : shapes.find((s) => s.id === shapeId) || null;
-  const color = colorId === 'all' ? null : colors.find((c) => c.id === colorId) || null;
+  // Rose Cut in CZ has its own colours; a colour the chosen shape doesn't come in counts as not chosen.
+  const fitsShape = (c: Ref) => !shape || colorFitsShape(categoryId, shape.id, c.name);
+  const color = colorId === 'all' ? null : colors.find((c) => c.id === colorId && fitsShape(c)) || null;
   const pickedSizes = sizeOffer.options.filter((s) => sizeIds.includes(s.id));
   // One size picked: its price can be shown.
   const size = pickedSizes.length === 1 ? pickedSizes[0] : null;
@@ -248,7 +251,7 @@ export default function ProductSheet({
         <IconSelect
           categoryId={categoryId}
           optionKind="color"
-          options={colorOffer.options}
+          options={colorOffer.options.filter(fitsShape)}
           value={colorId}
           onChange={chooseColor}
           allLabel={`Select ${(optionLabel || 'Color').toLowerCase()}`}
