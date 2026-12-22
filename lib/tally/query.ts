@@ -172,7 +172,7 @@ export function nameScore(query: string, key: string): number {
 }
 
 /** True if a and b differ by at most one insert, delete or substitution (catches small typos). */
-function editWithin1(a: string, b: string) {
+export function editWithin1(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0, j = 0, edits = 0;
   while (i < a.length && j < b.length) {
