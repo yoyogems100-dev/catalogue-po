@@ -83,6 +83,12 @@ export async function POST(req: NextRequest) {
     const n = Number(item?.supplierId);
     return Number.isSafeInteger(n) && n > 0 ? n : null;
   });
+  // A selling rate the team set from the price list (₹ per piece). It is the
+  // line's price, as if typed on the order page afterwards.
+  const rateByLine: (number | null)[] = (Array.isArray(body.cart) ? body.cart : []).map((item: any) => {
+    const n = Number(item?.rate);
+    return Number.isFinite(n) && n > 0 && n < 10_000_000 ? Math.round(n * 10000) / 10000 : null;
+  });
   const pickedSupplierIds = [...new Set(supplierByLine.filter((n): n is number => n !== null))];
   if (pickedSupplierIds.length) {
     const { data: found, error: supplierError } = await supabaseAdmin.from('suppliers').select('id').in('id', pickedSupplierIds).is('deleted_at', null);
@@ -130,7 +136,7 @@ export async function POST(req: NextRequest) {
     order_specs: item.orderSpecs || null,
     request_type: item.requestType,
     note: cleanLineNote(item.note),
-    unit_price: item.unitPriceInr ?? null,
+    unit_price: rateByLine[n] ?? item.unitPriceInr ?? null,
     ...(supplierByLine[n] ? { supplier_id: supplierByLine[n] } : {})
   }));
 

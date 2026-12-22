@@ -15,6 +15,7 @@ import { cleanLastOrder, usualDropdownIds, EMPTY_USUAL, type LastOrder, type Usu
 import { categoryIconUrl } from '@/lib/category-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TallyPartyBar, TallyPriceHint, useTallyPrices } from '@/components/admin/TallyPriceHints';
+import TallyPriceList from '@/components/admin/TallyPriceList';
 import { useRouter } from 'next/navigation';
 import type { CategoryPricing } from '@/lib/pricing-calc';
 import { lineInrPrice } from '@/lib/pricing-calc';
@@ -82,6 +83,8 @@ type CartItem = {
   note?: string | null;
   /** Internal only: who this line is bought from. Never shown to the buyer. */
   supplierId?: number | null;
+  /** Selling rate in ₹ per piece, set from the price list; saved as the line's price. */
+  rate?: number | null;
 };
 type SupplierChoice = { id: number; name: string; categoryIds: number[] };
 
@@ -371,6 +374,21 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
     colorId: item.colorId || null, grade: specGrade(item.orderSpecs)
   })), [cart]);
   const tally = useTallyPrices(tallyCustomerId, priceLines);
+  // "Get price list": every line with a suggested rate; chosen rates go on the lines.
+  const [priceListOpen, setPriceListOpen] = useState(false);
+  const priceListLines = useMemo(() => cart.filter((item) => item.categoryId > 0).map((item) => ({
+    key: item.id,
+    label: `${item.colorName} · ${item.shapeName}${item.sizeMm ? ` ${shapeSizeLabel(item.shapeName, item.sizeMm)}` : ''}`,
+    note: [specGrade(item.orderSpecs), item.note].filter(Boolean).join(' · ') || null,
+    qty: item.qty, categoryId: item.categoryId, shapeId: item.shapeId || null, sizeMm: item.sizeId ? item.sizeMm : null,
+    colorId: item.colorId || null, grade: specGrade(item.orderSpecs), rate: item.rate ?? null
+  })), [cart]);
+  const applyRates = (rates: Record<string, number | null>) =>
+    setCart((current) => current.map((i) => (i.id in rates ? { ...i, rate: rates[i.id] } : i)));
+  const setLineRate = (id: string, text: string) => {
+    const n = Number(text.replace(/[₹,\s]/g, ''));
+    setCart((current) => current.map((i) => (i.id === id ? { ...i, rate: text.trim() && Number.isFinite(n) && n > 0 ? n : null } : i)));
+  };
   // No category chosen: the category is optional (owner, 2026-12-07), so the
   // lists offer every shape, colour and size in the catalogue and the line is
   // saved as "Stone to confirm". A category can be set later on the order.
@@ -685,7 +703,9 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
     else setToast('Could not load this line\'s shapes and sizes. Please retry.');
   }
   function patchLine(id: string, patch: Partial<CartItem>) {
-    setCart((current) => current.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+    // A rate belongs to the stone it was set for: another shape, size or colour clears it.
+    const newStone = (i: CartItem) => (['shapeId', 'sizeId', 'colorId'] as const).some((k) => k in patch && patch[k] !== i[k]);
+    setCart((current) => current.map((i) => (i.id === id ? { ...i, ...patch, ...(newStone(i) ? { rate: null } : {}) } : i)));
   }
   function changeLineShape(item: CartItem, shapeId: number) {
     const opts = optionsCache[item.categoryId];
@@ -714,6 +734,7 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
   // Looked up live from whichever category's options are cached, same as the
   // customer-facing builder -- not stored on the cart item itself.
   function unitPriceInr(item: CartItem): number | null {
+    if (item.rate && item.rate > 0) return item.rate;
     if(item.orderSpecs) return null;
     const pricing = optionsCache[item.categoryId]?.pricing;
     if (!pricing) return null;
@@ -767,7 +788,8 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
           colorName: i.colorName,
           qty: i.qty,
           note: i.note || null,
-          supplierId: i.supplierId || null
+          supplierId: i.supplierId || null,
+          rate: i.rate && i.rate > 0 ? i.rate : null
         }))
       })
     });
@@ -1154,6 +1176,16 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
         </div>
 
         {cart.length > 0 && !forSupplier && <TallyPartyBar customerId={tallyCustomerId} {...tally} />}
+        {priceListLines.length > 0 && !forSupplier && (
+          <div className="tpl-open-row">
+            <button type="button" className="po-paste-btn" onClick={() => setPriceListOpen(true)}>Get price list</button>
+            <small>Suggested rates for every line from Tally history: copy them for the buyer or put them on the order.</small>
+          </div>
+        )}
+        {!forSupplier && (
+          <TallyPriceList open={priceListOpen} onClose={() => setPriceListOpen(false)} lines={priceListLines}
+            customerId={tallyCustomerId} customerName={selectedCustomer ? (selectedCustomer.company || selectedCustomer.name) : newName || null} onApply={applyRates} />
+        )}
         {cart.length > 0 && !forSupplier && (
           <div className="aob-supplier-tools">
             {cart.length > 1 && supplierPerLine && <LineFilterBar lines={filterLines} filter={lineFilter} onChange={setLineFilter} supplierName={supplierName} matchCount={targetLines.length} />}
@@ -1241,6 +1273,13 @@ export default function AdminOrderBuilder({ allCategories: initialCategories, al
                       />
                     </div>}
                     <TallyPriceHint prices={tally.reply?.results?.[item.id]} party={tally.reply?.party} />
+                    {!forSupplier && (
+                      <label className="aob-line-rate">
+                        <span>Rate ₹</span>
+                        <input inputMode="decimal" key={`${item.id}:${item.rate ?? ''}`} defaultValue={item.rate ?? ''} placeholder="—"
+                          onBlur={(e) => setLineRate(item.id, e.target.value)} aria-label={`Selling rate for line ${index + 1}`} />
+                      </label>
+                    )}
                     {unit !== null && item.qty > 0 && (
                       <span className="mono po-item-price">&#8377;{unit.toFixed(2)} &times; {item.qty} = &#8377;{(unit * item.qty).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
                     )}

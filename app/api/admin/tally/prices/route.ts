@@ -5,7 +5,7 @@ import { tallyGate } from '@/lib/tally/auth';
 import { DATA_FILE, readTallyFile } from '@/lib/tally/store';
 import { loadCatalogueMap } from '@/lib/catalogue-map';
 import type { TallyData } from '@/lib/tally/types';
-import { PARTY_LINKS_SETTING_KEY, buildPriceIndex, parsePartyLinks, pricesFor, suggestParties, type PriceIndex, type PriceLine } from '@/lib/tally/price-history';
+import { PARTY_LINKS_SETTING_KEY, buildPriceIndex, parsePartyLinks, pricesFor, suggestParties, suggestRate, type PriceIndex, type PriceLine, type Suggestion } from '@/lib/tally/price-history';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +62,14 @@ export async function POST(req: NextRequest) {
       if (exact) party = exact.name;
     }
   }
+  // The price list can name a Tally party itself (a buyer with no website
+  // account), and other parties to count with them (one buyer, two names).
+  const known = (v: unknown) => (typeof v === 'string' && index.customers.some((c) => c.name === v) ? v : null);
+  const askedParty = known(body?.party);
+  if (askedParty) party = askedParty;
+  const also = (Array.isArray(body?.also) ? body.also : []).map(known).filter((v: string | null): v is string => !!v).slice(0, 10);
+  const wantSuggest = body?.suggest === true;
+  const suggest: Record<string, Suggestion> = {};
 
   const results: Record<string, ReturnType<typeof pricesFor>> = {};
   for (const raw of rawLines) {
@@ -77,8 +85,9 @@ export async function POST(req: NextRequest) {
       grade: typeof l.grade === 'string' ? l.grade : null
     };
     results[key] = pricesFor(index, party, line, 4);
+    if (wantSuggest) suggest[key] = suggestRate(index, party, also, { ...line, qty: num(l.qty) });
   }
-  return NextResponse.json({ gate, party, linked, suggestions, customers: index.customers.map((c) => c.name), asOf: lastDate, results }, { headers: { 'Cache-Control': 'private, no-store' } });
+  return NextResponse.json({ gate, party, linked, suggestions, customers: index.customers.map((c) => c.name), asOf: lastDate, results, ...(wantSuggest ? { suggest, also } : {}) }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 // Remember which Tally name a website customer is billed under ('' forgets it).
