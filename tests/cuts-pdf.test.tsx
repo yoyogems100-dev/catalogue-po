@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import { cutFromNotes, cutsPdfItems, groupByCut, matchColorCode, notesWithCut, parseCutsPdfRequest, repeatedColours } from '../lib/cuts-pdf';
+import { cutFromNotes, cutsPdfItems, fillColours, groupByCut, matchColorCode, notesWithCut, parseCutsPdfRequest, repeatedColours } from '../lib/cuts-pdf';
 import { onIvory } from '../lib/pdf/ivory';
 import { BODY_H, CONTENT_W, COVER_H, COVER_LABEL_H, COVER_MAX, blockH, coverGrid, layoutCuts } from '../lib/pdf/cuts-layout';
 
@@ -38,7 +38,25 @@ test('request is validated', () => {
   assert.ok('error' in parseCutsPdfRequest(null));
   assert.ok('error' in parseCutsPdfRequest({ items: [{ photo_id: 1, cut: 'Round', code: ' ' }] }));
   assert.ok('error' in parseCutsPdfRequest({ items: [{ photo_id: 1, cut: 'a', code: 'b' }, { photo_id: 1, cut: 'a', code: 'b' }] }));
-  assert.deepEqual(parseCutsPdfRequest({ items: [{ photo_id: 1, cut: ' Round ', code: 'YOTCF-01' }] }), { items: [{ photoId: 1, cut: 'Round', code: 'YOTCF-01' }] });
+  assert.deepEqual(parseCutsPdfRequest({ items: [{ photo_id: 1, cut: ' Round ', code: 'YOTCF-01' }] }), { items: [{ photoId: 1, cut: 'Round', code: 'YOTCF-01' }], onlyCut: null, fill: [] });
+  const one = { photo_id: 1, cut: 'Rose', code: 'A' }, two = { photo_id: 2, cut: 'Round', code: 'B' };
+  assert.deepEqual(parseCutsPdfRequest({ items: [one], single_cut: true, fill: [two] }), { items: [{ photoId: 1, cut: 'Rose', code: 'A' }], onlyCut: 'Rose', fill: [{ photoId: 2, cut: 'Round', code: 'B' }] });
+  assert.ok('error' in parseCutsPdfRequest({ items: [one, two], single_cut: true }));
+  assert.ok('error' in parseCutsPdfRequest({ items: [one], fill: [two] }));
+});
+
+test('one cut on its own: one page, missing colours filled from a single other cut', () => {
+  const all = [cut('Firework', 24), cut('Round', 24), cut('Cushion', 6)];
+  const flat = all.flatMap((s) => s.stones.map((x) => ({ ...x, cut: s.cut })));
+  const others = flat.filter((x) => x.cut !== 'Cushion');
+  const fill = fillColours(all[2].stones.map((x) => x.code), others);
+  assert.equal(fill.length, 18);
+  assert.ok(fill.every((x) => x.cut === 'Round'));
+  assert.deepEqual(fillColours(all[0].stones.map((x) => x.code), others), []);
+  const pages = layoutCuts([all[2]], [{ shownIn: 'Round', stones: fill }]);
+  assert.equal(pages.length, 1);
+  assert.equal(new Set([...pages[0][0].rows.flat(), ...pages[0][0].otherRows.flat()].map((x) => x.code)).size, 24);
+  assert.equal(layoutCuts([all[0]], [null]).length, 1);
 });
 
 test('white backdrops become ivory; dark ones are left alone', async () => {

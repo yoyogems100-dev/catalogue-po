@@ -43,8 +43,9 @@ export function otherColours(sections: CutsPdfSection[]): (OtherColours | null)[
  * a row, or five or six when it has many. A short cut fills the space left on
  * an earlier page, and a page that would still be half empty prints its stones
  * larger. Only a cut too long for any page runs on to the next.
+ * `extra` is each cut's other colours, when not to be taken from `sections`.
  */
-export function layoutCuts(sections: CutsPdfSection[]): CutsBlock[][] {
+export function layoutCuts(sections: CutsPdfSection[], extra: (OtherColours | null)[] = otherColours(sections)): CutsBlock[][] {
   type Part = { cut: string; continued: boolean; cols: number; stones: CutsPdfStone[]; others: OtherColours | null };
   const pages: { left: number; parts: Part[] }[] = [];
   const height = (p: Part, cols = p.cols) => blockH(p.stones.length, cols, p.others?.stones.length);
@@ -55,7 +56,6 @@ export function layoutCuts(sections: CutsPdfSection[]): CutsBlock[][] {
     page.parts.push(part);
     page.left -= need;
   };
-  const extra = otherColours(sections);
   sections.forEach(({ cut, stones }, n) => {
     if (!stones.length) return;
     const others = extra[n];

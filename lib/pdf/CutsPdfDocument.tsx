@@ -3,10 +3,14 @@ import { Document, Font, Page, Text, View, Image, StyleSheet } from '@react-pdf/
 import { PDF_BRAND_TAGLINE } from './brand';
 import { IVORY } from './ivory';
 import { PageWatermark } from './PageWatermark';
-import { CONTENT_W, COVER_H, COVER_LABEL_H, COVER_MAX, HEAD_H, OTHER_HEAD_H, PAD, coverGrid, layoutCuts, otherTileH, tileH, tileW, type CutsPdfSection } from './cuts-layout';
+import { CONTENT_W, COVER_H, COVER_LABEL_H, COVER_MAX, HEAD_H, OTHER_HEAD_H, PAD, coverGrid, layoutCuts, otherTileH, tileH, tileW, type CutsPdfSection, type OtherColours } from './cuts-layout';
 
 /** `colours` is how many colours the category has; every cut is made in all of them. */
-export type CutsPdfData = { title: string; colours: number; sections: CutsPdfSection[]; logoUrl: string | null };
+export type CutsPdfData = {
+  title: string; colours: number; sections: CutsPdfSection[]; logoUrl: string | null;
+  /** A PDF of one cut: no cover, and its missing colours come from here. */
+  single?: { others: OtherColours | null };
+};
 
 const INK = '#12233F', NAVY = '#1B3A6B', GOLD = '#9C7A25', GREY = '#6b6451', LINE = '#e2d9c3';
 // The brand's heading face. next.config.js ships assets/fonts with the API routes.
@@ -61,9 +65,10 @@ export default function CutsPdfDocument({ data }: { data: CutsPdfData }) {
   const grid = coverGrid(shown.length);
   // Neighbouring cuts show different colours on the cover.
   const coverStones = shown.map((s, i) => ({ cut: s.cut, image: s.stones[Math.floor(((i * 0.38 + 0.2) % 1) * s.stones.length)].image }));
+  const pages = data.single ? layoutCuts(sections, [data.single.others]) : layoutCuts(sections);
   return (
-    <Document title={`${data.title} Cuts & Colours`} author="YOYO GEMS">
-      <Page size="A4" style={css.page}>
+    <Document title={data.single ? `${data.title} ${sections[0].cut}` : `${data.title} Cuts & Colours`} author="YOYO GEMS">
+      {!data.single && <Page size="A4" style={css.page}>
         <View style={{ alignItems: 'center', paddingTop: 14 }} wrap={false}>
           {data.logoUrl && <Image src={data.logoUrl} style={css.coverLogo} />}
           <Text style={css.coverTitle}>{data.title}</Text>
@@ -84,9 +89,9 @@ export default function CutsPdfDocument({ data }: { data: CutsPdfData }) {
         </View>
         <Footer />
         <PageWatermark />
-      </Page>
+      </Page>}
 
-      {layoutCuts(sections).map((blocks, i) => (
+      {pages.map((blocks, i) => (
         <Page key={`cuts-${i}`} size="A4" style={css.page}>
           <Masthead data={data} />
           {blocks.map((b) => (
