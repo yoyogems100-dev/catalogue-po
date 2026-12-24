@@ -57,9 +57,9 @@ test('Draft orders sits in the PO portal Orders group and highlights on its own'
 });
 
 test('drafts never reach order queries: only the drafts code touches order_drafts', () => {
-  // The create route only deletes a placed draft; no order list, count,
+  // Order creation only deletes a placed draft; no order list, count,
   // notification or customer page reads the table.
-  const create = readFileSync(new URL('../app/api/admin/orders/create/route.ts', import.meta.url), 'utf8');
+  const create = readFileSync(new URL('../lib/admin-order.ts', import.meta.url), 'utf8');
   assert.match(create, /deleteOrderDraft\(draftId\)/);
   const orders = readFileSync(new URL('../app/admin/orders/page.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(orders, /from\('order_drafts'\)/);
