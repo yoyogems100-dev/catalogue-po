@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PdfPreviewDialog, { fetchPdf, saveBlobUrl, type PdfPreviewFile } from '@/components/admin/PdfPreview';
-import { cutsPdfItems, groupByCut, matchColorCode, notesWithCut, repeatedColours } from '@/lib/cuts-pdf';
+import { cutsPdfItems, fillColours, groupByCut, matchColorCode, notesWithCut, repeatedColours } from '@/lib/cuts-pdf';
 
 type Photo = { id: number; url: string | null; notes: string | null; shapeIds: number[]; colorIds: number[]; isCoverOnly: boolean; parentPhotoId: number | null };
 type Row = { photoId: number; url: string | null; notes: string | null; cut: string; savedCut: string; code: string; savedCode: string; include: boolean };
@@ -24,6 +24,8 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [rows, setRows] = useState<Row[]>([]);
+  // The one cut to download, by its saved name; null is every cut.
+  const [only, setOnly] = useState<string | null>(null);
   const [save, setSave] = useState(true);
   const [busy, setBusy] = useState<'' | 'preview' | 'download'>('');
   const [error, setError] = useState('');
@@ -35,9 +37,11 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
     const byId = new Map(rows.map((r) => [r.photoId, r]));
     return bySaved.map((g) => ({ savedCut: g.cut, rows: g.items.map((i) => byId.get(i.photoId)!) }));
   }, [rows]);
-  const chosen = rows.filter((r) => r.include);
+  const onlyCut = groups.some((g) => g.savedCut === only) ? only : null;
+  const shown = onlyCut === null ? rows : rows.filter((r) => r.savedCut === onlyCut);
+  const chosen = shown.filter((r) => r.include);
   const missing = chosen.filter((r) => !r.code.trim() || !r.cut.trim()).length;
-  const changed = rows.filter((r) => r.cut.trim() !== r.savedCut || printed(r.code) !== r.savedCode);
+  const changed = shown.filter((r) => r.cut.trim() !== r.savedCut || printed(r.code) !== r.savedCode);
   // A code outside the category's colours can only be printed, not saved.
   const savable = changed.filter((r) => r.cut.trim() && matchColorCode(r.code, colors));
   const unknown = changed.filter((r) => r.code.trim() && !matchColorCode(r.code, colors));
@@ -53,6 +57,7 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
       const p = byId.get(i.photoId)!;
       return { photoId: i.photoId, url: p.url, notes: p.notes, cut: i.cut, savedCut: i.cut, code: i.code, savedCode: i.code, include: !repeats.has(i.photoId) };
     }));
+    setOnly(null);
     setSave(true);
     setError('');
     if (!ref.current?.open) ref.current?.showModal();
@@ -68,11 +73,18 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
 
-  const makePdf = () => fetchPdf(`/api/admin/categories/${categoryId}/photos-zip`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items: chosen.map((r) => ({ photo_id: r.photoId, cut: r.cut, code: printed(r.code) })) })
-  });
+  const makePdf = () => {
+    const send = (r: Row) => ({ photo_id: r.photoId, cut: r.cut, code: printed(r.code) });
+    const items = chosen.map(send);
+    // One cut still shows every colour: those it has no photo of come from another cut.
+    const fill = onlyCut === null ? [] : fillColours(shown.map((r) => printed(r.code)),
+      rows.filter((r) => r.savedCut !== onlyCut && r.include && r.cut.trim() && r.code.trim()).map(send));
+    return fetchPdf(`/api/admin/categories/${categoryId}/photos-zip`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, single_cut: onlyCut !== null, fill })
+    });
+  };
 
   /** Corrections go on the photos themselves: the colour tag and the note. */
   async function saveChanges() {
@@ -104,7 +116,7 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
     try {
       if (kind === 'preview') {
         const { url, fileName } = await makePdf();
-        setPreview({ url, fileName, title: 'Cuts & colours preview' });
+        setPreview({ url, fileName, title: onlyCut === null ? 'Cuts & colours preview' : `${shown[0].cut} preview` });
       } else {
         if (save) await saveChanges();
         // The PDF on screen is the same one, so it isn't made twice.
@@ -131,10 +143,17 @@ export default function CutsPdfButton({ categoryId, photos, shapes, colors, onSa
           <button type="button" aria-label="Close" onClick={() => ref.current?.close()}>×</button>
         </header>
         <div className="price-list-dialog-body">
+          {groups.length > 1 && (
+            <div className="cuts-pdf-pick" role="group" aria-label="Which cut to download">
+              {[null, ...groups.map((g) => g.savedCut)].map((c) => (
+                <button key={c ?? ''} type="button" className={`tag-chip ${onlyCut === c ? 'active' : ''}`} aria-pressed={onlyCut === c} onClick={() => setOnly(c)}>{c ?? 'All cuts'}</button>
+              ))}
+            </div>
+          )}
           <p className="price-list-note">Untick anything to leave out. If a colour code or cut name is wrong, type the right one.</p>
           <datalist id={`${id}-codes`}>{colors.map((c) => <option key={c.id} value={c.name} />)}</datalist>
           {rows.length === 0 && <p className="price-list-note">No photos have a single colour chosen yet. Choose each photo’s colour below first.</p>}
-          {groups.map((g) => {
+          {groups.filter((g) => onlyCut === null || g.savedCut === onlyCut).map((g) => {
             const ids = g.rows.map((r) => r.photoId);
             const on = g.rows.filter((r) => r.include).length;
             return (

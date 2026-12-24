@@ -20,7 +20,7 @@ const jpegUrl = (bytes: Buffer) => `data:image/jpeg;base64,${bytes.toString('bas
 /**
  * The "cuts & colours" PDF of the chosen photos, under the cut names and
  * colour codes the admin sees (and may have corrected) in the download
- * dialog. Writes nothing. Kept in this route because the Vercel plan limits
+ * dialog. With `single_cut`, one cut only and no cover page. Writes nothing. Kept in this route because the Vercel plan limits
  * how many functions a deployment may have.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +28,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const categoryId = Number((await params).id);
   const parsed = parseCutsPdfRequest(await req.json().catch(() => null));
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
-  const { items } = parsed;
+  const { onlyCut, fill } = parsed;
+  const items = [...parsed.items, ...fill];
 
   const [{ data: category }, { data: rows, error }, { count: colours, error: colourError }] = await Promise.all([
     supabaseAdmin.from('categories').select('name').eq('id', categoryId).single(),
@@ -58,12 +59,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // Never hand over a PDF that is quietly missing stones.
   if (failed) return NextResponse.json({ error: `${failed} photo${failed === 1 ? '' : 's'} could not be loaded, so no PDF was made. Please retry.` }, { status: 502 });
 
-  const sections = groupByCut(items).map((g) => ({ cut: g.cut, stones: g.items.map((i) => ({ code: i.code, ...images.get(i.photoId)! })) }));
-  const pdf = await renderToBuffer(React.createElement(CutsPdfDocument, { data: { title: category.name, colours, sections, logoUrl: await getPdfLogoDataUrl() } }) as any);
+  const toSections = (list: typeof items) => groupByCut(list).map((g) => ({ cut: g.cut, stones: g.items.map((i) => ({ code: i.code, ...images.get(i.photoId)! })) }));
+  const sections = toSections(parsed.items);
+  const [other] = toSections(fill);
+  const single = onlyCut ? { others: other ? { shownIn: other.cut, stones: other.stones } : null } : undefined;
+  const fileSafe = (s: string) => s.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '');
+  const pdf = await renderToBuffer(React.createElement(CutsPdfDocument, { data: { title: category.name, colours, sections, single, logoUrl: await getPdfLogoDataUrl() } }) as any);
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="YOYO-GEMS-${category.name.replace(/[^a-z0-9]+/gi, '-')}-Cuts-Colours.pdf"`,
+      'Content-Disposition': `attachment; filename="YOYO-GEMS-${fileSafe(category.name)}-${(onlyCut && fileSafe(onlyCut)) || 'Cuts'}-Colours.pdf"`,
       'Cache-Control': 'private, no-store'
     }
   });
