@@ -4603,6 +4603,7 @@ tr.line-picked > td { background: #fdf6e3; }
 
 /* Pricing: an RMB category's own price calculation. */
 .price-formula { margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--line, #e4ddc9); border-radius: 10px; background: #fff; }
+.gs-compare { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0 0 12px; font-size: 14px; color: var(--navy); }
 .price-profit-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 10px; }
 .price-profit-now strong { font-size: 17px; color: var(--navy); }
 .price-profit-now span { font-size: 13px; color: var(--text-dim); }

@@ -8,11 +8,12 @@ import type { GSeriesGrid } from '@/lib/g-series-grid';
 import { topView } from '@/lib/three-view';
 import { todayIso } from '@/lib/price-list-options';
 import { colourMatches, searchTokens, sizeMatches } from '@/lib/price-filter';
+import { increaseLabel, percentText, type ListComparison } from '@/lib/price-compare';
 import { adjustColumns, parsePercent, ROUNDING_OPTIONS, type PriceRounding } from '@/lib/price-adjust';
 
 type SavedList = { id: number; customerName: string; priceDate: string; updatedAt: string };
 type Colour = { code: string; name: string; url: string | null };
-type Loaded = { grid: GSeriesGrid; list: { id: number; customerName: string; priceDate: string } | null; lists: SavedList[]; photos: Record<number, Colour[]>; buyers?: string[] };
+type Loaded = { grid: GSeriesGrid; list: { id: number; customerName: string; priceDate: string } | null; lists: SavedList[]; photos: Record<number, Colour[]>; buyers?: string[]; comparison?: ListComparison | null };
 
 const shortDate = (iso: string) => new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const asCells = (g: GSeriesGrid) => g.rows.map((r) => r.prices.map((p) => (p === null ? '' : String(p))));
@@ -172,7 +173,17 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
   }
 
   if (!data) return loading ? <p className="gs-dim">Loading prices…</p> : <p role="alert">{error}</p>;
-  const { grid, lists, photos } = data;
+  const { grid, lists, photos, comparison } = data;
+
+  // Each list against the lowest one, as saved: on this screen only.
+  const letters = grid.columns.map((c) => c.letter);
+  const menuNote = (id: number) => {
+    if (!comparison) return '';
+    const text = comparison.base.includes(id) ? 'lowest' : increaseLabel(comparison.increase[id], letters);
+    return text ? ` (${text})` : '';
+  };
+  const openIncrease = comparison && !dirty && !comparison.base.includes(listId ?? 0) ? comparison.increase[listId ?? 0] : null;
+  const baseNames = (comparison?.base || []).map((id) => (id === 0 ? 'All customers' : lists.find((l) => l.id === id)?.customerName)).filter(Boolean).join(', ');
 
   // What the search leaves on screen. Cells keep their real row/column index
   // so typing a price into a filtered grid edits the right price.
@@ -198,10 +209,10 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
         <div className="gs-picker">
           <label>Prices for</label>
           <IconSelect
-            options={lists.map((l) => ({ id: l.id, name: `${l.customerName} · ${shortDate(l.priceDate)}` }))}
+            options={lists.map((l) => ({ id: l.id, name: `${l.customerName}${menuNote(l.id)} · ${shortDate(l.priceDate)}` }))}
             value={creating ? 'all' : listId ?? 'all'}
             onChange={choose}
-            allLabel="All customers (default)"
+            allLabel={`All customers${menuNote(0) || ' (default)'}`}
             leading="none"
             searchable
           />
@@ -231,6 +242,14 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
         </div>
       ) : (
         <p className="gs-dim gs-default-note">All customers: the default price list, and the starting point for any customer’s own prices. {lists.length ? `${lists.length} other price list${lists.length === 1 ? '' : 's'} for chosen buyers; pick one above.` : 'Use “+ Customer prices” to keep different prices for some buyers.'}</p>
+      )}
+
+      {comparison && !dirty && (
+        <p className="gs-compare">
+          {openIncrease
+            ? <><b>Compared with the lowest list</b> ({baseNames}): {grid.columns.map((c, ci) => (openIncrease[ci] === null ? null : <span key={c.id}><b>{c.letter}</b> {percentText(openIncrease[ci]!)}</span>))}</>
+            : <><b>This is the lowest list.</b> The others are compared with it.</>}
+        </p>
       )}
 
       <div className="price-adjust">
