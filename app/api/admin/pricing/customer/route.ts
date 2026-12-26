@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthed } from '@/lib/auth';
 import { listCustomerPriceLists, saveCustomerPrices } from '@/lib/g-series-pdf';
-import { buyerNames, customerListEntries, validEntries } from '@/lib/customer-prices';
+import { buyerNames, customerListEntries, customerListPrices, validEntries } from '@/lib/customer-prices';
 import { CUSTOMER_NAME_MAX, tidyCustomerName, todayIso, validDate } from '@/lib/price-list-options';
 import { catalogueChanged } from '@/lib/catalogue-cache';
 
@@ -19,14 +19,16 @@ export async function GET(req: NextRequest) {
   const categoryId = idOf(req.nextUrl.searchParams.get('category_id'));
   if (!categoryId) return NextResponse.json({ error: 'category_id required' }, { status: 400 });
   const listId = idOf(req.nextUrl.searchParams.get('list_id'));
-  const [lists, buyers, one] = await Promise.all([
+  const [lists, buyers, one, listPrices] = await Promise.all([
     listCustomerPriceLists(categoryId),
     buyerNames(),
     listId ? customerListEntries(categoryId, listId) : null,
+    req.nextUrl.searchParams.get('with_prices') ? customerListPrices(categoryId) : null,
   ]);
   if (listId && !one) return NextResponse.json({ error: 'That customer’s prices were not found.' }, { status: 404 });
   return NextResponse.json({
     lists, buyers,
+    ...(listPrices ? { listPrices } : {}),
     ...(one ? { list: one.list, entries: one.entries.map((e) => ({ s: e.shapeSizeId, g: e.groupId, p: e.price })) } : {}),
   }, { headers: noStore });
 }
