@@ -1,5 +1,5 @@
 import { rmbToInr, roundUpPaise } from '@/lib/price-currency';
-import { roundPriceUp, type PriceRounding } from '@/lib/price-adjust';
+import { ROUNDING_OPTIONS, roundPriceUp, type PriceRounding } from '@/lib/price-adjust';
 
 /**
  * How an RMB category's rupee price is worked out, when it isn't simply
@@ -79,4 +79,51 @@ export function rupeePrice(rmb: number, sizeMm: string, formula: PriceFormula | 
   if (!formula) return rmbToInr(rmb, multiplier);
   const price = roundUpPaise((rmb * formula.rate + carryingCost(sizeMm, formula.carrying)) * (1 + formula.profit / 100));
   return formula.whole ? Math.ceil(price) : price;
+}
+
+/** What one stone costs in rupees, before any profit. */
+export function landedCost(rmb: number, sizeMm: string, formula: PriceFormula | null, multiplier: number): number {
+  return formula ? rmb * formula.rate + carryingCost(sizeMm, formula.carrying) : rmb * multiplier;
+}
+
+/** Rupees and percent a price makes over its cost; null when either is missing. */
+export function profitOn(price: number, cost: number): { rupees: number; percent: number } | null {
+  return price >= 0 && cost > 0 ? { rupees: price - cost, percent: (price / cost - 1) * 100 } : null;
+}
+
+export type ListProfit = { percent: number; rounding: PriceRounding | null; exact: boolean };
+
+/**
+ * The profit a set of prices was made with. Only prices are stored for a
+ * customer, so look for the whole-number percent that gives those prices back
+ * (`exact`; up to 1 in 10 may have been changed by hand). Failing that, the
+ * overall profit: all prices together against all costs together.
+ */
+export function listProfit(pairs: { price: number; cost: number }[], usualPercent = 0): ListProfit | null {
+  const priced = pairs.filter((p) => p.price > 0 && p.cost > 0);
+  if (!priced.length) return null;
+  const total = (k: 'price' | 'cost') => priced.reduce((sum, p) => sum + p[k], 0);
+  const average = (total('price') / total('cost') - 1) * 100;
+
+  let best: { percent: number; rounding: PriceRounding; hits: number } | null = null;
+  // Rounding up only ever adds, so the percent used is near or below the average.
+  const near: number[] = [];
+  for (let p = Math.max(0, Math.floor(average) - 25); p <= Math.ceil(average) + 5; p++) near.push(p);
+  // Small lists can fit several percents: the category's own wins, then round numbers.
+  const rank = (p: number) => (p === usualPercent ? 0 : p % 10 === 0 ? 1 : p % 5 === 0 ? 2 : 3);
+  near.sort((a, b) => rank(a) - rank(b) || Math.abs(a - average) - Math.abs(b - average));
+  for (const { value: rounding } of ROUNDING_OPTIONS) {
+    for (const percent of near) {
+      const hits = priced.filter((p) => Math.abs(roundPriceUp(roundUpPaise(p.cost * (1 + percent / 100)), rounding) - p.price) < 0.005).length;
+      if (!best || hits > best.hits) best = { percent, rounding, hits };
+    }
+  }
+  if (best && best.hits >= priced.length * 0.9) return { percent: best.percent, rounding: best.rounding, exact: true };
+  return { percent: Math.round(average * 10) / 10, rounding: null, exact: false };
+}
+
+/** The least any price in a list makes over its cost, as a whole percent (rounded down, so "50%+" is always true). */
+export function lowestProfit(pairs: { price: number; cost: number }[]): number | null {
+  const all = pairs.flatMap((p) => (p.price > 0 ? [profitOn(p.price, p.cost)?.percent ?? []].flat() : []));
+  return all.length ? Math.floor(Math.min(...all) + 1e-6) : null;
 }
