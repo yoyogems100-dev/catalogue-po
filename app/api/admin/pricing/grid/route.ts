@@ -3,7 +3,8 @@ import { isAdminAuthed } from '@/lib/auth';
 import {
   columnPhotos, deleteCustomerPrices, gridToEntries, listCustomerPriceLists, loadGSeriesGrid, saveCustomerPrices, saveDefaultPrices
 } from '@/lib/g-series-pdf';
-import { buyerNames } from '@/lib/customer-prices';
+import { buyerNames, categoryDefaultEntries, customerListPrices } from '@/lib/customer-prices';
+import { compareLists } from '@/lib/price-compare';
 import { CUSTOMER_NAME_MAX, parsePriceMatrix, tidyCustomerName, todayIso, validDate } from '@/lib/price-list-options';
 import { catalogueChanged } from '@/lib/catalogue-cache';
 
@@ -25,8 +26,13 @@ export async function GET(req: NextRequest) {
     if (listId) return NextResponse.json({ error: 'That customer price list was not found.' }, { status: 404 });
     return NextResponse.json({ grid: null }, { headers: noStore });
   }
-  const [lists, photos, buyers] = await Promise.all([listCustomerPriceLists(categoryId), columnPhotos(categoryId, loaded.grid), buyerNames()]);
-  return NextResponse.json({ grid: loaded.grid, list: loaded.list, lists, photos, buyers }, { headers: noStore });
+  const [lists, photos, buyers, defaults, saved] = await Promise.all([listCustomerPriceLists(categoryId), columnPhotos(categoryId, loaded.grid), buyerNames(), categoryDefaultEntries(categoryId), customerListPrices(categoryId)]);
+  // How much more each list charges than the lowest one (0 = the defaults).
+  const comparison = compareLists([
+    { id: 0, entries: defaults.map((e) => ({ s: e.shapeSizeId, g: e.groupId, p: e.price })) },
+    ...lists.map((l) => ({ id: l.id, entries: saved[l.id] || [] })),
+  ], loaded.grid.columns.map((c) => c.id));
+  return NextResponse.json({ grid: loaded.grid, list: loaded.list, lists, photos, buyers, comparison }, { headers: noStore });
 }
 
 /**
@@ -63,8 +69,10 @@ export async function PUT(req: NextRequest) {
     if (!validDate(date)) return NextResponse.json({ error: 'Choose a valid date.' }, { status: 400 });
     const entries = gridToEntries(loaded.grid, parsed.prices);
     const ids: number[] = [];
-    for (const [i, name] of names.entries()) {
-      ids.push(await saveCustomerPrices(categoryId, { listId: i === 0 ? listIdOf(body?.target_list_id) : null, customerName: name, priceDate: date, entries }));
+    // Always by name: a list whose name was swapped for another customer's keeps
+    // its own prices, and the new name gets a list of its own.
+    for (const name of names) {
+      ids.push(await saveCustomerPrices(categoryId, { customerName: name, priceDate: date, entries }));
     }
     return NextResponse.json({ ok: true, listId: ids[0], listIds: ids });
   } catch (error: any) {

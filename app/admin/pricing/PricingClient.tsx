@@ -195,7 +195,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
       const res = await fetch('/api/admin/pricing/customer', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category_id: categoryId, list_id: custListId, customer_names: custNames, date: custDate, entries })
+        body: JSON.stringify({ category_id: categoryId, customer_names: custNames, date: custDate, entries })
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'The prices could not be saved. Please retry.');
@@ -502,6 +502,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
                 {creating
                   ? 'Starts from the default prices. Change what these customers pay, then Save. Add several buyers to give them all the same prices.'
                   : `Only ${custSaved.names[0] || 'this customer'}’s prices change here; the default prices stay as they are. Faded numbers are the defaults. Add more names to copy these prices to other buyers.`}
+                {!creating && custSaved.names[0] && custNames.length > 0 && !custNames.some((n) => n.trim().toLowerCase() === custSaved.names[0].trim().toLowerCase()) && <b> {custSaved.names[0]}’s own list stays as it was; Save makes a separate list for the new name.</b>}
               </p>
             </div>
           ) : (
