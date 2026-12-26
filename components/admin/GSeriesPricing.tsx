@@ -143,7 +143,7 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(isCustomer
-          ? { category_id: categoryId, source_list_id: listId, prices: toPrices(cells), target: 'customer', target_list_id: listId, customer_name: customerName, customer_names: customerNames, date: priceDate }
+          ? { category_id: categoryId, source_list_id: listId, prices: toPrices(cells), target: 'customer', customer_name: customerName, customer_names: customerNames, date: priceDate }
           : { category_id: categoryId, source_list_id: null, prices: toPrices(cells), target: 'default' })
       });
       const body = await res.json().catch(() => ({}));
@@ -238,7 +238,7 @@ export default function GSeriesPricing({ categoryId }: { categoryId: number }) {
             <input type="date" value={priceDate} onChange={(e) => setPriceDate(e.target.value)} />
           </label>
           {data.list && !creating && <button type="button" className="btn-link gs-remove" onClick={remove} disabled={saving}>Remove customer prices</button>}
-          <p className="gs-dim">{creating ? 'Starts from the default prices. Change what this customer pays, then Save.' : `Only ${data.list?.customerName}’s prices change here. Last saved ${shortDate(lists.find((l) => l.id === listId)?.updatedAt || priceDate)}.`}</p>
+          <p className="gs-dim">{creating ? 'Starts from the default prices. Change what this customer pays, then Save.' : `Only ${data.list?.customerName}’s prices change here. Last saved ${shortDate(lists.find((l) => l.id === listId)?.updatedAt || priceDate)}.`}{!creating && data.list && customerNames.length > 0 && !customerNames.some((n) => n.trim().toLowerCase() === data.list.customerName.trim().toLowerCase()) && <b> {data.list.customerName}’s own list stays as it was; Save makes a separate list for the new name.</b>}</p>
         </div>
       ) : (
         <p className="gs-dim gs-default-note">All customers: the default price list, and the starting point for any customer’s own prices. {lists.length ? `${lists.length} other price list${lists.length === 1 ? '' : 's'} for chosen buyers; pick one above.` : 'Use “+ Customer prices” to keep different prices for some buyers.'}</p>

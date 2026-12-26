@@ -28,3 +28,11 @@ test('the price list PDFs never carry the comparison', () => {
     assert.doesNotMatch(readFileSync(f, 'utf8'), /price-compare|compareLists|increaseLabel/, f);
   }
 });
+
+test('putting another customer on a list never renames the list that was open', () => {
+  for (const f of ['app/api/admin/pricing/grid/route.ts', 'app/api/admin/pricing/customer/route.ts']) {
+    const put = readFileSync(f, 'utf8').split('export async function PUT')[1].split('export async function DELETE')[0];
+    assert.match(put, /saveCustomerPrices\(categoryId, \{ customerName: name/, f);
+    assert.doesNotMatch(put, /target_list_id/, f);
+  }
+});

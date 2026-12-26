@@ -69,8 +69,10 @@ export async function PUT(req: NextRequest) {
     if (!validDate(date)) return NextResponse.json({ error: 'Choose a valid date.' }, { status: 400 });
     const entries = gridToEntries(loaded.grid, parsed.prices);
     const ids: number[] = [];
-    for (const [i, name] of names.entries()) {
-      ids.push(await saveCustomerPrices(categoryId, { listId: i === 0 ? listIdOf(body?.target_list_id) : null, customerName: name, priceDate: date, entries }));
+    // Always by name: a list whose name was swapped for another customer's keeps
+    // its own prices, and the new name gets a list of its own.
+    for (const name of names) {
+      ids.push(await saveCustomerPrices(categoryId, { customerName: name, priceDate: date, entries }));
     }
     return NextResponse.json({ ok: true, listId: ids[0], listIds: ids });
   } catch (error: any) {
