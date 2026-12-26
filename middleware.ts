@@ -72,6 +72,7 @@ const PUBLIC_PATHS = new Set([
   '/api/admin-login',
   '/api/admin-logout',
   '/api/tally-sync', // the Tally sync program: no cookie, the route checks its sync key on every call
+  '/api/agent/whatsapp', // WhatsApp's calls for the order agent: no cookie, the route checks Meta's signature on every call
   '/api/account/otp/request',
   '/api/account/otp/verify',
   '/api/account/password/login',
