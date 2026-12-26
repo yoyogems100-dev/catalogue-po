@@ -27,7 +27,10 @@ export default function LoginPage() {
       router.push('/admin');
       router.refresh();
     } else {
-      setError('Incorrect password.');
+      // Show the server's own reason: after too many wrong tries even the right
+      // password is refused for 15 minutes, and the page has to say so.
+      const data = await res.json().catch(() => ({}));
+      setError(data.error || 'Could not log in. Please try again.');
     }
   }
 
