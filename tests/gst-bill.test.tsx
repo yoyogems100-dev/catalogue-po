@@ -5,7 +5,7 @@ import {
 } from '../lib/gst-bill/calc';
 import { fitRoundOff, parseBillBook, parseBillSheet, parseDate, partyKey, type SheetLike } from '../lib/gst-bill/excel';
 import { challanSellerFrom, docKind, refsForNewCustomer, startParty } from '../lib/gst-bill/doc';
-import { goodsOf, withDescription } from '../lib/gst-bill/goods';
+import { goodsFor, goodsOf, withDescription } from '../lib/gst-bill/goods';
 import { checkBill, cleanDefaults, defaultsFrom } from '../lib/gst-bill/validate';
 
 const line = (qty: number, rate: number, unit = 'GM') => ({ description: 'Synthetic Stones', hsn: '71049900', qty, rate, unit, disc: 0 });
@@ -225,4 +225,13 @@ test('new challans open with Goldprince; switching customer drops what came from
   assert.equal(startParty([{ name: 'Sample Goldprince Traders' }], 'challan'), null);
   const filled = { otherRefs: 'APPROVAL', dispatchThrough: 'BVC', destination: 'MACHLIPATNAM' };
   assert.deepEqual(refsForNewCustomer({ ...filled, buyerOrderNo: '7' }, filled, { otherRefs: 'APPROVAL' }), { otherRefs: 'APPROVAL', buyerOrderNo: '7' });
+});
+
+test('challans start with emerald at HSN 7103; bills still start with CZ', () => {
+  const list = goodsFor('challan');
+  assert.deepEqual([list[0].description, list[0].hsn, list[0].unit, list[0].rate], ['Emerald Cut & Polished', '7103', 'Ct', '']);
+  assert.equal(goodsFor('bill')[0].key, 'cz');
+  const cz = { description: 'Cubic Zirconia & Synthetic Stones', hsn: '71049900', qty: '5', rate: '6', unit: 'GM', disc: '' };
+  assert.equal(withDescription(cz, 'Emerald', [], null, list).hsn, '7103');
+  assert.equal(withDescription(cz, 'Emerald', [], null).hsn, '71039130');
 });
