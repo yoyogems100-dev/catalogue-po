@@ -4,7 +4,7 @@ import {
   amountInWords, billFileName, billTotals, cleanFileName, fileShortOf, renumberFileName, shortNameFor, cleanGstin, financialYear, percentText, rateText, rupeesPaiseInWords, solveForTarget, taxKindFor
 } from '../lib/gst-bill/calc';
 import { fitRoundOff, parseBillBook, parseBillSheet, parseDate, partyKey, type SheetLike } from '../lib/gst-bill/excel';
-import { challanSellerFrom, docKind } from '../lib/gst-bill/doc';
+import { challanSellerFrom, docKind, refsForNewCustomer, startParty } from '../lib/gst-bill/doc';
 import { goodsOf, withDescription } from '../lib/gst-bill/goods';
 import { checkBill, cleanDefaults, defaultsFrom } from '../lib/gst-bill/validate';
 
@@ -216,4 +216,13 @@ test('delivery challans: own file name, words and footer', () => {
   assert.match(s.declaration, /delivery challan/);
   assert.match(s.footerLines, /Delivery Challan/);
   assert.equal(docKind('anything'), 'bill');
+});
+
+test('new challans open with Goldprince; switching customer drops what came from them', () => {
+  const parties = [{ name: 'Sample Traders' }, { name: 'GOLDPRINCE JEWEL INDUSTRY INDIA PVT LTD' }];
+  assert.equal(startParty(parties, 'challan'), parties[1]);
+  assert.equal(startParty(parties, 'bill'), null);
+  assert.equal(startParty([{ name: 'Sample Goldprince Traders' }], 'challan'), null);
+  const filled = { otherRefs: 'APPROVAL', dispatchThrough: 'BVC', destination: 'MACHLIPATNAM' };
+  assert.deepEqual(refsForNewCustomer({ ...filled, buyerOrderNo: '7' }, filled, { otherRefs: 'APPROVAL' }), { otherRefs: 'APPROVAL', buyerOrderNo: '7' });
 });

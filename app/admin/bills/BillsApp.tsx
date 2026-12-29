@@ -7,7 +7,7 @@ import {
   amountInWords, billFileName, billTotals, cleanFileName, cleanGstin, financialYear, isPieceUnit, money, qtyText, rateText,
   renumberFileName, shortNameFor, solveForTarget, taxKindFor, type BillLine, type TaxKind
 } from '@/lib/gst-bill/calc';
-import { DOC, type DocKind } from '@/lib/gst-bill/doc';
+import { DOC, refsForNewCustomer, startParty, type DocKind } from '@/lib/gst-bill/doc';
 import { parseBillBook, partyKey, type SheetLike } from '@/lib/gst-bill/excel';
 import { GOODS, goodsOf, withDescription } from '@/lib/gst-bill/goods';
 import { EMPTY_SELLER, REF_FIELDS, type Bill, type BillBuyer, type BillContact, type BillRefs, type BillSeller, type ImportedBill, type Party } from '@/lib/gst-bill/types';
@@ -48,6 +48,10 @@ type Draft = {
   step: Step;
   /** "No. 283 · 14/12/2026" when goods and terms were filled from the customer's last bill. */
   filledFrom: string;
+  /** The boxes filled in from the customer, so they go again if another customer is picked. */
+  filledRefs: BillRefs;
+  /** The customer was put there by the page, not picked: typing another name then never renames them. */
+  preselected: boolean;
 };
 
 type Step = 1 | 2 | 3 | 4;
@@ -113,14 +117,15 @@ function prefillFor(bills: Bill[], p: Party, kind: DocKind): Pick<Draft, 'lines'
   };
 }
 
-function newDraft(bills: Bill[], kind: DocKind, party?: Party | null): Draft {
+function newDraft(bills: Bill[], kind: DocKind, party?: Party | null, preselected = false): Draft {
   const date = today();
   const pre = party ? prefillFor(bills, party, kind) : { lines: [{ ...EMPTY_LINE }], taxKind: 'igst' as TaxKind, taxRate: '0.25', refs: startRefs(kind), filledFrom: '' };
   return {
     id: null, invoiceNo: String(nextNumber(bills, date)), numberTouched: false, date,
     partyId: party?.id ?? null,
     buyer: party ? { name: party.name, address: party.address, gstin: party.gstin, email: party.email } : { name: '', address: '', gstin: '', email: '' },
-    ...pre, roundOff: '', fileName: '', target: '', basis: 'total', adjust: 'qty', note: '', step: party ? 2 : 1
+    ...pre, filledRefs: pre.refs, preselected: !!party && preselected,
+    roundOff: '', fileName: '', target: '', basis: 'total', adjust: 'qty', note: '', step: party && !preselected ? 2 : 1
   };
 }
 
@@ -134,7 +139,8 @@ function draftFromBill(b: Bill, asCopy: boolean, bills: Bill[], copyRefs: BillRe
     lines: b.lines.map((l) => ({ description: l.description, hsn: l.hsn, qty: asCopy ? '' : String(l.qty), rate: String(l.rate), unit: l.unit, disc: l.disc ? String(l.disc) : '' })),
     taxKind: b.taxKind, taxRate: String(b.taxRate),
     roundOff: !asCopy && Math.abs(auto - b.roundOff) > 0.001 ? String(b.roundOff) : '',
-    refs: asCopy ? copyRefs : { ...b.refs }, fileName: asCopy ? '' : b.fileName, target: '', basis: 'total', adjust: 'qty', note: '', step: asCopy ? 3 : 4, filledFrom: ''
+    refs: asCopy ? copyRefs : { ...b.refs }, fileName: asCopy ? '' : b.fileName, target: '', basis: 'total', adjust: 'qty', note: '', step: asCopy ? 3 : 4, filledFrom: '',
+    filledRefs: asCopy ? copyRefs : {}, preselected: false
   };
 }
 
@@ -171,7 +177,7 @@ export default function BillsApp({ initial, kind = 'bill' }: { initial: Data; ki
   const W = DOC[kind];
   const [data, setData] = useState<Data>(initial);
   const [tab, setTab] = useState<Tab>('new');
-  const [draft, setDraft] = useState<Draft>(() => newDraft(initial.bills, kind));
+  const [draft, setDraft] = useState<Draft>(() => newDraft(initial.bills, kind, startParty(initial.parties, kind), true));
   const [preview, setPreview] = useState<PdfPreviewFile | null>(null);
   const [busy, setBusy] = useState('');
   /** The saved bill on show in the preview (0 = an unsaved draft). */
@@ -240,7 +246,7 @@ export default function BillsApp({ initial, kind = 'bill' }: { initial: Data; ki
           onSaved={(bill, party) => { upsertBill(bill); upsertParty(party); setDraft(draftFromBill(bill, false, data.bills)); }}
           onPdf={showPdf}
           onParty={upsertParty}
-          onNew={() => setDraft(newDraft(data.bills, kind))}
+          onNew={() => setDraft(newDraft(data.bills, kind, startParty(data.parties, kind), true))}
           setBusy={setBusy}
         />
       )}
@@ -339,18 +345,31 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onPart
       ...pre,
       // Keep a quantity already typed on line 1 when the amount isn't driving it.
       lines: pre.lines.map((l, i) => (i === 0 && !x.target && x.lines[0]?.qty ? { ...l, qty: x.lines[0].qty } : l)),
-      refs: { ...pre.refs, ...Object.fromEntries(Object.entries(x.refs).filter(([, v]) => v)) }
+      refs: refsForNewCustomer(x.refs, x.filledRefs, pre.refs), filledRefs: pre.refs, preselected: false
     }));
     setQuery(''); setPicking(false);
     setDraft((x) => (x.step === 1 ? { ...x, step: 2 } : x));
   }
   function setBuyer(patch: Partial<BillBuyer>) {
     setDraft((d) => {
-      const buyer = { ...d.buyer, ...patch };
+      // Another name typed over the customer the page chose is another customer, not a new name for them:
+      // their address and GSTIN go too (saving matches customers by GSTIN).
+      const detach = d.preselected && 'name' in patch;
+      const buyer = { ...d.buyer, ...(detach ? { address: '', gstin: '', email: '' } : {}), ...patch };
       // A new GSTIN or address decides IGST vs CGST+SGST again.
-      const taxKind = 'gstin' in patch || 'address' in patch ? taxKindFor(cleanGstin(buyer.gstin), buyer.address) : d.taxKind;
-      return fit({ ...d, buyer, taxKind });
+      const taxKind = !detach && ('gstin' in patch || 'address' in patch) ? taxKindFor(cleanGstin(buyer.gstin), buyer.address) : d.taxKind;
+      return fit({ ...d, buyer, taxKind, ...(detach ? { partyId: null, preselected: false, fileName: '', refs: refsForNewCustomer(d.refs, d.filledRefs, startRefs(kind)), filledRefs: startRefs(kind) } : {}) });
     });
+  }
+
+  /** Empties the customer the page chose, with everything filled in from them. */
+  function clearCustomer() {
+    setDraft((x) => {
+      const blank = newDraft(data.bills, kind);
+      return fit({ ...x, partyId: null, buyer: blank.buyer, lines: blank.lines, taxKind: blank.taxKind, taxRate: blank.taxRate, fileName: '', filledFrom: '', preselected: false,
+        refs: refsForNewCustomer(x.refs, x.filledRefs, blank.refs), filledRefs: blank.refs });
+    });
+    setQuery('');
   }
 
   async function save(thenPdf: boolean) {
@@ -398,6 +417,7 @@ function BillForm({ draft, setDraft, data, busy, setBusy, onSaved, onPdf, onPart
       {draft.step === 1 && <>
       <section className="card bills-card">
         <h2>Customer</h2>
+        {draft.preselected && <p className="bills-muted"><strong>{draft.buyer.name}</strong> is already selected. For someone else, search below or <button type="button" className="bills-link" onClick={clearCustomer}>clear the customer</button>.</p>}
         <div className="bills-picker">
           <input
             type="search" placeholder={`Search ${data.parties.length} saved customers by name, GSTIN or city`}

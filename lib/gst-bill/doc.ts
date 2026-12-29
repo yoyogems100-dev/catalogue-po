@@ -1,7 +1,7 @@
 // The two papers made by the bill maker: the GST tax invoice (Admin > GST bills)
 // and the delivery challan (Admin > Delivery challans). Same form, customers and
 // arithmetic; each has its own table, number series, wording and printed details.
-import { EMPTY_SELLER, type BillSeller } from './types';
+import { EMPTY_SELLER, type BillRefs, type BillSeller } from './types';
 
 export type DocKind = 'bill' | 'challan';
 
@@ -27,6 +27,17 @@ export const DOC = {
 
 const CHALLAN_DECLARATION = 'Declaration: We declare that this delivery challan shows the actual price of the Services/goods described and that all particulars are true and correct.';
 const CHALLAN_FOOTER = 'This is a Computer Generated Delivery Challan | E-Invoice for GST Invoice will be sent within 30 Days\nYOYO GEMS- Importers Of Gold Quality Cubic Zirconia And Synthetic Stones';
+
+/** Most challans go to Goldprince, so a new one opens with them selected (any other customer can still be picked). Bills open blank. */
+export function startParty<P extends { name: string }>(parties: P[], kind: DocKind): P | null {
+  return kind === 'challan' ? parties.find((p) => /^gold\s*prince\b/i.test(p.name.trim())) || null : null;
+}
+
+/** Boxes typed by hand stay when the customer changes; ones filled from the previous customer go. */
+export function refsForNewCustomer(now: BillRefs, filled: BillRefs, next: BillRefs): BillRefs {
+  const typed = Object.entries(now).filter(([k, v]) => v && v !== filled[k as keyof BillRefs]);
+  return { ...next, ...Object.fromEntries(typed) };
+}
 
 /** Until challan details are saved: the GST bill's name, address and bank lines, with the challan's own declaration and footer. */
 export function challanSellerFrom(bill: BillSeller | null): BillSeller {
