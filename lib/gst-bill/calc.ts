@@ -279,14 +279,14 @@ export function cleanFileName(raw: string): string {
   return String(raw ?? '').replace(/\.pdf$/i, '').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').slice(0, 120);
 }
 
-/** "283- Gold Prince (GST-E)" (without .pdf). */
-export function billFileName(invoiceNo: number | string, short: string): string {
-  return cleanFileName(`${invoiceNo}- ${short || 'Bill'} (GST-E)`);
+/** "283- Gold Prince (GST-E)", or "40- Gold Prince (Challan)" (without .pdf). */
+export function billFileName(invoiceNo: number | string, short: string, tag = 'GST-E'): string {
+  return cleanFileName(`${invoiceNo}- ${short || (tag === 'GST-E' ? 'Bill' : tag)} (${tag})`);
 }
 
 /** The customer part of a file name in that pattern, or '' when it doesn't follow it. */
 export function fileShortOf(fileName: string): string {
-  return /^\d+\s*-\s*(.+?)\s*\(GST[^)]*\)\s*$/i.exec(cleanFileName(fileName))?.[1]?.trim() || '';
+  return /^\d+\s*-\s*(.+?)\s*\((?:GST|Challan)[^)]*\)\s*$/i.exec(cleanFileName(fileName))?.[1]?.trim() || '';
 }
 
 /** Keeps a typed file name in step with a new invoice number: "283- X" -> "284- X". */

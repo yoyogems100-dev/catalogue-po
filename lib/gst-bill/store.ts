@@ -2,12 +2,14 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { billTotals, fileShortOf, financialYear, type BillLine, type TaxKind } from './calc';
+import { challanSellerFrom, DOC, type DocKind } from './doc';
 import { partyKey } from './excel';
 import { EMPTY_SELLER, type Bill, type BillContact, type BillSeller, type ImportedBill, type Party, type PartyDefaults } from './types';
 import { cleanBuyer, cleanDefaults, cleanLine, cleanRefs, cleanSeller, defaultsFrom, type CleanBill } from './validate';
 
-// Database side of Admin > GST bills. Service-role only: the three tables are
-// closed to the public (migration 20261218100000_gst_bills.sql).
+// Database side of Admin > GST bills and Admin > Delivery challans. Service-role
+// only: the tables are closed to the public (migrations 20261218100000_gst_bills.sql,
+// 20261229100000_gst_challans.sql). Both share the customers; `kind` picks the table.
 
 type BillRow = {
   id: number; fy: string; invoice_no: number; bill_date: string; party_id: number | null;
@@ -38,29 +40,30 @@ export function billFromRow(r: BillRow): Bill {
 
 const partyFromRow = (r: PartyRow): Party => ({ id: r.id, name: r.name, address: r.address, gstin: r.gstin, email: r.email, defaults: r.defaults || {}, customerId: r.customer_id == null ? null : String(r.customer_id) });
 
-export async function loadSeller(): Promise<BillSeller | null> {
-  const { data, error } = await supabaseAdmin.from('gst_bill_settings').select('value').eq('key', 'seller').maybeSingle();
+export async function loadSeller(kind: DocKind = 'bill'): Promise<BillSeller | null> {
+  const { data, error } = await supabaseAdmin.from('gst_bill_settings').select('value').eq('key', DOC[kind].settingsKey).maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? { ...EMPTY_SELLER, ...(data.value as Partial<BillSeller>) } : null;
+  if (data) return { ...EMPTY_SELLER, ...(data.value as Partial<BillSeller>) };
+  return kind === 'challan' ? challanSellerFrom(await loadSeller('bill')) : null;
 }
 
-export async function saveSeller(s: BillSeller) {
-  const { error } = await supabaseAdmin.from('gst_bill_settings').upsert({ key: 'seller', value: cleanSeller(s), updated_at: new Date().toISOString() });
+export async function saveSeller(s: BillSeller, kind: DocKind = 'bill') {
+  const { error } = await supabaseAdmin.from('gst_bill_settings').upsert({ key: DOC[kind].settingsKey, value: cleanSeller(s), updated_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
 }
 
 /** Everything the page needs: bills newest first, customers by name with their bill counts. */
-export async function loadAll(): Promise<{ bills: Bill[]; parties: Party[]; contacts: BillContact[]; seller: BillSeller | null; missingTables: boolean }> {
-  const probe = await supabaseAdmin.from('gst_bills').select('id', { head: true, count: 'exact' });
+export async function loadAll(kind: DocKind = 'bill'): Promise<{ bills: Bill[]; parties: Party[]; contacts: BillContact[]; seller: BillSeller | null; missingTables: boolean }> {
+  const probe = await supabaseAdmin.from(DOC[kind].table).select('id', { head: true, count: 'exact' });
   if (probe.error) {
     // Before the migration runs the page still opens and says so.
-    if (/gst_bills|relation|schema cache/i.test(probe.error.message)) return { bills: [], parties: [], contacts: [], seller: null, missingTables: true };
+    if (/gst_bills|gst_challans|relation|schema cache/i.test(probe.error.message)) return { bills: [], parties: [], contacts: [], seller: null, missingTables: true };
     throw new Error(probe.error.message);
   }
   const [billRows, partyRows, seller, contacts] = await Promise.all([
-    rows<BillRow>((from, to) => supabaseAdmin.from('gst_bills').select(BILL_COLS).order('bill_date', { ascending: false }).order('invoice_no', { ascending: false }).range(from, to)),
+    rows<BillRow>((from, to) => supabaseAdmin.from(DOC[kind].table).select(BILL_COLS).order('bill_date', { ascending: false }).order('invoice_no', { ascending: false }).range(from, to)),
     rows<PartyRow>((from, to) => supabaseAdmin.from('gst_bill_parties').select(PARTY_COLS).order('name').range(from, to)),
-    loadSeller(),
+    loadSeller(kind),
     loadContacts()
   ]);
   const bills = billRows.map(billFromRow);
@@ -102,7 +105,7 @@ async function loadContacts(): Promise<BillContact[]> {
 }
 
 /** Finds the customer for a bill (by id, else GSTIN / name), creating or updating it. */
-async function upsertPartyFor(b: Pick<CleanBill, 'partyId' | 'buyer' | 'lines' | 'taxKind' | 'taxRate' | 'fileName'>): Promise<Party> {
+async function upsertPartyFor(b: Pick<CleanBill, 'partyId' | 'buyer' | 'lines' | 'taxKind' | 'taxRate' | 'fileName'>, kind: DocKind): Promise<Party> {
   let id = b.partyId ?? null;
   let before: PartyDefaults = {};
   if (id == null) {
@@ -116,7 +119,11 @@ async function upsertPartyFor(b: Pick<CleanBill, 'partyId' | 'buyer' | 'lines' |
     if (!cur.data) id = null;
     else before = (cur.data.defaults as PartyDefaults) || {};
   }
-  const row = { ...b.buyer, defaults: defaultsFrom(b, before), updated_at: new Date().toISOString() };
+  // A challan doesn't change what a known customer's next GST bill starts from, only their file name.
+  const known = kind === 'challan' && id != null;
+  const fileShort = fileShortOf(b.fileName || '') || before.fileShort;
+  const defaults = known ? { ...before, ...(fileShort ? { fileShort } : {}) } : defaultsFrom(b, before);
+  const row = { ...b.buyer, defaults, updated_at: new Date().toISOString() };
   const res = id != null
     ? await supabaseAdmin.from('gst_bill_parties').update(row).eq('id', id).select(PARTY_COLS).single()
     : await supabaseAdmin.from('gst_bill_parties').insert(row).select(PARTY_COLS).single();
@@ -124,22 +131,23 @@ async function upsertPartyFor(b: Pick<CleanBill, 'partyId' | 'buyer' | 'lines' |
   return partyFromRow(res.data as PartyRow);
 }
 
-export async function saveBill(b: CleanBill): Promise<{ bill: Bill; party: Party } | { error: string }> {
+export async function saveBill(b: CleanBill, kind: DocKind = 'bill'): Promise<{ bill: Bill; party: Party } | { error: string }> {
+  const { table, numberLabel, one } = DOC[kind];
   // The number must be free in its financial year (another bill may have taken it meanwhile).
-  const clash = await supabaseAdmin.from('gst_bills').select('id').eq('fy', b.fy).eq('invoice_no', b.invoiceNo).maybeSingle();
+  const clash = await supabaseAdmin.from(table).select('id').eq('fy', b.fy).eq('invoice_no', b.invoiceNo).maybeSingle();
   if (clash.error) throw new Error(clash.error.message);
-  if (clash.data && clash.data.id !== b.id) return { error: `Invoice No. ${b.invoiceNo} is already used in ${b.fy}. Pick another number.` };
+  if (clash.data && clash.data.id !== b.id) return { error: `${numberLabel} ${b.invoiceNo} is already used in ${b.fy}. Pick another number.` };
 
-  const party = await upsertPartyFor(b);
+  const party = await upsertPartyFor(b, kind);
   let seller: BillSeller;
   if (b.id) {
     // An edited bill keeps the seller details it was made with.
-    const old = await supabaseAdmin.from('gst_bills').select('seller').eq('id', b.id).maybeSingle();
+    const old = await supabaseAdmin.from(table).select('seller').eq('id', b.id).maybeSingle();
     if (old.error) throw new Error(old.error.message);
-    if (!old.data) return { error: 'This bill was deleted. Save it as a new bill.' };
+    if (!old.data) return { error: `This ${one} was deleted. Save it as a new ${one}.` };
     seller = { ...EMPTY_SELLER, ...(old.data.seller as Partial<BillSeller>) };
   } else {
-    seller = (await loadSeller()) || EMPTY_SELLER;
+    seller = (await loadSeller(kind)) || EMPTY_SELLER;
   }
   const row = {
     fy: b.fy, invoice_no: b.invoiceNo, bill_date: b.date, party_id: party.id, buyer: b.buyer, lines: b.lines,
@@ -147,18 +155,18 @@ export async function saveBill(b: CleanBill): Promise<{ bill: Bill; party: Party
     refs: b.refs, file_name: b.fileName || '', seller, updated_at: new Date().toISOString()
   };
   const res = b.id
-    ? await supabaseAdmin.from('gst_bills').update(row).eq('id', b.id).select(BILL_COLS).single()
-    : await supabaseAdmin.from('gst_bills').insert({ ...row, source: 'app' }).select(BILL_COLS).single();
+    ? await supabaseAdmin.from(table).update(row).eq('id', b.id).select(BILL_COLS).single()
+    : await supabaseAdmin.from(table).insert({ ...row, source: 'app' }).select(BILL_COLS).single();
   if (res.error) {
-    if (/duplicate key/i.test(res.error.message)) return { error: `Invoice No. ${b.invoiceNo} is already used in ${b.fy}.` };
+    if (/duplicate key/i.test(res.error.message)) return { error: `${numberLabel} ${b.invoiceNo} is already used in ${b.fy}.` };
     throw new Error(res.error.message);
   }
   return { bill: billFromRow(res.data as BillRow), party: { ...party } };
 }
 
 /** A new PDF file name for a saved bill (typed when downloading); the customer remembers its name part. */
-export async function setFileName(id: number, fileName: string): Promise<{ bill: Bill; party: Party | null }> {
-  const res = await supabaseAdmin.from('gst_bills').update({ file_name: fileName, updated_at: new Date().toISOString() }).eq('id', id).select(BILL_COLS).single();
+export async function setFileName(id: number, fileName: string, kind: DocKind = 'bill'): Promise<{ bill: Bill; party: Party | null }> {
+  const res = await supabaseAdmin.from(DOC[kind].table).update({ file_name: fileName, updated_at: new Date().toISOString() }).eq('id', id).select(BILL_COLS).single();
   if (res.error) throw new Error(res.error.message);
   const bill = billFromRow(res.data as BillRow);
   const short = fileShortOf(fileName);
@@ -172,13 +180,13 @@ export async function setFileName(id: number, fileName: string): Promise<{ bill:
   return { bill, party: partyFromRow(p.data as PartyRow) };
 }
 
-export async function setCancelled(id: number, cancelled: boolean) {
-  const { error } = await supabaseAdmin.from('gst_bills').update({ cancelled, updated_at: new Date().toISOString() }).eq('id', id);
+export async function setCancelled(id: number, cancelled: boolean, kind: DocKind = 'bill') {
+  const { error } = await supabaseAdmin.from(DOC[kind].table).update({ cancelled, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new Error(error.message);
 }
 
-export async function deleteBill(id: number) {
-  const { error } = await supabaseAdmin.from('gst_bills').delete().eq('id', id);
+export async function deleteBill(id: number, kind: DocKind = 'bill') {
+  const { error } = await supabaseAdmin.from(DOC[kind].table).delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
 
@@ -206,7 +214,7 @@ export async function deleteParty(id: number) {
  * earlier import. A bill made here in the app is never overwritten: its
  * number is reported back as skipped.
  */
-export async function importBook(bills: ImportedBill[], seller: BillSeller | null, replaceSeller: boolean) {
+export async function importBook(bills: ImportedBill[], seller: BillSeller | null, replaceSeller: boolean, kind: DocKind = 'bill') {
   const clean = bills.map((b) => ({
     ...b,
     fy: financialYear(b.date),
@@ -227,11 +235,11 @@ export async function importBook(bills: ImportedBill[], seller: BillSeller | nul
     for (const p of res.data as { id: number; name: string; gstin: string }[]) byKey.set(partyKey(p), p.id);
   }
 
-  const appMade = await rows<{ fy: string; invoice_no: number }>((from, to) => supabaseAdmin.from('gst_bills').select('fy, invoice_no').eq('source', 'app').range(from, to));
+  const appMade = await rows<{ fy: string; invoice_no: number }>((from, to) => supabaseAdmin.from(DOC[kind].table).select('fy, invoice_no').eq('source', 'app').range(from, to));
   const taken = new Set(appMade.map((r) => `${r.fy}#${r.invoice_no}`));
   const skipped: number[] = [];
   const upserts = [];
-  const keep = (seller && cleanSeller(seller)) || (await loadSeller()) || EMPTY_SELLER;
+  const keep = (seller && cleanSeller(seller)) || (await loadSeller(kind)) || EMPTY_SELLER;
   for (const b of clean) {
     if (taken.has(`${b.fy}#${b.invoiceNo}`)) { skipped.push(b.invoiceNo); continue; }
     const t = billTotals(b.lines, b.taxRate, b.taxKind, b.roundOff);
@@ -245,9 +253,9 @@ export async function importBook(bills: ImportedBill[], seller: BillSeller | nul
   // Two sheets with the same number in one year: the later sheet wins.
   const unique = [...new Map(upserts.map((r) => [`${r.fy}#${r.invoice_no}`, r])).values()];
   for (let i = 0; i < unique.length; i += 200) {
-    const { error } = await supabaseAdmin.from('gst_bills').upsert(unique.slice(i, i + 200), { onConflict: 'fy,invoice_no' });
+    const { error } = await supabaseAdmin.from(DOC[kind].table).upsert(unique.slice(i, i + 200), { onConflict: 'fy,invoice_no' });
     if (error) throw new Error(error.message);
   }
-  if (seller && (replaceSeller || !(await loadSeller()))) await saveSeller(seller);
+  if (seller && (replaceSeller || !(await loadSeller(kind)))) await saveSeller(seller, kind);
   return { bills: unique.length, newParties: fresh.length, skipped };
 }
