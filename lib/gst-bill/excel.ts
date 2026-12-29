@@ -8,6 +8,7 @@
 //               then IGST or CGST+SGST rows (formula "=(H17+H18)*0.25%"), "Rounded off"
 //   "Total" row: H = bill total. Below: Bank Details, Declaration, footer lines.
 import { billTotals, cleanGstin, financialYear, round2, roundTo, taxKindFor, type BillLine, type TaxKind } from './calc';
+import type { DocKind } from './doc';
 import { EMPTY_SELLER, type BillRefs, type BillSeller, type ImportedBill } from './types';
 
 type CellLike = { value: unknown };
@@ -202,13 +203,18 @@ export function parseSeller(s: SheetLike): BillSeller {
   };
 }
 
-/** Every bill in the book, plus the seller details from its last bill sheet. */
-export function parseBillBook(sheets: SheetLike[]): { bills: ImportedBill[]; seller: BillSeller | null; skipped: string[] } {
+/** Delivery challans share the bill sheet's layout; D3 ("Challan No. 11") or the title tells them apart. */
+function sheetKind(s: SheetLike): DocKind {
+  return /challan/i.test(`${text(s, 'D3')} ${text(s, 'A1')}`) ? 'challan' : 'bill';
+}
+
+/** Every bill (or challan) in the book, plus the seller details from its last sheet. Sheets of the other kind are skipped, so numbers never mix. */
+export function parseBillBook(sheets: SheetLike[], kind: DocKind = 'bill'): { bills: ImportedBill[]; seller: BillSeller | null; skipped: string[] } {
   const bills: ImportedBill[] = [];
   const skipped: string[] = [];
   let lastSheet: SheetLike | null = null;
   for (const s of sheets) {
-    const b = parseBillSheet(s);
+    const b = sheetKind(s) === kind ? parseBillSheet(s) : null;
     if (b) { bills.push(b); lastSheet = s; } else skipped.push(s.name);
   }
   return { bills, seller: lastSheet ? parseSeller(lastSheet) : null, skipped };
