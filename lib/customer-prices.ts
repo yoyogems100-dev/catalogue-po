@@ -58,3 +58,9 @@ export async function validEntries(categoryId: number, raw: unknown): Promise<Pr
   }
   return [...out.values()];
 }
+
+/** Every customer's saved prices in a category, by list id: for the lowest-profit note on Admin > Pricing. */
+export async function customerListPrices(categoryId: number): Promise<Record<number, { s: number; g: number; p: number }[]>> {
+  const { data } = await supabaseAdmin.from('customer_price_lists').select('id, prices').eq('category_id', categoryId);
+  return Object.fromEntries((data || []).map((l: any) => [l.id, Array.isArray(l.prices) ? l.prices : []]));
+}

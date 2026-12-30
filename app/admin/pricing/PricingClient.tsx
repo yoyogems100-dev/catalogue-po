@@ -15,7 +15,7 @@ import { DEFAULT_PRICE_UNIT, PRICE_UNIT_PRESETS, PRICE_UNIT_MAX, priceUnitLabel 
 import { QUANTITY_LABEL_MAX, QUANTITY_UNIT_MAX } from '@/lib/quantity-field';
 import PriceFormulaPanel from '@/components/admin/PriceFormulaPanel';
 import CustomerCalculation from '@/components/admin/CustomerCalculation';
-import { customerCells, rupeePrice, type PriceFormula } from '@/lib/price-formula';
+import { customerCells, landedCost, listProfit, lowestProfit, profitOn, rupeePrice, type PriceFormula } from '@/lib/price-formula';
 import { formatPrice, rmbToInr, type PriceCurrency } from '@/lib/price-currency';
 
 type Category = { id: number; name: string; slug: string | null };
@@ -64,6 +64,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
   // Customer prices (customer_price_lists): a buyer's own copy of this
   // category's prices. null = the default prices are on screen.
   const [custLists, setCustLists] = useState<SavedCustomerList[]>([]);
+  const [custListPrices, setCustListPrices] = useState<Record<number, { s: number; g: number; p: number }[]>>({});
   const [buyerNames, setBuyerNames] = useState<string[]>([]);
   const [custListId, setCustListId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
@@ -127,9 +128,10 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
   const custBad = Object.values(custCells).some((v) => v.trim() !== '' && !(Number(v) >= 0));
 
   const loadCustomerLists = useCallback(async (catId: number) => {
-    const res = await fetch(`/api/admin/pricing/customer?category_id=${catId}`).catch(() => null);
+    const res = await fetch(`/api/admin/pricing/customer?category_id=${catId}&with_prices=1`).catch(() => null);
     const body = res && res.ok ? await res.json() : null;
     setCustLists(body?.lists || []);
+    setCustListPrices(body?.listPrices || {});
     setBuyerNames(body?.buyers || []);
   }, []);
 
@@ -193,7 +195,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
       const res = await fetch('/api/admin/pricing/customer', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category_id: categoryId, list_id: custListId, customer_names: custNames, date: custDate, entries })
+        body: JSON.stringify({ category_id: categoryId, customer_names: custNames, date: custDate, entries })
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'The prices could not be saved. Please retry.');
@@ -254,6 +256,29 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
     return p?.priceRmb ?? null;
   }
   const rmb = currency === 'RMB';
+  // What this customer's prices make over cost, from the prices on screen.
+  const sizeById = useMemo(() => new Map(sizes.map((s) => [s.id, s.sizeMm])), [sizes]);
+  const custProfit = useMemo(() => (rmb && isCustomer
+    ? listProfit(prices.filter((p) => p.priceRmb != null).map((p) => ({
+        price: Number(custCells[`${p.shapeSizeId}:${p.groupId}`] || 0),
+        cost: landedCost(p.priceRmb!, sizeById.get(p.shapeSizeId) || '', formula, multiplier)
+      })), formula?.profit)
+    : null), [rmb, isCustomer, prices, custCells, sizeById, formula, multiplier]);
+
+  // "(30%+)" after each name in the menu: the least any of that list's saved
+  // prices makes. On this screen only: names, saves and PDFs never carry it.
+  const lowest = useMemo(() => {
+    const out = new Map<number | 'default', string>();
+    if (!rmb || !formula) return out;
+    const costs = new Map(prices.filter((p) => p.priceRmb != null).map((p) => [`${p.shapeSizeId}:${p.groupId}`, landedCost(p.priceRmb!, sizeById.get(p.shapeSizeId) || '', formula, multiplier)]));
+    const note = (key: number | 'default', list: { s: number; g: number; p: number }[]) => {
+      const low = lowestProfit(list.map((e) => ({ price: Number(e.p), cost: costs.get(`${e.s}:${e.g}`) || 0 })));
+      if (low !== null) out.set(key, ` (${low}%+)`);
+    };
+    note('default', prices.map((p) => ({ s: p.shapeSizeId, g: p.groupId, p: p.priceInr })));
+    for (const l of custLists) note(l.id, custListPrices[l.id] || []);
+    return out;
+  }, [rmb, formula, prices, sizeById, multiplier, custLists, custListPrices]);
 
   async function saveMultiplier() {
     setSavingCurrency(true);
@@ -452,10 +477,10 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             <div className="gs-picker">
               <label>Prices for</label>
               <IconSelect
-                options={custLists.map((l) => ({ id: l.id, name: `${l.customerName} · ${shortDate(l.priceDate)}` }))}
+                options={custLists.map((l) => ({ id: l.id, name: `${l.customerName}${lowest.get(l.id) || ''} · ${shortDate(l.priceDate)}` }))}
                 value={creating ? 'all' : custListId ?? 'all'}
                 onChange={(v) => openCustomer(v === 'all' ? null : Number(v))}
-                allLabel="Default prices"
+                allLabel={`Default prices${lowest.get('default') || ''}`}
                 leading="none"
                 searchable
               />
@@ -477,6 +502,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
                 {creating
                   ? 'Starts from the default prices. Change what these customers pay, then Save. Add several buyers to give them all the same prices.'
                   : `Only ${custSaved.names[0] || 'this customer'}’s prices change here; the default prices stay as they are. Faded numbers are the defaults. Add more names to copy these prices to other buyers.`}
+                {!creating && custSaved.names[0] && custNames.length > 0 && !custNames.some((n) => n.trim().toLowerCase() === custSaved.names[0].trim().toLowerCase()) && <b> {custSaved.names[0]}’s own list stays as it was; Save makes a separate list for the new name.</b>}
               </p>
             </div>
           ) : (
@@ -499,15 +525,17 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
           <span className="currency-mult">₹<input id="rmb-multiplier" inputMode="decimal" value={multInput} onChange={(e) => setMultInput(e.target.value.replace(/[^\d.]/g, ''))} disabled={savingCurrency} /></span>
           <button type="button" className="btn-ghost" onClick={saveMultiplier} disabled={savingCurrency || multInput.trim() === '' || Number(multInput) === multiplier}>{savingCurrency ? 'Saving…' : 'Save'}</button>
           </>}
-          <span className="price-unit-hint">{rmb && formula ? 'Type the RMB cost; the selling price in rupees shows underneath.' : rmb ? `Type RMB prices; each shows its rupee price (× ${multiplier}) underneath.` : 'Categories priced in RMB use this multiplier for rupee prices.'}</span>
+          <span className="price-unit-hint">{rmb && isCustomer ? 'Costs stay in RMB; this customer’s prices below are in rupees.' : rmb && formula ? 'Type the RMB cost; the selling price in rupees shows underneath.' : rmb ? `Type RMB prices; each shows its rupee price (× ${multiplier}) underneath.` : 'Categories priced in RMB use this multiplier for rupee prices.'}</span>
         </div>
       )}
       {categoryId && rmb && !loading && !isCustomer && <PriceFormulaPanel key={categoryId} formula={formula} multiplier={multiplier} onSave={saveFormula} />}
       {categoryId && rmb && !loading && isCustomer && (
         <CustomerCalculation
-          key={categoryId}
+          key={`${categoryId}:${creating ? 'new' : custListId}`}
           formula={formula}
           multiplier={multiplier}
+          current={custProfit}
+          name={(creating ? custNames[0] : custSaved.names[0]) || 'New customer prices'}
           disabled={custBusy}
           onApply={(next, rounding) => {
             const worked = customerCells(prices, new Map(sizes.map((s) => [s.id, s.sizeMm])), next, rounding);
@@ -546,7 +574,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           />
         ) : null}
-        <span className="price-unit-hint">{rmb && !isCustomer ? '¥' : '₹'} prices below are per {priceUnit}.</span>
+        <span className="price-unit-hint">{rmb && !isCustomer ? '¥' : '₹'} prices below are per {priceUnit}.{rmb && isCustomer ? ` Under each: ${formula ? 'profit' : `amount above cost × ${multiplier}`} in ₹ and %.` : ''}</span>
       </div>
       <div className="price-unit-row qty-field-row">
         <label htmlFor="qty-field-label">Quantity field</label>
@@ -659,6 +687,8 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
                         const v = custCells[key] ?? '';
                         const changed = v !== (custSaved.cells[key] ?? '');
                         const bad = v.trim() !== '' && !(Number(v) >= 0);
+                        const cost = rmb ? rmbAt(size.id, g.groupId) : null;
+                        const made = cost !== null && v.trim() !== '' && !bad ? profitOn(Number(v), landedCost(cost, size.sizeMm, formula, multiplier)) : null;
                         return (
                           <td key={g.groupId} style={{ minWidth: 100 }}>
                             <input
@@ -672,6 +702,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
                               style={{ width: 80, padding: '5px 6px', fontSize: 12.5 }}
                               onChange={(e) => { const val = e.target.value.replace(/[^\d.]/g, ''); setCustCells((cur) => ({ ...cur, [key]: val })); }}
                             />
+                            {made && <small className={`price-inr-under${made.rupees < 0 ? ' price-loss' : ''}`}>{made.rupees < 0 ? '−' : ''}₹{formatPrice(Math.abs(made.rupees))} · {Math.round(made.percent)}%</small>}
                           </td>
                         );
                       }

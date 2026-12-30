@@ -1,6 +1,7 @@
 import React from 'react';
 import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import { amountInWords, billTotals, money, percentText, qtyText, rateText, round2, roundTo, rupeesPaiseInWords } from '@/lib/gst-bill/calc';
+import { DOC, type DocKind } from '@/lib/gst-bill/doc';
 import type { Bill } from '@/lib/gst-bill/types';
 import type { Style } from '@react-pdf/types';
 
@@ -23,8 +24,8 @@ const LEFT = w(0, 2);
 const RIGHT_A = w(3, 4);
 const RIGHT_B = w(5, 7);
 
-const s = StyleSheet.create({
-  page: { paddingTop: 36, paddingBottom: 36, paddingHorizontal: 40, fontFamily: 'Helvetica', fontSize: 8.6, color: C },
+const styles = (regular: string, bold: string, italic: string, size: number) => StyleSheet.create({
+  page: { paddingTop: 36, paddingBottom: 36, paddingHorizontal: 40, fontFamily: regular, fontSize: size, color: C },
   box: { borderWidth: B, borderColor: C },
   title: { fontSize: 13, textAlign: 'center', paddingVertical: 6, borderBottomWidth: B, borderColor: C },
   band: { flexDirection: 'row', borderBottomWidth: B, borderColor: C },
@@ -35,8 +36,8 @@ const s = StyleSheet.create({
   cellA: { width: `${(parseFloat(RIGHT_A) / (100 - parseFloat(LEFT))) * 100}%`, borderRightWidth: B, borderColor: C, padding: 3 },
   cellB: { flexGrow: 1, padding: 3 },
   line: { marginBottom: 1.5 },
-  bold: { fontFamily: 'Helvetica-Bold' },
-  italic: { fontFamily: 'Helvetica-Oblique' },
+  bold: { fontFamily: bold },
+  italic: { fontFamily: italic },
   row: { flexDirection: 'row' },
   th: { borderRightWidth: B, borderBottomWidth: B, borderColor: C, padding: 2.5, textAlign: 'center' },
   td: { borderRightWidth: B, borderColor: C, paddingHorizontal: 2.5, paddingVertical: 2 },
@@ -45,6 +46,9 @@ const s = StyleSheet.create({
   words: { padding: 3, borderBottomWidth: B, borderColor: C },
   mono: { fontFamily: 'Courier', fontSize: 8.6 }
 });
+const billStyles = styles('Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 8.6);
+/** The challan is set in Times, as in the owner's Excel challan. */
+const challanStyles = styles('Times-Roman', 'Times-Bold', 'Times-Italic', 9.4);
 
 const ddmmyyyy = (iso: string) => {
   const [y, m, d] = iso.split('-');
@@ -52,7 +56,7 @@ const ddmmyyyy = (iso: string) => {
 };
 
 /** One row of the goods table: 8 cells, borders down the columns only. */
-function GoodsRow({ cells, style, cellStyle, last = false }: { cells: (string | React.ReactNode)[]; style?: Style; cellStyle?: (i: number) => Style | undefined; last?: boolean }) {
+function GoodsRow({ cells, style, cellStyle, s = billStyles }: { s?: typeof billStyles; cells: (string | React.ReactNode)[]; style?: Style; cellStyle?: (i: number) => Style | undefined }) {
   return (
     <View style={[s.row, style || {}]} wrap={false}>
       {cells.map((c, i) => (
@@ -64,7 +68,15 @@ function GoodsRow({ cells, style, cellStyle, last = false }: { cells: (string | 
   );
 }
 
-export default function GstInvoiceDocument({ bill }: { bill: Bill }) {
+/** The challan prints weights to 3 decimals and rates to 2 (700.100 @ 250.00). */
+const fixed = (n: number, least: number) => { const t = String(roundTo(n, 4)); return Number(n).toFixed(Math.max(least, t.includes('.') ? t.split('.')[1].length : 0)); };
+
+export default function GstInvoiceDocument({ bill, kind = 'bill' }: { bill: Bill; kind?: DocKind }) {
+  const W = DOC[kind];
+  const challan = kind === 'challan';
+  const s = challan ? challanStyles : billStyles;
+  const qty = challan ? (n: number) => fixed(n, 3) : qtyText;
+  const rate = challan ? (n: number) => fixed(n, 2) : rateText;
   const t = billTotals(bill.lines, bill.taxRate, bill.taxKind, bill.roundOff);
   const seller = bill.seller;
   const r = bill.refs || {};
@@ -93,10 +105,10 @@ export default function GstInvoiceDocument({ bill }: { bill: Bill }) {
   const taxCells = (label: string, amount: number) => ['', <Text key="l" style={[s.italic, { textAlign: 'center' }]}>{label}</Text>, '', '', '', '', '', money(amount)];
 
   return (
-    <Document title={`Invoice ${bill.invoiceNo} - ${bill.buyer.name}`} author={seller.name} creator="YOYO GEMS admin">
+    <Document title={`${challan ? 'Delivery Challan' : 'Invoice'} ${bill.invoiceNo} - ${bill.buyer.name}`} author={seller.name} creator="YOYO GEMS admin">
       <Page size="A4" style={s.page}>
         <View style={s.box}>
-          <Text style={s.title}>Tax Invoice</Text>
+          <Text style={[s.title, challan ? { fontFamily: 'Times-Bold', fontSize: 20 } : {}]}>{W.pdfTitle}</Text>
 
           {/* Seller | Invoice No., Dated, Delivery Note, Terms, Refs */}
           <View style={s.band}>
@@ -106,7 +118,7 @@ export default function GstInvoiceDocument({ bill }: { bill: Bill }) {
             </View>
             <View style={s.right}>
               <View style={s.pair}>
-                <View style={s.cellA}><Text>Invoice No. <Text style={s.bold}>{bill.invoiceNo}</Text></Text></View>
+                <View style={s.cellA}><Text>{W.numberLabel} <Text style={s.bold}>{bill.invoiceNo}</Text></Text></View>
                 <View style={s.cellB}><Text>Dated:</Text><Text style={s.bold}>{ddmmyyyy(bill.date)}</Text></View>
               </View>
               {pair('Delivery Note', r.deliveryNote, 'Mode/Terms of Payment', r.paymentTerms)}
@@ -138,15 +150,16 @@ export default function GstInvoiceDocument({ bill }: { bill: Bill }) {
             ))}
           </View>
           {bill.lines.map((l, i) => (
-            <GoodsRow key={i} cells={[String(i + 1), <Text key="d" style={s.center}>{l.description}</Text>, <Text key="h" style={s.center}>{l.hsn}</Text>, qtyText(l.qty), rateText(l.rate), l.unit, l.disc ? String(l.disc) : '', money(t.lineAmounts[i])]} />
+            <GoodsRow s={s} key={i} cells={[String(i + 1), <Text key="d" style={s.center}>{l.description}</Text>, <Text key="h" style={s.center}>{l.hsn}</Text>, qty(l.qty), rate(l.rate), l.unit, l.disc ? String(l.disc) : '', money(t.lineAmounts[i])]} />
           ))}
-          {Array.from({ length: blank }, (_, i) => <GoodsRow key={`b${i}`} cells={['', ' ', '', '', '', '', '', '']} />)}
-          {igst ? <GoodsRow cells={taxCells('IGST', t.igst)} /> : <><GoodsRow cells={taxCells('CGST', t.cgst)} /><GoodsRow cells={taxCells('SGST', t.sgst)} /></>}
-          <GoodsRow cells={taxCells('Rounded off', t.roundOff)} />
-          <GoodsRow cells={[' ', '', '', '', '', '', '', '']} />
+          {Array.from({ length: blank }, (_, i) => <GoodsRow s={s} key={`b${i}`} cells={['', ' ', '', '', '', '', '', '']} />)}
+          {igst ? <GoodsRow s={s} cells={taxCells('IGST', t.igst)} /> : <><GoodsRow s={s} cells={taxCells('CGST', t.cgst)} /><GoodsRow s={s} cells={taxCells('SGST', t.sgst)} /></>}
+          <GoodsRow s={s} cells={taxCells('Rounded off', t.roundOff)} />
+          <GoodsRow s={s} cells={[' ', '', '', '', '', '', '', '']} />
           <GoodsRow
+            s={s}
             style={{ borderTopWidth: B, borderBottomWidth: B, borderColor: C }}
-            cells={['', <Text key="t" style={s.center}>Total</Text>, '', qtyText(t.totalQty), '', '', '', <Text key="a" style={[s.num, s.bold]}>{money(t.total)}</Text>]}
+            cells={['', <Text key="t" style={s.center}>Total</Text>, '', qty(t.totalQty), '', '', '', <Text key="a" style={[s.num, s.bold]}>{money(t.total)}</Text>]}
           />
           <View style={[s.row, { justifyContent: 'flex-end', borderBottomWidth: B, borderColor: C }]}>
             <Text style={{ padding: 2.5 }}>E.& O.E.</Text>
@@ -223,7 +236,7 @@ export default function GstInvoiceDocument({ bill }: { bill: Bill }) {
           </View>
           <View style={{ paddingVertical: 3 }}>
             {seller.footerLines.split('\n').filter(Boolean).map((l, i) => (
-              <Text key={i} style={[s.center, i > 0 ? s.mono : { fontSize: 8 }]}>{l}</Text>
+              <Text key={i} style={[s.center, i > 0 && !challan ? s.mono : { fontSize: challan ? 9 : 8 }]}>{l}</Text>
             ))}
           </View>
         </View>

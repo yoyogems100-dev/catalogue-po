@@ -4,7 +4,8 @@ import {
   amountInWords, billFileName, billTotals, cleanFileName, fileShortOf, renumberFileName, shortNameFor, cleanGstin, financialYear, percentText, rateText, rupeesPaiseInWords, solveForTarget, taxKindFor
 } from '../lib/gst-bill/calc';
 import { fitRoundOff, parseBillBook, parseBillSheet, parseDate, partyKey, type SheetLike } from '../lib/gst-bill/excel';
-import { goodsOf, withDescription } from '../lib/gst-bill/goods';
+import { challanSellerFrom, docKind, refsForNewCustomer, startParty } from '../lib/gst-bill/doc';
+import { goodsFor, goodsOf, withDescription } from '../lib/gst-bill/goods';
 import { checkBill, cleanDefaults, defaultsFrom } from '../lib/gst-bill/validate';
 
 const line = (qty: number, rate: number, unit = 'GM') => ({ description: 'Synthetic Stones', hsn: '71049900', qty, rate, unit, disc: 0 });
@@ -194,4 +195,43 @@ test('goods: emerald brings HSN 71039130, per carat, and never keeps the CZ rate
   assert.deepEqual([em.rate, em.unit], ['7000', 'Ct']);
   // A code typed by hand survives further typing in the description.
   assert.equal(withDescription({ ...em, hsn: '7103' }, 'Emerald Cut', [], 7).hsn, '7103');
+});
+
+test('delivery challans: read from their own Excel file, never mixed with bills', () => {
+  const challan = sampleSheet({ A1: 'DELIVERY CHALLAN', D3: 'Challan No. 39', F8: 'APPROVAL', D17: 1613, E17: 300, F17: 'Ct', H19: { formula: '(H17+H18+H19)*0.25%', result: 1209.75 }, H20: 0.25, H21: { formula: 'SUM(H17:H20)', result: 485110 } });
+  const asChallans = parseBillBook([challan, sampleSheet()], 'challan');
+  assert.deepEqual(asChallans.bills.map((b) => b.invoiceNo), [39]);
+  assert.equal(asChallans.bills[0].total, 485110);
+  assert.equal(asChallans.bills[0].refs.otherRefs, 'APPROVAL');
+  assert.deepEqual(parseBillBook([challan, sampleSheet()]).bills.map((b) => b.invoiceNo), [9]);
+});
+
+test('delivery challans: own file name, words and footer', () => {
+  assert.equal(billFileName(40, 'Gold Prince', 'Challan'), '40- Gold Prince (Challan)');
+  assert.equal(fileShortOf('40- Gold Prince (Challan)'), 'Gold Prince');
+  const none = checkBill({ invoiceNo: 0, date: '2026-12-18', buyer: { name: 'S', address: '', gstin: '', email: '' }, lines: [line(1, 6)], taxKind: 'igst', taxRate: 0.25, roundOff: null, refs: {} }, 'challan');
+  assert.equal(none.error, 'Type the challan number.');
+  const s = challanSellerFrom({ name: 'X', headerLines: 'H', bankLines: 'B', signFor: 'F', declaration: 'this invoice', footerLines: 'Computer Generated Invoice' });
+  assert.equal(s.bankLines, 'B');
+  assert.match(s.declaration, /delivery challan/);
+  assert.match(s.footerLines, /Delivery Challan/);
+  assert.equal(docKind('anything'), 'bill');
+});
+
+test('new challans open with Goldprince; switching customer drops what came from them', () => {
+  const parties = [{ name: 'Sample Traders' }, { name: 'GOLDPRINCE JEWEL INDUSTRY INDIA PVT LTD' }];
+  assert.equal(startParty(parties, 'challan'), parties[1]);
+  assert.equal(startParty(parties, 'bill'), null);
+  assert.equal(startParty([{ name: 'Sample Goldprince Traders' }], 'challan'), null);
+  const filled = { otherRefs: 'APPROVAL', dispatchThrough: 'BVC', destination: 'MACHLIPATNAM' };
+  assert.deepEqual(refsForNewCustomer({ ...filled, buyerOrderNo: '7' }, filled, { otherRefs: 'APPROVAL' }), { otherRefs: 'APPROVAL', buyerOrderNo: '7' });
+});
+
+test('challans start with emerald at HSN 7103; bills still start with CZ', () => {
+  const list = goodsFor('challan');
+  assert.deepEqual([list[0].description, list[0].hsn, list[0].unit, list[0].rate], ['Emerald Cut & Polished', '7103', 'Ct', '']);
+  assert.equal(goodsFor('bill')[0].key, 'cz');
+  const cz = { description: 'Cubic Zirconia & Synthetic Stones', hsn: '71049900', qty: '5', rate: '6', unit: 'GM', disc: '' };
+  assert.equal(withDescription(cz, 'Emerald', [], null, list).hsn, '7103');
+  assert.equal(withDescription(cz, 'Emerald', [], null).hsn, '71039130');
 });
