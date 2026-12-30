@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import PricingClient from './PricingClient';
 import { PdfPreviewLink } from '@/components/admin/PdfPreview';
@@ -25,7 +26,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
         <div className="price-lists-head">
           <div>
             <h2 id="price-lists-title">Price lists</h2>
-            <p>Categories with prices saved. Download one, or all of them in a single PDF.</p>
+            <p>Categories with prices saved. Tap a name to open its prices, or download one, or all of them in a single PDF.</p>
           </div>
           {priced.length > 0 && (
             <div className="price-lists-all">
@@ -51,7 +52,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
               : [{ ...c, key: String(c.id), q: `category_id=${c.id}` }]).map((c) => (
               <li key={c.key}>
                 <div className="price-lists-name">
-                  <strong>{c.name}</strong>
+                  <strong><Link href={`/admin/pricing?category=${c.id}#prices`}>{c.name}</Link></strong>
                   <span className={c.pricedSizes >= c.sizes ? 'price-lists-count is-complete' : 'price-lists-count'}>
                     {c.pricedSizes >= c.sizes ? `All ${c.sizes} sizes priced` : `${c.pricedSizes} of ${c.sizes} sizes priced`}
                   </span>
