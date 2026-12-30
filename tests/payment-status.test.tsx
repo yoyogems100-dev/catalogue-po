@@ -48,7 +48,7 @@ test('buyer pages and app API go through buyerPaymentStatus', () => {
 });
 
 test('order creation leaves payment status to the database default', () => {
-  for (const f of ['app/api/orders/create/route.ts', 'app/api/admin/orders/create/route.ts']) {
+  for (const f of ['app/api/orders/create/route.ts', 'lib/admin-order.ts']) {
     assert.doesNotMatch(readFileSync(f, 'utf8'), /payment_status/, f);
   }
 });
