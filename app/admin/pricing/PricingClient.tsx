@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { cellKey, pricedParts } from '@/lib/priced-cells';
 import { compareSizes, searchTokens, sizeMatches } from '@/lib/price-filter';
 import IconSelect from '@/components/IconSelect';
 import PriceListDownloadButton from '@/components/admin/PriceListDownloadButton';
@@ -9,7 +10,7 @@ import CustomerNamesInput from '@/components/admin/CustomerNamesInput';
 import { todayIso } from '@/lib/price-list-options';
 import GSeriesPricing from '@/components/admin/GSeriesPricing';
 import { SHAPE_GROUP_LABEL, shapeGroupOf, shapeGroupsFor } from '@/lib/shape-groups';
-import { columnFitsShape, hasOwnColors } from '@/lib/shape-colors';
+import { columnFitsShape } from '@/lib/shape-colors';
 import { categoryIconUrl } from '@/lib/category-icons';
 import { DEFAULT_PRICE_UNIT, PRICE_UNIT_PRESETS, PRICE_UNIT_MAX, priceUnitLabel } from '@/lib/price-unit';
 import { QUANTITY_LABEL_MAX, QUANTITY_UNIT_MAX } from '@/lib/quantity-field';
@@ -61,6 +62,11 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
   // Search: price column / colour name, and a size.
   const [columnQuery, setColumnQuery] = useState('');
   const [sizeQuery, setSizeQuery] = useState('');
+  // Once a category has prices, only what is priced shows until "Show all".
+  // The cells priced when it opened stay on screen, so emptying a price
+  // doesn't take its row away before a new one is typed.
+  const [showAll, setShowAll] = useState(false);
+  const [openedCells, setOpenedCells] = useState<string[]>([]);
   // Customer prices (customer_price_lists): a buyer's own copy of this
   // category's prices. null = the default prices are on screen.
   const [custLists, setCustLists] = useState<SavedCustomerList[]>([]);
@@ -86,6 +92,8 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
     const controller = new AbortController();
     setLoading(true);
     setLoadError('');
+    setShowAll(false);
+    setOpenedCells([]);
     fetch(`/api/pricing?category_id=${categoryId}`, { signal: controller.signal })
       .then((r) => { if (!r.ok) throw new Error('Unable to load prices.'); return r.json(); })
       .then((data) => {
@@ -97,8 +105,10 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         setCurrency(data.currency === 'RMB' ? 'RMB' : 'INR');
         setFormula(data.formula || null);
         if (data.multiplier) { setMultiplier(Number(data.multiplier)); setMultInput(String(data.multiplier)); }
-        // Coloured CZ opens on the shape that has prices (Rose Cut).
-        setActiveShapeId((hasOwnColors(categoryId) && data.shapes?.find((s: Shape) => (data.prices || []).some((p: any) => p.shapeId === s.id))?.id) || (data.shapes?.[0]?.id ?? null));
+        const priced = (data.prices || []).filter((p: any) => p.priceInr !== null || p.priceRmb != null);
+        setOpenedCells(priced.map((p: any) => cellKey(p.shapeSizeId, p.groupId)));
+        // Opens on the first shape that has prices (Ruby: Round).
+        setActiveShapeId(data.shapes?.find((s: Shape) => priced.some((p: any) => p.shapeId === s.id))?.id ?? data.shapes?.[0]?.id ?? null);
         const q = { label: data.quantityField?.label || '', defaultQty: data.quantityField?.defaultQty ? String(data.quantityField.defaultQty) : '', unit: data.quantityField?.unit || '', weightUnit: data.quantityField?.weightUnit === 'ct' ? 'ct' : 'g' };
         setQtyLabel(q.label);
         setDefaultQty(q.defaultQty);
@@ -230,15 +240,30 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
     }
   }
 
+  const pricedCells = useMemo(
+    () => pricedParts([...openedCells, ...prices.map((p) => cellKey(p.shapeSizeId, p.groupId)), ...(isCustomer ? Object.keys(custCells) : [])], sizes),
+    [openedCells, prices, isCustomer, custCells, sizes]
+  );
+  const hasPrices = pricedCells.sizeIds.size > 0;
+  const pricedOnly = hasPrices && !showAll;
+  const shownShapes = pricedOnly ? shapes.filter((s) => pricedCells.shapeIds.has(s.id)) : shapes;
+
+  function togglePricedOnly() {
+    // The open shape may be one that is about to be hidden.
+    if (showAll && activeShapeId && !pricedCells.shapeIds.has(activeShapeId)) setActiveShapeId(shapes.find((s) => pricedCells.shapeIds.has(s.id))?.id ?? activeShapeId);
+    setShowAll(!showAll);
+  }
+
   const activeSizes = useMemo(
-    () => sizes.filter((s) => s.shapeId === activeShapeId).sort((a, b) => compareSizes(a.sizeMm, b.sizeMm)),
-    [sizes, activeShapeId]
+    () => sizes.filter((s) => s.shapeId === activeShapeId && (!pricedOnly || pricedCells.sizeIds.has(s.id))).sort((a, b) => compareSizes(a.sizeMm, b.sizeMm)),
+    [sizes, activeShapeId, pricedOnly, pricedCells]
   );
 
   // The search narrows what is shown; prices are still saved per real cell.
   const columnTokens = searchTokens(columnQuery);
   // CZ Rose Cut has its own price groups; the other CZ shapes have theirs.
-  const shapeColumns = categoryId && activeShapeId ? columns.filter((c) => columnFitsShape(categoryId, activeShapeId, c.colors)) : columns;
+  const shapeColumns = (categoryId && activeShapeId ? columns.filter((c) => columnFitsShape(categoryId, activeShapeId, c.colors)) : columns)
+    .filter((c) => !pricedOnly || !activeShapeId || pricedCells.columnsByShape.get(activeShapeId)?.has(c.groupId));
   const shownColumns = columnTokens.length
     ? shapeColumns.filter((c) => columnTokens.some((t) => {
         const w = t.toLowerCase().replace(/#/g, '');
@@ -433,7 +458,7 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
 
   return (
     <>
-      <div className="card" style={{ padding: 16, marginBottom: 20, display: 'flex', gap: 20, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+      <div id="prices" className="card" style={{ padding: 16, marginBottom: 20, scrollMarginTop: 80, display: 'flex', gap: 20, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div>
           <label style={{ display: 'block', fontSize: 11, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6, fontWeight: 500 }}>
             Category
@@ -629,12 +654,20 @@ export default function PricingClient({ categories, initialCategoryId }: { categ
         <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>This category has no shapes linked yet.</p>
       ) : (
         <>
+          {hasPrices && (
+            <div className="priced-only">
+              <span>{pricedOnly
+                ? `Showing only what has prices${shownShapes.length === 1 ? `: ${shownShapes[0].name}` : ''}.`
+                : 'Showing every shape, size and column, priced or not.'}</span>
+              <button type="button" className="btn-ghost" onClick={togglePricedOnly} disabled={savingPrice}>{pricedOnly ? 'Show all, to add prices' : 'Show only priced'}</button>
+            </div>
+          )}
           {/* One shape is not a choice, and a row holding a single lit button
               reads as a filter the reader has to understand before they can
               type a price. */}
-          {shapes.length > 1 && (shapeGroupsFor(categoryId).length ? shapeGroupsFor(categoryId) : [null]).map((group) => <div key={group || 'all'} className="price-shape-tabs">
+          {shownShapes.length > 1 && (shapeGroupsFor(categoryId).length ? shapeGroupsFor(categoryId) : [null]).filter((group) => !group || shownShapes.some((s) => categoryId && shapeGroupOf(categoryId, s.id) === group)).map((group) => <div key={group || 'all'} className="price-shape-tabs">
             {group && <strong>{SHAPE_GROUP_LABEL[group]}</strong>}
-            {shapes.filter((s) => !group || (categoryId && shapeGroupOf(categoryId, s.id) === group)).map((s) => (
+            {shownShapes.filter((s) => !group || (categoryId && shapeGroupOf(categoryId, s.id) === group)).map((s) => (
               <button
                 key={s.id}
                 className="btn-ghost"

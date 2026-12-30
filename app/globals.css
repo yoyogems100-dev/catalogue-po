@@ -4489,6 +4489,9 @@ input.cp-cell::placeholder { color: #b9bec6; }
 .price-lists li .btn-ghost { flex-shrink: 0; }
 
 /* Admin price grids: search by colour code, shape and size */
+.price-lists-name a { color: inherit; text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+.priced-only { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 12px; font-size: 13px; color: var(--text-dim); }
+.priced-only .btn-ghost { min-height: 40px; }
 .price-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 4px 0 12px; }
 .price-filter label { display: flex; flex-direction: column; gap: 5px; flex: 1 1 150px; max-width: 240px; }
 .price-filter label > span { font-size: 11px; font-weight: 500; color: var(--gold); text-transform: uppercase; letter-spacing: .5px; }
