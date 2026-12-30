@@ -22,6 +22,8 @@ It is off until every setting below exists. Until then the webhook answers 503.
    makes a test number. Under API Setup add your own number as a recipient.
    Do not enter a number buyers are chatted with on: it would stop working in
    the WhatsApp Business app.
+   Publish the app: until then Meta sends only dashboard test webhooks, no real
+   messages.
 3. **Claude.** Make a key at platform.claude.com, add credit, set a monthly limit.
 4. **Vercel** > project > Settings > Environment Variables, Production only
    (preview shares the live database), marked Sensitive:
@@ -39,7 +41,7 @@ It is off until every setting below exists. Until then the webhook answers 503.
 5. **Webhook.** In Meta's WhatsApp configuration set the callback URL to
    `https://www.yoyogems.co.in/api/agent/whatsapp`, enter the same verify token,
    and subscribe to `messages`.
-6. Send "hi" to the test number from an allowed phone.
+6. Send "hi" to the agent's number from an allowed phone.
 
 A system user token may be set to expire; when it does the agent goes quiet
 until a new one is entered.
