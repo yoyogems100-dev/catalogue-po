@@ -1,5 +1,7 @@
-import { Document, Page, Text, View, Image, StyleSheet, Svg, Path } from '@react-pdf/renderer';
+import path from 'node:path';
+import { Document, Page, Text, View, Image, StyleSheet, Svg, Path, Font } from '@react-pdf/renderer';
 import { PDF_BRAND_TAGLINE, PRICE_LIST_STATEMENT } from './brand';
+import { familyWidths } from './g-series-widths';
 import { displaySize, type GSeriesGrid } from '../g-series-grid';
 import { topView } from '../three-view';
 import { printDate } from '../price-list-options';
@@ -35,6 +37,10 @@ const TINTS: Record<string, { accent: string; wash: string; ink: string }> = {
 };
 const tint = (letter: string) => TINTS[letter] || { accent: '#B9BFC8', wash: '#F5F5F5', ink: '#3A3F44' };
 
+// Helvetica has no Rupee sign, so the sign alone is set in Geist, as on every other price list.
+const SIGN_FONT = 'PriceSign';
+Font.register({ family: SIGN_FONT, src: path.join(process.cwd(), 'assets/fonts/Geist-Regular.ttf') });
+
 const W = 595 - 2 * 22;
 // public/brand/yoyo-gems-pdf-wordmark.png is 1440 x 409.
 const LOGO_W = 168;
@@ -64,7 +70,7 @@ const s = StyleSheet.create({
   table: { borderWidth: 0.6, borderColor: '#E2DED4', borderRadius: 3, overflow: 'hidden' },
   headRow: { flexDirection: 'row', borderBottomWidth: 0.6, borderBottomColor: '#D9D3C4' },
   famHead: { paddingVertical: 4, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: '#12233F', borderRightWidth: 0.6, borderRightColor: '#2c4570' },
-  famShapes: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 5 },
+  famShapes: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 3, justifyContent: 'center', alignItems: 'flex-end', gap: 5 },
   famShape: { alignItems: 'center' },
   famName: { color: '#fff', fontSize: 5.9, fontFamily: 'Helvetica-Bold', marginTop: 2.5 },
   colHead: { flex: 1, paddingVertical: 4, alignItems: 'center', justifyContent: 'center', borderRightWidth: 0.4, borderRightColor: '#EEEBE4' },
@@ -77,6 +83,7 @@ const s = StyleSheet.create({
   size: { fontFamily: 'Helvetica-Bold', fontSize: 9.2, color: '#12233F' },
   priceCell: { flex: 1, justifyContent: 'center', alignItems: 'center', borderRightWidth: 0.4, borderRightColor: '#EEEBE4' },
   price: { fontFamily: 'Helvetica-Bold', fontSize: 10.4 },
+  sign: { fontFamily: SIGN_FONT, fontSize: 8.4 },
   dash: { color: '#b9bfc8', fontSize: 9 },
 
   keyTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 11, marginBottom: 4 },
@@ -145,8 +152,7 @@ function Swatch({ c }: { c: GSeriesSwatch }) {
 /** The G-Series sheet's page, so it can share a document with other categories. */
 export function GSeriesPriceListPage({ data }: { data: GSeriesPriceListData }) {
   const { grid } = data;
-  // Size columns take what the five price columns leave, split evenly.
-  const famW = grid.families.length ? Math.min(96, (W * 0.42) / grid.families.length) : 0;
+  const famWidths = familyWidths(grid.families, W);
   const date = printDate(data.date);
   const hasRound = grid.families.some((f) => f.shapes.some((sh) => sh.name === 'Round'));
 
@@ -173,7 +179,7 @@ export function GSeriesPriceListPage({ data }: { data: GSeriesPriceListData }) {
         <View style={s.table}>
           <View style={s.headRow}>
             {grid.families.map((f, i) => (
-              <View key={i} style={[s.famHead, { width: famW }]}>
+              <View key={i} style={[s.famHead, { width: famWidths[i] }]}>
                 <View style={s.famShapes}>
                   {f.shapes.map((sh) => <ShapeMark key={sh.name} name={sh.name} iconKey={sh.iconKey} />)}
                 </View>
@@ -194,7 +200,7 @@ export function GSeriesPriceListPage({ data }: { data: GSeriesPriceListData }) {
           {grid.rows.map((r, ri) => (
             <View key={ri} style={[s.row, ri === grid.rows.length - 1 ? { borderBottomWidth: 0 } : {}]} wrap={false}>
               {r.sizes.map((list, fi) => (
-                <View key={fi} style={[s.sizeCell, { width: famW, backgroundColor: ri % 2 ? '#FAF9F6' : '#fff' }]}>
+                <View key={fi} style={[s.sizeCell, { width: famWidths[fi], backgroundColor: ri % 2 ? '#FAF9F6' : '#fff' }]}>
                   <Text style={list.length ? s.size : s.dash}>{list.length ? list.map(displaySize).join(', ') : '–'}</Text>
                 </View>
               ))}
@@ -202,7 +208,7 @@ export function GSeriesPriceListPage({ data }: { data: GSeriesPriceListData }) {
                 const t = tint(grid.columns[pi].letter);
                 return (
                   <View key={pi} style={[s.priceCell, { backgroundColor: ri % 2 ? '#FAF9F6' : '#fff' }]}>
-                    {p === null ? <Text style={s.dash}>–</Text> : <Text style={[s.price, { color: t.ink }]}>{p.toLocaleString('en-IN')}</Text>}
+                    {p === null ? <Text style={s.dash}>–</Text> : <Text style={[s.price, { color: t.ink }]}><Text style={s.sign}>₹</Text>{p.toLocaleString('en-IN')}</Text>}
                   </View>
                 );
               })}

@@ -5,6 +5,7 @@ import { PDF_BRAND_TAGLINE, PRICE_LIST_STATEMENT } from './brand';
 import { priceUnitLabel } from '../price-unit';
 import { printDate } from '../price-list-options';
 import { PageWatermark } from './PageWatermark';
+import { mergeTwinSizes } from './merge-twin-sizes';
 import { PAIRS_FROM_ROWS, splitByColour } from './split-by-colour';
 import { packStones, STONE_CELL, STONES_PER_ROW, type PriceListColorStones } from './pack-stones';
 
@@ -132,6 +133,7 @@ const ROWS_PER_PAGE = 16;
 // first block is shorter -- a full 16-row block left page one holding only
 // the key, then a page break.
 const FIRST_PAGE_ROWS = 9;
+const FIRST_PAGE_ROWS_NO_LEGEND = 12;
 
 function chunkRows(rows: PriceListRow[], first = ROWS_PER_PAGE): PriceListRow[][] {
   if (rows.length <= first) return [rows];
@@ -227,7 +229,7 @@ function ColorChartPage({ data, chart }: { data: PriceListData; chart: PriceList
 
 /** One category's pages, so several can share one document (the all-categories download). */
 export function PriceListPdfPage({ data: list }: { data: PriceListData }) {
-  const data = splitByColour(list);
+  const data = splitByColour({ ...list, sections: list.sections.map((sec) => ({ ...sec, rows: mergeTwinSizes(sec.rows) })) });
   // A single price column stretched to 88% of a landscape page put one number
   // adrift in the middle of it. Two columns split evenly instead.
   const sizeColW = data.groups.length <= 1 ? 50 : 12;
@@ -238,6 +240,10 @@ export function PriceListPdfPage({ data: list }: { data: PriceListData }) {
   const paise = data.sections.some((sec) => sec.rows.some((r) => Object.values(r.prices).some((v) => v !== null && !Number.isInteger(v))));
   // Shape photos are only drawn in this layout, so a short list with photos uses it too.
   const pairs = data.groups.length === 1 && (data.sections.some((sec) => sec.image) || data.sections.reduce((n, sec) => n + sec.rows.length, 0) >= PAIRS_FROM_ROWS);
+  // The key says which colours each column covers. When some column has none
+  // linked (Nano's grades and shades), a key of the few that do reads as if
+  // the others weren't available, and the headings already name every colour.
+  const legend = !data.colorStones && data.groups.length > 0 && data.groups.every((g) => (g.colors?.length || 0) > 0);
   const pairColW = 100 / PAIRS_PER_LINE / 2;
 
   return (
@@ -264,7 +270,7 @@ export function PriceListPdfPage({ data: list }: { data: PriceListData }) {
           </View>
         </View>
 
-        {!data.colorStones && data.groups.some((g) => (g.colors?.length || 0) > 0) && <View style={styles.colorLegend} wrap={false}>
+        {legend && <View style={styles.colorLegend} wrap={false}>
           <Text style={styles.colorLegendTitle}>CURRENTLY AVAILABLE COLORS ({data.groups.reduce((count, group) => count + (group.colors?.length || 0), 0)})</Text>
           <View style={styles.colorLegendGrid}>
             {data.groups.filter((group) => (group.colors?.length || 0) > 0).map((group) => (
@@ -313,7 +319,7 @@ export function PriceListPdfPage({ data: list }: { data: PriceListData }) {
         ))}
 
         {!pairs && data.sections.map((section, si) =>
-          chunkRows(section.rows, si === 0 ? FIRST_PAGE_ROWS : ROWS_PER_PAGE).map((rows, ci) => (
+          chunkRows(section.rows, si > 0 ? ROWS_PER_PAGE : legend ? FIRST_PAGE_ROWS : FIRST_PAGE_ROWS_NO_LEGEND).map((rows, ci) => (
             <View key={`${si}-${ci}`} wrap={false}>
               {/* The shape is named once, over the first chunk -- a repeated
                   "Round" on each continuation page would read as a new shape. */}
